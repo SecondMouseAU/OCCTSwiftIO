@@ -4,7 +4,9 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.0.1 (2026-11-30)
+
+**A patch release: it caps SwiftDWG at 0.2.x and corrects one doc.** No Swift source changes, and a resolve that already has SwiftDWG 0.2.0 is unchanged. It is taken with `from: "2.0.0"` as before.
 
 **SwiftDWG is capped below 0.3.0 for now.** The requirement was `from: "0.2.0"`, which SwiftPM resolves to the newest 0.x, so the day SwiftDWG tags 0.3.0 every fresh resolve of this package would take it with no review, as SwiftDXF 0.6 was taken (see v2.0.0-beta.11 below, [#91](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/91)). It is now `.upToNextMinor(from: "0.2.0")` (0.2.x). Nothing in the package's source changes, and a resolve that already has 0.2.0 is unchanged. The cap reaches a consumer with the release that carries it: v2.0.0 and earlier still ask `from: "0.2.0"`. Moving the cap is a change made on purpose, with the list below.
 
