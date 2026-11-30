@@ -65,8 +65,10 @@ for simple entities. R13 is written and has never been run, and R12 and earlier 
 `DWG.Error.unsupportedVersion`.
 
 What survives is what SwiftDXF models, so a DWG gives the same entity cases as a DXF. Entity types
-SwiftDXF does not model, and polyface and polygon meshes, are counted as skipped. The attributes of
-an insert are read: an `ATTRIB` onto its reference and an `ATTDEF` onto its block.
+SwiftDXF does not model, and polyface and polygon meshes, are counted as skipped. SwiftDWG 0.2.0
+does not decode `ATTRIB` or `ATTDEF` (its sources hold only the object-type names), so a DWG's
+attributes are not in the drawing; a DXF's are, onto the reference and the block. SwiftDWG `main`
+decodes them (unreleased; see below).
 
 ## Limits that matter to a caller
 
@@ -74,6 +76,13 @@ This is the one account of SwiftDWG's limits in this repository. The README, the
 `DWGLoader` and `DrawingLoader`, `CLAUDE.md` and the OKF components page point here and do not
 repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.2.0); check it when
 SwiftDWG is upgraded.
+
+From v2.0.1 `Package.swift` requires SwiftDWG `.upToNextMinor(from: "0.2.0")`, so a fresh resolve
+takes 0.2.x and never a 0.3, which is adopted on purpose and not by a resolve (v2.0.0 asks
+`from: "0.2.0"` and is not capped). SwiftDWG `main` as of 2026-11-30
+(a23bfc0, unreleased) differs from the 0.2.0 this page describes: its skipped records are named
+`NOT_DECODED_<type>` and carry their layer, and it decodes `ATTRIB`, `TOLERANCE` and `WIPEOUT`. What
+that changes here is measured in the changelog entry "SwiftDWG is capped below 0.3.0 for now".
 
 - **Unreadable records.** An entity SwiftDWG cannot read is left out and counted; a table record
   (layer, line type, text style, dimension style) or block it cannot read is left out and counted,

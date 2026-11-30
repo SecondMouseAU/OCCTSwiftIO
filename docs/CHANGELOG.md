@@ -4,6 +4,26 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+**SwiftDWG is capped below 0.3.0 for now.** The requirement was `from: "0.2.0"`, which SwiftPM resolves to the newest 0.x, so the day SwiftDWG tags 0.3.0 every fresh resolve of this package would take it with no review, as SwiftDXF 0.6 was taken (see v2.0.0-beta.11 below, [#91](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/91)). It is now `.upToNextMinor(from: "0.2.0")` (0.2.x). Nothing in the package's source changes, and a resolve that already has 0.2.0 is unchanged. The cap reaches a consumer with the release that carries it: v2.0.0 and earlier still ask `from: "0.2.0"`. Moving the cap is a change made on purpose, with the list below.
+
+**What SwiftDWG `main` (a23bfc0, read on 2026-11-30, 22 commits past 0.2.0, its PRs #17 to #21) does here, measured.** `main` was built against and the whole suite run serially (205 tests); then the same six DWGs (this repo's four, and `BLOCKPOINTPARAMETER.dwg` and `empty.dwg` from SwiftDWG's tests) were read on 0.2.0 and on `main` through `DWGLoader`, `DrawingLoader` and `ShapeLoader`, and compared.
+
+| What `main` changes | What it does here |
+| --- | --- |
+| `ATTRIB` is decoded (#19) | **The one test that fails**, `ShapeBlockTests` "the shapes path says what DrawingLoader says, and more: what it made no edge of". The five attributes in `anonymous-names.dwg` are now `TEXT` on the shapes path (a `.noEdges` warning for `TEXT` on layer `0`, count 5, where `ShapeLoader` said `.emptyDrawing`), and `DrawingLoader` still says `.emptyDrawing`, which is the corner under v2.0.0-beta.12 below (a drawing whose only content is attribute values), now reached by a real file. The other five DWGs read the same. |
+| Skipped records are keyed `NOT_DECODED_<type>` and carry their layer (#20) | No fixture holds an entity of a type SwiftDWG does not decode, so no test sees it. `DrawingLoader+Skipped.swift` classifies only the `UNREADABLE_` prefix, so a DWG's `VIEWPORT` would be warned as `.skippedEntities` with type `NOT_DECODED_VIEWPORT` (it is `VIEWPORT` on 0.2.0), counted by type alone, with `layer` `nil`, though the layer is now there (checked on the mapping with a DXF written for it, not on a DWG). `DWG.SkippedKind`, `DWG.unreadablePrefix`, `DWG.notDecodedPrefix` and `DWG.unreadableTableTypes` are new and would replace the copy of the prefix and table names. |
+| `TOLERANCE` and `WIPEOUT` are decoded (#21) | Not measured: no fixture holds one. They are recognised but not decoded on 0.2.0 and would be read as `.tolerance` and `.wipeout` entities with their content on `main`, which SwiftDXF 0.6 already models for a DXF. |
+| Every decoded header variable is written into the DXF text (#18) | The DXF text of each DWG has 245 to 248 header variables where it had 8. `drawing.version`, `insUnits` and every entity count and warning of `DrawingLoader` and `DWGLoader` are the same on all six. |
+| `DWG.readerVersion` (#17) | New, and not used here. |
+
+Everything else read the same: entity counts by type, `skipped`, `references`, block attribute definitions, and `DrawingLoader`'s warnings on all six DWGs.
+
+**A correction to the docs.** `docs/reference/DWGLoader.md` has said since v2.0.0-beta.12 that the attributes of an insert are read for a DWG. They are read for a DXF (SwiftDXF 0.6), not for a DWG on SwiftDWG 0.2.0, whose sources hold only the object-type names `ATTRIB` and `ATTDEF` and no decoder; that is why `anonymous-names.dwg` gives no `TEXT` on the shapes path. The page now says so, and that SwiftDWG `main` decodes them.
+
+**To adopt a 0.3.** Classify skipped records with `DWG.SkippedKind` instead of the copied prefix and table names, and decide whether to read the layer SwiftDWG now writes on a DWG's skipped records (`DrawingLoader` passes `layersKnown: false` for a DWG); settle the attribute-only corner above (the test, or `DrawingLoader` reading attributes as the shapes path does); and update the DWG notes in `CLAUDE.md`, `docs/reference/DWGLoader.md` and `docs/reference/DrawingLoader.md`. The cap ships alone as v2.0.1: it changes nothing a consumer on a resolved 0.2.0 sees, and it keeps a fresh resolve from taking a 0.3.
+
 ## v2.0.0 (2026-11-28)
 
 **Stable release of the v2.0.0 line.** Everything `v2.0.0-beta.1` to `v2.0.0-beta.12` added since v1.8.0 (entries below), and the one change that merged after beta.12 was tagged (SwiftJWW 2.0.0, [#90](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/90), below), is in it, and it is taken with `from: "2.0.0"`, no longer by naming a pre-release. It requires OCCTSwift 4.0.0 or later; the 1.x line, last released at v1.8.0, stays on OCCTSwift 3.
