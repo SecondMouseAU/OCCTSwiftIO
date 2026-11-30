@@ -65,8 +65,10 @@ for simple entities. R13 is written and has never been run, and R12 and earlier 
 `DWG.Error.unsupportedVersion`.
 
 What survives is what SwiftDXF models, so a DWG gives the same entity cases as a DXF. Entity types
-SwiftDXF does not model, and polyface and polygon meshes, are counted as skipped. The attributes of
-an insert are read: an `ATTRIB` onto its reference and an `ATTDEF` onto its block.
+SwiftDXF does not model, and polyface and polygon meshes, are counted as skipped. SwiftDWG 0.2.0
+does not decode `ATTRIB` or `ATTDEF` (its sources hold only the object-type names), so a DWG's
+attributes are not in the drawing; a DXF's are, onto the reference and the block. SwiftDWG `main`
+decodes them (unreleased; see below).
 
 ## Limits that matter to a caller
 
