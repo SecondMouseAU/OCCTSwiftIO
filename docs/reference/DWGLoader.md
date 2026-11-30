@@ -76,10 +76,10 @@ repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.2.0)
 SwiftDWG is upgraded.
 
 `Package.swift` requires SwiftDWG `.upToNextMinor(from: "0.2.0")`, so a fresh resolve takes 0.2.x and
-never a 0.3, which is adopted on purpose and not by a resolve. SwiftDWG's unreleased `main` already
-differs from what this section says: its skipped records are named `NOT_DECODED_<type>` and carry
-their layer, and it decodes `ATTRIB`, `TOLERANCE` and `WIPEOUT`. What that changes here is measured
-in the changelog's Unreleased entry.
+never a 0.3, which is adopted on purpose and not by a resolve. SwiftDWG `main` as of 2026-11-30
+(a23bfc0, unreleased) differs from the 0.2.0 this page describes: its skipped records are named
+`NOT_DECODED_<type>` and carry their layer, and it decodes `ATTRIB`, `TOLERANCE` and `WIPEOUT`. What
+that changes here is measured in the changelog entry "SwiftDWG is capped below 0.3.0 for now".
 
 - **Unreadable records.** An entity SwiftDWG cannot read is left out and counted; a table record
   (layer, line type, text style, dimension style) or block it cannot read is left out and counted,

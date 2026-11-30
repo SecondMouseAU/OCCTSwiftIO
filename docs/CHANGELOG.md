@@ -8,7 +8,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 **SwiftDWG is capped below 0.3.0 for now.** The requirement was `from: "0.2.0"`, which SwiftPM resolves to the newest 0.x, so the day SwiftDWG tags 0.3.0 every fresh resolve of this package would take it with no review, as SwiftDXF 0.6 was taken (see v2.0.0-beta.11 below, [#91](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/91)). It is now `.upToNextMinor(from: "0.2.0")` (0.2.x). Nothing in the package's source changes, and a resolve that already has 0.2.0 is unchanged. Moving the cap is a change made on purpose, with the list below.
 
-**What SwiftDWG `main` (22 commits past 0.2.0, its PRs #17 to #21) does here, measured.** `main` was built against and the whole suite run serially (205 tests); then the same six DWGs (this repo's four, and `BLOCKPOINTPARAMETER.dwg` and `empty.dwg` from SwiftDWG's tests) were read on 0.2.0 and on `main` through `DWGLoader`, `DrawingLoader` and `ShapeLoader`, and compared.
+**What SwiftDWG `main` (a23bfc0 on 2026-11-30, 22 commits past 0.2.0, its PRs #17 to #21) does here, measured.** `main` was built against and the whole suite run serially (205 tests); then the same six DWGs (this repo's four, and `BLOCKPOINTPARAMETER.dwg` and `empty.dwg` from SwiftDWG's tests) were read on 0.2.0 and on `main` through `DWGLoader`, `DrawingLoader` and `ShapeLoader`, and compared.
 
 | What `main` changes | What it does here |
 | --- | --- |
