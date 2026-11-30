@@ -75,6 +75,12 @@ This is the one account of SwiftDWG's limits in this repository. The README, the
 repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.2.0); check it when
 SwiftDWG is upgraded.
 
+`Package.swift` requires SwiftDWG `.upToNextMinor(from: "0.2.0")`, so a fresh resolve takes 0.2.x and
+never a 0.3, which is adopted on purpose and not by a resolve. SwiftDWG's unreleased `main` already
+differs from what this section says: its skipped records are named `NOT_DECODED_<type>` and carry
+their layer, and it decodes `ATTRIB`, `TOLERANCE` and `WIPEOUT`. What that changes here is measured
+in the changelog's Unreleased entry.
+
 - **Unreadable records.** An entity SwiftDWG cannot read is left out and counted; a table record
   (layer, line type, text style, dimension style) or block it cannot read is left out and counted,
   and entities on a lost layer read as layer `0`. A 2D or 3D polyline with a vertex that cannot be
