@@ -88,7 +88,8 @@ extension DrawingResult {
 its `format` (`.dxf`, `.dwg`, `.jww`) and the format's own `version`: `$ACADVER` for a DXF and the
 version code for a DWG (both like `AC1032`), the file version for a JWW (`700`). For a JWW that is
 the JWW's own version, not the `$ACADVER` of the DXF text it is read through: `drawing.version` is
-`AC1009` there, SwiftJWW's declared release, and `source.version` is the one to record.
+the release SwiftJWW declares there (`AC1015` from SwiftJWW 2.1.0, `AC1009` in 2.0.0), and
+`source.version` is the one to record.
 
 ## JWW
 
