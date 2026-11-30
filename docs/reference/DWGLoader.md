@@ -77,8 +77,9 @@ This is the one account of SwiftDWG's limits in this repository. The README, the
 repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.2.0); check it when
 SwiftDWG is upgraded.
 
-`Package.swift` requires SwiftDWG `.upToNextMinor(from: "0.2.0")`, so a fresh resolve takes 0.2.x and
-never a 0.3, which is adopted on purpose and not by a resolve. SwiftDWG `main` as of 2026-11-30
+From v2.0.1 `Package.swift` requires SwiftDWG `.upToNextMinor(from: "0.2.0")`, so a fresh resolve
+takes 0.2.x and never a 0.3, which is adopted on purpose and not by a resolve (v2.0.0 asks
+`from: "0.2.0"` and is not capped). SwiftDWG `main` as of 2026-11-30
 (a23bfc0, unreleased) differs from the 0.2.0 this page describes: its skipped records are named
 `NOT_DECODED_<type>` and carry their layer, and it decodes `ATTRIB`, `TOLERANCE` and `WIPEOUT`. What
 that changes here is measured in the changelog entry "SwiftDWG is capped below 0.3.0 for now".

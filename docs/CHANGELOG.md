@@ -6,9 +6,9 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-**SwiftDWG is capped below 0.3.0 for now.** The requirement was `from: "0.2.0"`, which SwiftPM resolves to the newest 0.x, so the day SwiftDWG tags 0.3.0 every fresh resolve of this package would take it with no review, as SwiftDXF 0.6 was taken (see v2.0.0-beta.11 below, [#91](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/91)). It is now `.upToNextMinor(from: "0.2.0")` (0.2.x). Nothing in the package's source changes, and a resolve that already has 0.2.0 is unchanged. Moving the cap is a change made on purpose, with the list below.
+**SwiftDWG is capped below 0.3.0 for now.** The requirement was `from: "0.2.0"`, which SwiftPM resolves to the newest 0.x, so the day SwiftDWG tags 0.3.0 every fresh resolve of this package would take it with no review, as SwiftDXF 0.6 was taken (see v2.0.0-beta.11 below, [#91](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/91)). It is now `.upToNextMinor(from: "0.2.0")` (0.2.x). Nothing in the package's source changes, and a resolve that already has 0.2.0 is unchanged. The cap reaches a consumer with the release that carries it: v2.0.0 and earlier still ask `from: "0.2.0"`. Moving the cap is a change made on purpose, with the list below.
 
-**What SwiftDWG `main` (a23bfc0 on 2026-11-30, 22 commits past 0.2.0, its PRs #17 to #21) does here, measured.** `main` was built against and the whole suite run serially (205 tests); then the same six DWGs (this repo's four, and `BLOCKPOINTPARAMETER.dwg` and `empty.dwg` from SwiftDWG's tests) were read on 0.2.0 and on `main` through `DWGLoader`, `DrawingLoader` and `ShapeLoader`, and compared.
+**What SwiftDWG `main` (a23bfc0, read on 2026-11-30, 22 commits past 0.2.0, its PRs #17 to #21) does here, measured.** `main` was built against and the whole suite run serially (205 tests); then the same six DWGs (this repo's four, and `BLOCKPOINTPARAMETER.dwg` and `empty.dwg` from SwiftDWG's tests) were read on 0.2.0 and on `main` through `DWGLoader`, `DrawingLoader` and `ShapeLoader`, and compared.
 
 | What `main` changes | What it does here |
 | --- | --- |
@@ -22,7 +22,7 @@ Everything else read the same: entity counts by type, `skipped`, `references`, b
 
 **A correction to the docs.** `docs/reference/DWGLoader.md` has said since v2.0.0-beta.12 that the attributes of an insert are read for a DWG. They are read for a DXF (SwiftDXF 0.6), not for a DWG on SwiftDWG 0.2.0, whose sources hold only the object-type names `ATTRIB` and `ATTDEF` and no decoder; that is why `anonymous-names.dwg` gives no `TEXT` on the shapes path. The page now says so, and that SwiftDWG `main` decodes them.
 
-**To adopt a 0.3.** Classify skipped records with `DWG.SkippedKind` instead of the copied prefix and table names, and decide whether to read the layer SwiftDWG now writes on a DWG's skipped records (`DrawingLoader` passes `layersKnown: false` for a DWG); settle the attribute-only corner above (the test, or `DrawingLoader` reading attributes as the shapes path does); and update the DWG notes in `CLAUDE.md`, `docs/reference/DWGLoader.md` and `docs/reference/DrawingLoader.md`. Whether the cap alone is a release (v2.0.1) is for the maintainer: it changes nothing a consumer on a resolved 0.2.0 sees, and it keeps a fresh resolve from taking a 0.3.
+**To adopt a 0.3.** Classify skipped records with `DWG.SkippedKind` instead of the copied prefix and table names, and decide whether to read the layer SwiftDWG now writes on a DWG's skipped records (`DrawingLoader` passes `layersKnown: false` for a DWG); settle the attribute-only corner above (the test, or `DrawingLoader` reading attributes as the shapes path does); and update the DWG notes in `CLAUDE.md`, `docs/reference/DWGLoader.md` and `docs/reference/DrawingLoader.md`. The cap ships alone as v2.0.1: it changes nothing a consumer on a resolved 0.2.0 sees, and it keeps a fresh resolve from taking a 0.3.
 
 ## v2.0.0 (2026-11-28)
 
