@@ -4,6 +4,24 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## v2.0.2 (2026-12-01)
+
+**A patch release: it corrects the docs about a JWW's DXF version, which SwiftJWW 2.1.0 changed.** The only Swift changes are two comments (the doc comment on `readJWW` and one in a test), and no behaviour changes. `Package.swift` is as in v2.0.1: `from: "2.0.0"` took SwiftJWW 2.1.0 on any fresh resolve from the day it was tagged (a resolve that already has 2.0.0 stays on it until updated), so this release changes what the docs say, not what a consumer resolves. It is taken with `from: "2.0.0"` as before.
+
+**What SwiftJWW 2.1.0 changed, and what a caller of this package sees.** SwiftJWW 2.1.0 writes its DXF text as R2000 where 2.0.0 wrote R12 ([SwiftJWW#46](https://github.com/SecondMouseAU/SwiftJWW/issues/46)). The docs said `$ACADVER` is `AC1009` in five places (`CLAUDE.md`, `docs/reference/DrawingLoader.md`, the doc comment on `readJWW`, a test comment, and the v2.0.0 entry below), and they now say `AC1015` from 2.1.0 and `AC1009` in 2.0.0. Four of this package's JWW fixtures (an empty drawing, the plate, the dimensioned plate and the chained dimensions) were read through `DrawingLoader` and `ShapeLoader` on SwiftJWW 2.0.0 and on 2.1.0, and compared:
+
+| | 2.0.0 | 2.1.0 |
+| --- | --- | --- |
+| `drawing.version` | `AC1009` | `AC1015` |
+| `source.version` | `351` or `700` | `351` or `700` |
+| `drawing.insUnits`, `unitsNotDeclared` | 4, none | 4, none |
+| layers, warnings, shape count | the same | the same |
+| `drawing.blocks` | none, or the `*D<n>` blocks | `*Model_Space`, `*Paper_Space`, then the `*D<n>` blocks |
+
+Every handle in SwiftJWW's DXF text moved in 2.1.0. This package matches a rebuilt dimension to the report of the same call and reads no handle's value, so nothing here changes with them: on 2.1.0 the dimensioned plate has 1 rebuilt dimension and the chained dimensions 2. A test still holds only that `drawing.version` starts with `AC`, so it passes on both versions. The whole suite (205 tests) passes on 2.1.0.
+
+**Not verified:** that a DXF written by SwiftJWW 2.1.0 opens in AutoCAD, ODA, BricsCAD or eDrawings. This package reads that text with SwiftDXF and does not write it out.
+
 ## v2.0.1 (2026-11-30)
 
 **A patch release: it caps SwiftDWG at 0.2.x and corrects one doc.** No Swift source changes, and a resolve that already has SwiftDWG 0.2.0 is unchanged. It is taken with `from: "2.0.0"` as before.
