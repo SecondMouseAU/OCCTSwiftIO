@@ -55,8 +55,8 @@ extension DrawingLoader {
     /// not explain; the pieces' positions are read from the `JWW.Drawing`.
     ///
     /// Its DXF text declares `$INSUNITS` 4 (millimetres), so the drawing has a length unit, and
-    /// `$ACADVER` `AC1009`, which is the DXF's version and not the JWW's: the version recorded
-    /// here is the JWW's own (`jww.version`).
+    /// `$ACADVER`, which is the DXF's version and not the JWW's (`AC1015` from SwiftJWW 2.1.0,
+    /// `AC1009` in 2.0.0): the version recorded here is the JWW's own (`jww.version`).
     static func readJWW(_ data: Data, options: DXF.ReadOptions) throws -> JWWRead {
         let jww = try JWW.read(data: data)
         let output = DXFWriter.output(jww, options: jwwWriterOptions)

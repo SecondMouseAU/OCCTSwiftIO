@@ -109,8 +109,9 @@ struct DrawingLoaderTests {
             let result = try DrawingLoader.read(from: url)
             #expect(result.source.format == .jww)
             #expect(result.source.version == String(version))
-            // SwiftJWW's writer declares a DXF release in its header (`AC1009`): the version of the
-            // DXF text, which says nothing of the JWW's.
+            // SwiftJWW's writer declares a DXF release in its header (`AC1009` in 2.0.0, `AC1015`
+            // from 2.1.0, and Package.swift takes both): the version of the DXF text, which says
+            // nothing of the JWW's.
             #expect(result.drawing.version.hasPrefix("AC"))
         }
     }
