@@ -18,7 +18,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 | layers, warnings, shape count | the same | the same |
 | `drawing.blocks` | none, or the `*D<n>` blocks | `*Model_Space`, `*Paper_Space`, then the `*D<n>` blocks |
 
-Every handle in SwiftJWW's DXF text moved in 2.1.0. This package matches a rebuilt dimension to the report of the same call and reads no handle's value, so nothing here changes with them: on 2.1.0 the dimensioned plate still has its 1 rebuilt dimension and the chained dimensions their 2. A test still holds only that `drawing.version` starts with `AC`, so it passes on both versions. The whole suite (205 tests) passes on 2.1.0.
+Every handle in SwiftJWW's DXF text moved in 2.1.0. This package matches a rebuilt dimension to the report of the same call and reads no handle's value, so nothing here changes with them: on 2.1.0 the dimensioned plate has 1 rebuilt dimension and the chained dimensions 2. A test still holds only that `drawing.version` starts with `AC`, so it passes on both versions. The whole suite (205 tests) passes on 2.1.0.
 
 **Not verified:** that a DXF written by SwiftJWW 2.1.0 opens in AutoCAD, ODA, BricsCAD or eDrawings. This package reads that text with SwiftDXF and does not write it out.
 
