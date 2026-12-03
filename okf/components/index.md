@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO
 tags: [index]
 description: Public modules / API surfaces exposed by OCCTSwiftIO.
-timestamp: 2026-11-30
+timestamp: 2026-12-03
 ---
 
 # Components
@@ -35,7 +35,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     scale in `layerGroupScales` (#67). A JWW declares millimetres (SwiftJWW's DXF text has
     `$INSUNITS` 4), so it has no `unitsNotDeclared` warning. Block references are expanded by
     default.
-    Needs SwiftDXF 0.6.x (0.7.0 and later are not supported until adopted, #91), SwiftJWW 2.0.0 or later and SwiftDWG 0.2.x (0.3.0 and later are not supported until adopted).
+    Needs SwiftDXF 0.6.x (0.7.0 and later are not supported until adopted, #91), SwiftJWW 2.2.0 or later and SwiftDWG 0.2.x (0.3.0 and later are not supported until adopted).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or
     later, which owns chaining, nesting, units and curve fitting; this repo only builds OCCT

@@ -4,6 +4,16 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+**SwiftJWW 2.2.0 is the minimum.** The requirement moves from `from: "2.0.0"` to `from: "2.2.0"`, and the whole suite (205 tests, 185 in 22 suites and 20 in 3, run serially) passes on it, resolved at SwiftJWW 2.2.0, with no source change in this package.
+
+**What 2.2.0 changes for this package: nothing it calls.** SwiftJWW 2.2.0 gives `JWW.Point`, `JWW.Drawing.Counts`, `JWW.BlockDef` and `JWW.Drawing` public initializers ([SwiftJWW#53](https://github.com/SecondMouseAU/SwiftJWW/issues/53)), so a package that imports it can build a small drawing in memory. Nothing in this package's `Sources` or tests calls them, and SwiftJWW's changelog says its reader, `DXFWriter` and `jww2dxf` are not edited (it measured the DXF from one real drawing byte for byte the same as in 2.1.0). The minimum is raised so that the combination a consumer resolves is the one the suite ran on, and so a test here can use the initializers.
+
+**What a consumer sees.** A package that depends on this one and on SwiftJWW with an `exact:` or `upToNextMinor` requirement below 2.2.0 can no longer resolve both. A requirement of `from: "2.0.0"` or later takes 2.2.0 with or without this change.
+
+**Not done.** The JWW tests still build their drawings as bytes (`JWWFixture`) and read them through `JWW.read`. With the initializers, the helpers in `DrawingLoader+JWW.swift` that take a `JWW.Drawing` (`scaleWarnings`, `skippedSolidWarning`, `unexplainedValues`, `rebuiltPieces`) could be tested on drawings built by hand; that is a change to the tests, and is not made here.
+
 ## v2.0.2 (2026-12-01)
 
 **A patch release: it corrects the docs about a JWW's DXF version, which SwiftJWW 2.1.0 changed.** The only Swift changes are two comments (the doc comment on `readJWW` and one in a test), and no behaviour changes. `Package.swift` is as in v2.0.1: `from: "2.0.0"` took SwiftJWW 2.1.0 on any fresh resolve from the day it was tagged (a resolve that already has 2.0.0 stays on it until updated), so this release changes what the docs say, not what a consumer resolves. It is taken with `from: "2.0.0"` as before.
