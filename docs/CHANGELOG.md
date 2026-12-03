@@ -4,7 +4,9 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.1.0 (2026-12-04)
+
+**A minor release, not a patch: `Package.swift` now asks SwiftJWW `from: "2.2.0"` where it asked `from: "2.0.0"`, and no Swift source changes.** v2.0.1's SwiftDWG cap was a patch because it excluded only versions that did not exist yet. This excludes SwiftJWW 2.0.0 and 2.1.0, which exist and which a consumer may have pinned.
 
 **SwiftJWW 2.2.0 is the minimum.** The requirement moves from `from: "2.0.0"` to `from: "2.2.0"`, and the whole suite (205 tests, 185 in 22 suites and 20 in 3, run serially) passes on it, resolved at SwiftJWW 2.2.0, with no source change in this package.
 
