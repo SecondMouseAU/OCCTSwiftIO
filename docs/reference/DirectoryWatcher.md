@@ -6,8 +6,15 @@ parent: API Reference
 # DirectoryWatcher
 
 `DirectoryWatcher` is a kqueue-backed watcher for a file or directory: it invokes a
-caller-supplied closure when a create/modify event is observed. macOS-only (`#if os(macOS)`,
-kqueue is a Darwin primitive); absent on iOS, visionOS, and tvOS.
+caller-supplied closure when a create/modify event is observed. It is compiled on every Darwin
+platform (`#if canImport(Darwin)`, [#98](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/98)):
+kqueue and `DispatchSource` file-system objects are Darwin's. It was macOS-only before that.
+
+**What was checked on iOS.** The library and the test target compile for the iOS Simulator SDK
+(arm64), and the library's object file holds the type. Nothing ran on iOS: no simulator runtime was
+installed, and an app's sandboxed container is the only place a watcher there would see anything.
+tvOS and visionOS were not compiled: the build stops at OCCT's xcframework, which has no slice for
+their Simulator SDKs.
 
 Ported from `OCCTSwiftViewport`'s `Examples/MetalDemo/Sources/OCCTSwiftMetalDemo/ScriptWatcher.swift`
 demo-app code into a standalone public type with no Viewport dependency, so headless consumers

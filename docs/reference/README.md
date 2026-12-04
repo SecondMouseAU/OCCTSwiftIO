@@ -28,7 +28,7 @@ The package spans two products:
 - [CADBodyMetadata](CADBodyMetadata.md): sub-body selection metadata produced by the bridge layer.
 - [DrawingLoader](DrawingLoader.md): `read(from:options:)` for DXF, DWG and JWW, and the `DrawingResult`, `DrawingSource` and `DrawingWarning` it returns.
 - [DWGLoader](DWGLoader.md): DWG into the SwiftDXF entity model, read in process by SwiftDWG, with a record of each read.
-- [DirectoryWatcher](DirectoryWatcher.md): kqueue-backed file/directory change notifications (macOS-only).
+- [DirectoryWatcher](DirectoryWatcher.md): kqueue-backed file/directory change notifications (every Darwin platform; compiled for the iOS Simulator SDK, not run on iOS).
 
 ### MeshIO (mesh)
 

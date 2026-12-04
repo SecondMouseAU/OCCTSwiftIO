@@ -4,6 +4,16 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+**`DirectoryWatcher` is compiled for iOS, visionOS and tvOS as well as macOS ([#98](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/98)).** The file and its tests were gated `#if os(macOS)` on the reasoning that kqueue is a Darwin primitive and the platform floor spans more than the Mac. iOS, visionOS and tvOS are Darwin too, and `DispatchSource.makeFileSystemObjectSource`, `O_EVTONLY`, `fstat` and `stat` are available on them, so the gate is now `#if canImport(Darwin)`. A consumer built for iOS no longer needs a stand-in for the type (ACADStudio's `UnwatchedDirectory`, which never fires, is the one this was filed for). No source line other than the gate and the comment above it changes, and nothing changes on macOS.
+
+**New public API surface on three platforms, so a minor release under this repo's rule.** The release PR decides the number.
+
+**What was checked.** `xcodebuild -scheme OCCTSwiftIO -destination 'generic/platform=iOS Simulator' build` succeeds and `OCCTSwiftIO.o` holds the type's symbols (155 of them, arm64 and x86_64). `OCCTSwiftIO-Package` `build-for-testing` for the same destination succeeds with `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES`, with `DirectoryWatcherTests` compiled in; without that setting it fails at the link of the x86_64 slice, on OCCT's own symbols (`vtable for ShapeAnalysis_TransferParameters` and others, which no file of this package defines); that was seen with this change applied and not on `main`. The suite on macOS is unchanged (see the pull request for its count).
+
+**Not checked.** Nothing ran on iOS: no simulator runtime was installed, so that a watcher on an app's sandboxed container reports a change, and that its descriptor count after repeated start and stop cycles returns to zero there (the last test counts `/dev/fd` entries with `F_GETPATH`), are expectations from the API's availability and not results. tvOS and visionOS were not compiled: building for their Simulator SDKs stops at `OCCT.xcframework` ("no library for this platform was found"), so the package as a whole does not build there, with or without this change.
+
 ## v2.1.0 (2026-12-04)
 
 **A minor release, not a patch: `Package.swift` now asks SwiftJWW `from: "2.2.0"` where it asked `from: "2.0.0"`, and no Swift source changes.** v2.0.1's SwiftDWG cap was a patch because it excluded only versions that did not exist yet. This excludes SwiftJWW 2.0.0 and 2.1.0, which exist and which a consumer may have pinned.

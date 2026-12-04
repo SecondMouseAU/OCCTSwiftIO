@@ -1,4 +1,4 @@
-#if os(macOS)
+#if canImport(Darwin)
     import Foundation
     import Testing
 
