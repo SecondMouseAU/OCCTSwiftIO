@@ -199,23 +199,53 @@ struct DrawingRecoveredDimensionsTests {
 
     @Test("how the drawing writes numbers is passed to the rebuild")
     func numberConvention() throws {
-        // 1,000 and 1,500 and 750 at 1:50, written the way Jw_cad does.
-        let records = LooseDimensionDXF.chain(scale: 50, lengths: [20, 30, 15], comma: true)
-        for numbers: DXF.DimensionText.NumberConvention? in [
-            nil, .commaSeparatesThousands, .plain,
-        ] {
-            let result = try Self.read(
-                records, .init(recoversDimensions: true, dimensionNumbers: numbers))
-            if numbers == .plain {
-                // A comma is left out of a number, so 1,000 is not read as 1000.
-                #expect(result.inferredScale != 50, "\(String(describing: numbers))")
-            } else {
-                #expect(result.inferredScale == 50, "\(String(describing: numbers))")
-                #expect(
-                    Self.dimensions(result.drawing).map { $0.dimension.textOverride }
-                        == ["1,000", "1,500", "750"])
-            }
+        // 1,829 and 1,981 and 1,450 and 2,200 over spans of 1.829, 1.981, 1.45 and 2.2 drawn units:
+        // a drawing at 1:1 if a comma is a decimal mark, at 1:1000 if it separates thousands, and
+        // the geometry alone cannot say which.
+        let records = LooseDimensionDXF.chain(
+            scale: 1000, lengths: [1.829, 1.981, 1.45, 2.2], y: -1, comma: true, unit: 0.1)
+        func read(_ numbers: DXF.DimensionText.NumberConvention?) throws -> DrawingResult {
+            try Self.read(records, .init(recoversDimensions: true, dimensionNumbers: numbers))
         }
+        let thousands = try read(.commaSeparatesThousands)
+        #expect(thousands.inferredScale == 1000)
+        #expect(thousands.rebuiltDimensions.count == 4)
+        #expect(
+            Self.dimensions(thousands.drawing).map { $0.dimension.textOverride }
+                == ["1,829", "1,981", "1,450", "2,200"])
+
+        let decimal = try read(.commaIsDecimalMark)
+        #expect(decimal.inferredScale == 1)
+        #expect(decimal.rebuiltDimensions.count == 4)
+
+        // A comma is left out of a number, so none of the four is read.
+        let plain = try read(.plain)
+        #expect(plain.rebuiltDimensions.isEmpty && plain.inferredScales.isEmpty)
+    }
+
+    @Test(
+        "layer groups that differ by less than SwiftDXF counts as disagreeing give the best supported"
+    )
+    func nearlyAgreeingGroups() throws {
+        // 50 and 50.4 are 0.8% apart, and SwiftDXF warns only beyond 1%.
+        let records =
+            LooseDimensionDXF.chain(scale: 50, lengths: [200, 300, 150], layer: "0-E")
+            + LooseDimensionDXF.chain(
+                scale: 50.4, lengths: [120, 180, 250], y: -60, layer: "1-E")
+        let result = try Self.read(records)
+        #expect(result.inferredScales.map(\.group) == ["0", "1"])
+        #expect(result.inferredScales.map(\.scale) == [50, 50.4])
+        #expect(!result.warnings.contains { $0.kind == .mixedScales })
+        // Not nil: SwiftDXF found no disagreement. Equal support, so the first group's.
+        #expect(result.inferredScale == 50)
+
+        // 50.6 is beyond it.
+        let beyond = try Self.read(
+            LooseDimensionDXF.chain(scale: 50, lengths: [200, 300, 150], layer: "0-E")
+                + LooseDimensionDXF.chain(
+                    scale: 50.6, lengths: [120, 180, 250], y: -60, layer: "1-E"))
+        #expect(beyond.inferredScale == nil)
+        #expect(beyond.warnings.contains { $0.kind == .mixedScales })
     }
 
     // MARK: A drawing with its dimensions as dimensions
@@ -268,6 +298,34 @@ struct DrawingRecoveredDimensionsTests {
         #expect(recovered.warnings == plain.warnings)
     }
 
+    // MARK: A DWG with loose pieces
+
+    /// `loose-chain.dwg` is the chain of `Self.chain()` (1:50, three spans) as a DWG.
+    ///
+    /// Written as AC1032 by acadrust 0.6.8 from that chain's DXF text, as `plate.dwg` was, so it
+    /// carries no third-party drawing.
+    @Test("the loose pieces of a DWG are recovered as those of the same DXF are")
+    func dwgWithLoosePieces() throws {
+        let dwgURL = DrawingLoaderTests.fixtures.appendingPathComponent("DWG/loose-chain.dwg")
+        let plain = try DrawingLoader.read(from: dwgURL)
+        #expect(plain.source.format == .dwg && plain.source.version == "AC1032")
+        #expect(Self.dimensions(plain.drawing).isEmpty)
+
+        let dwg = try DrawingLoader.read(from: dwgURL, options: Self.recovering)
+        let dxf = try Self.read(Self.chain())
+        func values(_ result: DrawingResult) -> [String] {
+            Self.dimensions(result.drawing).compactMap { $0.dimension.textOverride }
+        }
+        #expect(values(dwg) == ["1000", "1500", "750"])
+        #expect(values(dwg) == values(dxf))
+        #expect(
+            dwg.inferredScales == [.init(group: "0", scale: 50, supporting: 3, contradicting: 0)])
+        #expect(dwg.inferredScales == dxf.inferredScales && dwg.inferredScale == 50)
+        #expect(dwg.rebuiltDimensions.count == 3)
+        #expect(dwg.rebuiltDimensions.allSatisfy { !$0.pieceIdentities.isEmpty })
+        #expect(dwg.warnings == plain.warnings, "a DWG has the warnings it had, and none more")
+    }
+
     // MARK: A JWW
 
     @Test("a JWW ignores the option: its dimensions are SwiftJWW's, from its flags")
@@ -283,6 +341,43 @@ struct DrawingRecoveredDimensionsTests {
         #expect(asked.drawing.entities.count == plain.drawing.entities.count)
         #expect(asked.inferredScales.isEmpty && asked.inferredScale == nil)
         #expect(asked.rebuiltDimensions.allSatisfy { $0.pieceIdentities.isEmpty })
+    }
+
+    /// A JWW with the pieces of two dimensions on layer E at 1:10 and none of Jw_cad's flags, which
+    /// SwiftJWW does not rebuild from.
+    static func unflaggedChain() -> Data {
+        typealias Item = JWWFixture.Item
+        let layer = 0xE
+        let lines: [Item] = [
+            (0.0, -2.0, 10.0, -2.0), (0, -0.5, 0, -2), (4, -0.5, 4, -2), (10, -0.5, 10, -2),
+        ]
+        .map { Item(shape: .line($0.0, $0.1, $0.2, $0.3), layer: layer) }
+        let points: [Item] = [0.0, 4, 10].map { Item(shape: .point($0, -2), layer: layer) }
+        let values: [Item] = [("40", 1.5), ("60", 6.5)].map {
+            Item(shape: .text($0.0, at: ($0.1, -1.8)), layer: layer)
+        }
+        return JWWFixture.drawing(lines + points + values, scales: [0: 10])
+    }
+
+    @Test("a JWW whose pieces have no flags is left as it is, though the rebuild would find them")
+    func jwwWithoutFlags() throws {
+        let data = Self.unflaggedChain()
+        let url = try DrawingLoaderTests.temporaryFile("unflagged.jww", data)
+        let asked = try DrawingLoader.read(from: url, options: Self.recovering)
+        #expect(Self.dimensions(asked.drawing).isEmpty)
+        #expect(asked.rebuiltDimensions.isEmpty && asked.inferredScales.isEmpty)
+
+        // The same pieces, written out as a DXF at full size, are found by the rebuild: so the
+        // option was ignored for the JWW, and not merely unable to find anything.
+        let text = DXFWriter.output(
+            try JWW.read(data: data), options: .init(fullSize: true, recoversDimensions: false)
+        ).text
+        let dxf = try DrawingLoader.read(
+            from: try DrawingLoaderTests.temporaryFile("unflagged.dxf", Data(text.utf8)),
+            options: Self.recovering)
+        #expect(
+            Self.dimensions(dxf.drawing).compactMap { $0.dimension.textOverride }.sorted()
+                == ["40", "60"])
     }
 
     @Test("a JWW's loose pieces, written as a DXF at drawn size, give the dimensions the JWW gives")

@@ -17,6 +17,7 @@ extension DrawingLoader {
         var rebuiltDimensions: [DrawingResult.RebuiltDimension]
         var unexplainedDimensionValues: [DrawingResult.UnexplainedDimensionValue]
         var inferredScales: [DXF.DimensionRebuild.ScaleEstimate]
+        var inferredScale: Double?
         var warnings: [DrawingWarning]
     }
 
@@ -51,12 +52,15 @@ extension DrawingLoader {
 
         var unexplained: [DrawingResult.UnexplainedDimensionValue] = []
         var warnings: [DrawingWarning] = []
+        var disagree = false
         for warning in rebuild.warnings {
             switch warning {
             case .valueNotExplained(let text, let identity, let reason):
                 guard let index = locations[identity],
                     case .text(let at, _, _, _, let layer, _) = drawing.entities[index]
                 else {
+                    // SwiftDXF names a text of this drawing, so this is not reached; the warning
+                    // is kept so that none is ever lost.
                     warnings.append(
                         DrawingWarning(
                             kind: .unexplainedDimensionValue, type: "TEXT",
@@ -71,6 +75,7 @@ extension DrawingLoader {
                         message: "the dimension value \(text) on layer \(layer) at "
                             + "(\(number(at.x)), \(number(at.y))) \(reason.explanation)"))
             case .scalesDisagree(let scales):
+                disagree = true
                 let described = scales.map { "1:\(number($0.scale)) for group \($0.group)" }
                 warnings.append(
                     DrawingWarning(
@@ -93,10 +98,12 @@ extension DrawingLoader {
             }
         }
 
+        // The groups agree, so one scale is offered, unless SwiftDXF found them to disagree.
+        let best = rebuild.scales.max { $0.supporting < $1.supporting }
         return DimensionRecovery(
             drawing: applied, rebuiltDimensions: rebuilt,
             unexplainedDimensionValues: unexplained, inferredScales: rebuild.scales,
-            warnings: warnings)
+            inferredScale: disagree ? nil : best?.scale, warnings: warnings)
     }
 }
 

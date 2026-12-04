@@ -131,6 +131,7 @@ public enum DrawingLoader {
             result.rebuiltDimensions = recovery.rebuiltDimensions
             result.unexplainedDimensionValues = recovery.unexplainedDimensionValues
             result.inferredScales = recovery.inferredScales
+            result.inferredScale = recovery.inferredScale
             result.warnings += recovery.warnings
         }
         return result

@@ -51,7 +51,7 @@ public struct DrawingResult: Sendable {
     public var unexplainedDimensionValues: [UnexplainedDimensionValue]  // likewise
     public var layerGroupScales: [LayerGroupScale]                      // JWW only
     public var inferredScales: [DXF.DimensionRebuild.ScaleEstimate]    // DXF/DWG with recoversDimensions only
-    public var inferredScale: Double? { get }                          // the one scale, when the groups agree
+    public var inferredScale: Double?                                  // the one scale, when the groups agree
 }
 ```
 
@@ -214,7 +214,9 @@ result.inferredScale         // 50: every group with a scale agrees on it
   have a dimension line beside them and count, but that it does not explain). The drawing's lengths
   are **not** multiplied by it: a drawing at 1:80 still has them at one eightieth, and a consumer
   that wants full size multiplies by `inferredScale` itself. `inferredScale` is the one scale when
-  every group that has one agrees on it exactly, and `nil` when none has one and when they differ.
+  the groups agree, which is when SwiftDXF finds no disagreement (it allows 1%): the scale of the
+  group with the most supporting values, the first of equals. It is `nil` when no group has a scale
+  and when they disagree.
 - **Groups that disagree are a warning, not an average.** When the groups' scales differ (SwiftDXF
   warns beyond 1%) each keeps its own estimate, `inferredScale` is `nil`, and there is a
   `mixedScales` warning, `count` the number of different scales.

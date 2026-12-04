@@ -49,25 +49,21 @@ public struct DrawingResult: Sendable {
     /// A group is the `0` of a Jw_cad layer `0-E`, and otherwise the layer's name.
     public var inferredScales: [DXF.DimensionRebuild.ScaleEstimate]
 
-    /// The one scale the drawing appears to have been drawn at, as a multiplier (80 for 1:80), when
-    /// every layer group with an inferred scale agrees on it; `nil` when none has one and when
-    /// they differ (read ``inferredScales``).
+    /// The one scale the drawing appears to have been drawn at, as a multiplier (80 for 1:80);
+    /// `nil` when no layer group has one and when the groups disagree.
     ///
-    /// Multiply a length of ``drawing`` by it to read the length at full size. It is an inference
-    /// and is offered, not applied.
-    public var inferredScale: Double? {
-        guard let first = inferredScales.first,
-            inferredScales.allSatisfy({ $0.scale == first.scale })
-        else { return nil }
-        return first.scale
-    }
+    /// The groups agree when SwiftDXF finds no disagreement, which it allows up to 1%; then it is
+    /// the scale of the group with the most supporting values (the first of equals). Multiply a
+    /// length of ``drawing`` by it to read the length at full size. It is an inference and is
+    /// offered, not applied. Set together with ``inferredScales``; `nil` for a JWW.
+    public var inferredScale: Double?
 
     public init(
         drawing: DXF.Drawing, source: DrawingSource, warnings: [DrawingWarning],
         rebuiltDimensions: [RebuiltDimension] = [],
         unexplainedDimensionValues: [UnexplainedDimensionValue] = [],
         layerGroupScales: [LayerGroupScale] = [],
-        inferredScales: [DXF.DimensionRebuild.ScaleEstimate] = []
+        inferredScales: [DXF.DimensionRebuild.ScaleEstimate] = [], inferredScale: Double? = nil
     ) {
         self.drawing = drawing
         self.source = source
@@ -76,6 +72,7 @@ public struct DrawingResult: Sendable {
         self.unexplainedDimensionValues = unexplainedDimensionValues
         self.layerGroupScales = layerGroupScales
         self.inferredScales = inferredScales
+        self.inferredScale = inferredScale
     }
 }
 
