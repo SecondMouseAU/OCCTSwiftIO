@@ -239,6 +239,14 @@ struct DrawingRecoveredDimensionsTests {
         // Not nil: SwiftDXF found no disagreement. Equal support, so the first group's.
         #expect(result.inferredScale == 50)
 
+        // With more support, the second group's scale is the one offered.
+        let supported = try Self.read(
+            LooseDimensionDXF.chain(scale: 50, lengths: [200, 300, 150], layer: "0-E")
+                + LooseDimensionDXF.chain(
+                    scale: 50.4, lengths: [120, 180, 250, 90], y: -60, layer: "1-E"))
+        #expect(supported.inferredScales.map(\.supporting) == [3, 4])
+        #expect(supported.inferredScale == 50.4)
+
         // 50.6 is beyond it.
         let beyond = try Self.read(
             LooseDimensionDXF.chain(scale: 50, lengths: [200, 300, 150], layer: "0-E")

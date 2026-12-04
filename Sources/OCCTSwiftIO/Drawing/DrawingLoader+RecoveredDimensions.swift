@@ -60,7 +60,7 @@ extension DrawingLoader {
                     case .text(let at, _, _, _, let layer, _) = drawing.entities[index]
                 else {
                     // SwiftDXF names a text of this drawing, so this is not reached; the warning
-                    // is kept so that none is ever lost.
+                    // is kept, with no layer since none is known, so that none is ever lost.
                     warnings.append(
                         DrawingWarning(
                             kind: .unexplainedDimensionValue, type: "TEXT",
@@ -98,8 +98,12 @@ extension DrawingLoader {
             }
         }
 
-        // The groups agree, so one scale is offered, unless SwiftDXF found them to disagree.
-        let best = rebuild.scales.max { $0.supporting < $1.supporting }
+        // The groups agree, so one scale is offered, unless SwiftDXF found them to disagree: the
+        // group with the most supporting values, the first of equals (strictly more replaces).
+        var best: DXF.DimensionRebuild.ScaleEstimate?
+        for estimate in rebuild.scales where estimate.supporting > (best?.supporting ?? -1) {
+            best = estimate
+        }
         return DimensionRecovery(
             drawing: applied, rebuiltDimensions: rebuilt,
             unexplainedDimensionValues: unexplained, inferredScales: rebuild.scales,
