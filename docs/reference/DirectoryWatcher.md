@@ -13,6 +13,8 @@ kqueue and `DispatchSource` file-system objects are Darwin's. It was macOS-only 
 **What was checked on iOS.** The library and the test target compile for the iOS Simulator SDK
 (arm64), and the library's object file holds the type. Nothing ran on iOS: no simulator runtime was
 installed, and an app's sandboxed container is the only place a watcher there would see anything.
+The tests compile there too, but the descriptor-leak test (it lists `/dev/fd`) is macOS-only, since
+whether an app can list `/dev/fd` was not checked.
 tvOS and visionOS were not compiled: the build stops at OCCT's xcframework, which has no slice for
 their Simulator SDKs.
 
