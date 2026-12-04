@@ -39,10 +39,20 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         case unreadable
         /// A JWW layer group in use states no scale, so it was read at drawn size.
         case scaleNotStated
-        /// The JWW layer groups in use have different scales; ``count`` is how many.
+        /// The layer groups have different scales; ``count`` is how many different ones.
+        ///
+        /// For a JWW, the groups in use are each read at their own scale. For a DXF or a DWG read
+        /// with ``DrawingLoader/Options/recoversDimensions``, the groups' inferred scales disagree:
+        /// none is averaged, and the drawing is not scaled by any.
         case mixedScales
-        /// A JWW dimension value that is not a dimension in the drawing, one per value.
+        /// A dimension value that is not a dimension in the drawing, one per value: a JWW's, or,
+        /// of a DXF or a DWG read with ``DrawingLoader/Options/recoversDimensions``, a text that
+        /// looks like one and that no dimension explains.
         case unexplainedDimensionValue
+        /// A diameter or radius symbol in a recovered dimension's value that its geometry does not
+        /// bear out, or a radius symbol on a straight dimension. The dimension is the kind the
+        /// geometry gives. A DXF or a DWG read with ``DrawingLoader/Options/recoversDimensions``.
+        case dimensionSymbolDisagrees
         /// Entities were read but no edge comes of them, so they are not in the compound
         /// `ShapeLoader` returns: `TEXT`, `DIMENSION`, `HATCH`, `LEADER`, `TOLERANCE`, `SOLID`,
         /// `WIPEOUT` or `3DFACE`, by type and layer.
@@ -63,10 +73,10 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
     public var kind: Kind
     /// The entity type, for the kinds that concern one.
     public var type: String?
-    /// The layer, for ``Kind/skippedEntities``, ``Kind/unexplainedDimensionValue`` and the kinds
-    /// of the shapes path (``Kind/noEdges``, ``Kind/degenerate``, ``Kind/notBuilt``), or the prefix
-    /// of a layer group's layer names, for ``Kind/scaleNotStated``; `nil` when the format does not
-    /// say.
+    /// The layer, for ``Kind/skippedEntities``, ``Kind/unexplainedDimensionValue``,
+    /// ``Kind/dimensionSymbolDisagrees`` and the kinds of the shapes path (``Kind/noEdges``,
+    /// ``Kind/degenerate``, ``Kind/notBuilt``), or the prefix of a layer group's layer names, for
+    /// ``Kind/scaleNotStated``; `nil` when the format does not say.
     ///
     /// A DWG's skipped entities, and a JWW's solid fills, are counted without their layer, so it is
     /// `nil` for them. The entities of the shapes path's kinds were read, so each has its layer.

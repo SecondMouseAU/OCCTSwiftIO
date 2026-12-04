@@ -21,25 +21,53 @@ public struct DrawingResult: Sendable {
     /// in the file, each with the pieces it was built from.
     ///
     /// A `.dimension` entity whose identity is not here was stored in the file as a dimension.
-    /// Only a JWW has rebuilt dimensions so far; for a DXF or a DWG this is empty.
+    /// A JWW always has them; for a DXF or a DWG they are there only when
+    /// ``DrawingLoader/Options/recoversDimensions`` was on and loose pieces were found.
     public var rebuiltDimensions: [RebuiltDimension]
-    /// The dimension values of a JWW that are not a `.dimension` in the drawing.
+    /// The dimension values that are not a `.dimension` in the drawing.
     ///
-    /// A value is a top-level text marked with Jw_cad's dimension flags, or the value of a
-    /// dimension record that stores no measured points. Each stays in the drawing as a loose text,
-    /// and has a ``DrawingWarning/Kind/unexplainedDimensionValue`` warning.
+    /// For a JWW, a value is a top-level text marked with Jw_cad's dimension flags, or the value of
+    /// a dimension record that stores no measured points. For a DXF or a DWG read with
+    /// ``DrawingLoader/Options/recoversDimensions``, it is a text that looks like a dimension's
+    /// value, beside a dimension line or on a layer where one was rebuilt, that no dimension
+    /// explains. Each stays in the drawing as a loose text, and has a
+    /// ``DrawingWarning/Kind/unexplainedDimensionValue`` warning.
     public var unexplainedDimensionValues: [UnexplainedDimensionValue]
     /// The scale of each JWW layer group that holds part of the drawing.
     ///
     /// The reader has multiplied each one out, so the drawing is at full size. Empty for a DXF or
-    /// a DWG.
+    /// a DWG, whose scale is inferred (``inferredScales``) and not applied.
     public var layerGroupScales: [LayerGroupScale]
+    /// The scale each layer group of a DXF or a DWG appears to have been drawn at, inferred from
+    /// the values of its dimensions, with how many values support it and how many do not.
+    ///
+    /// Only for a DXF or a DWG read with ``DrawingLoader/Options/recoversDimensions``; empty
+    /// otherwise, and for a JWW, which states its scales (``layerGroupScales``). It is an
+    /// inference, and **the drawing is not scaled by it**: the lengths in ``drawing`` are as drawn,
+    /// so a drawing at 1:80 has them at one eightieth. The groups are never averaged: when they
+    /// disagree each keeps its own, and there is a ``DrawingWarning/Kind/mixedScales`` warning.
+    /// A group is the `0` of a Jw_cad layer `0-E`, and otherwise the layer's name.
+    public var inferredScales: [DXF.DimensionRebuild.ScaleEstimate]
+
+    /// The one scale the drawing appears to have been drawn at, as a multiplier (80 for 1:80), when
+    /// every layer group with an inferred scale agrees on it; `nil` when none has one and when
+    /// they differ (read ``inferredScales``).
+    ///
+    /// Multiply a length of ``drawing`` by it to read the length at full size. It is an inference
+    /// and is offered, not applied.
+    public var inferredScale: Double? {
+        guard let first = inferredScales.first,
+            inferredScales.allSatisfy({ $0.scale == first.scale })
+        else { return nil }
+        return first.scale
+    }
 
     public init(
         drawing: DXF.Drawing, source: DrawingSource, warnings: [DrawingWarning],
         rebuiltDimensions: [RebuiltDimension] = [],
         unexplainedDimensionValues: [UnexplainedDimensionValue] = [],
-        layerGroupScales: [LayerGroupScale] = []
+        layerGroupScales: [LayerGroupScale] = [],
+        inferredScales: [DXF.DimensionRebuild.ScaleEstimate] = []
     ) {
         self.drawing = drawing
         self.source = source
@@ -47,6 +75,7 @@ public struct DrawingResult: Sendable {
         self.rebuiltDimensions = rebuiltDimensions
         self.unexplainedDimensionValues = unexplainedDimensionValues
         self.layerGroupScales = layerGroupScales
+        self.inferredScales = inferredScales
     }
 }
 
@@ -59,11 +88,25 @@ extension DrawingResult {
         ///
         /// A piece can belong to more than one dimension: a chain of dimensions shares one
         /// dimension line, and neighbours share an arrow point and an extension line.
+        ///
+        /// For a JWW only: each piece has the role SwiftJWW's recovery gave it. A dimension
+        /// recovered from a DXF or a DWG has none, and names its pieces in ``pieceIdentities``.
         public var pieces: [Piece]
+        /// The identities of the entities of ``DrawingResult/drawing`` the dimension was built
+        /// from, as SwiftDXF's rebuild names them: the value text first, then the dimension line
+        /// pieces, extension lines and end marks, or the circle or arc.
+        ///
+        /// For a DXF or a DWG only, and without roles: SwiftDXF does not say which of the lines is
+        /// the dimension line and which an extension line, and this package does not decide it. A
+        /// JWW's pieces are in ``pieces``, where they are not entities of the drawing.
+        public var pieceIdentities: [DXF.Identity]
 
-        public init(identity: DXF.Identity, pieces: [Piece] = []) {
+        public init(
+            identity: DXF.Identity, pieces: [Piece] = [], pieceIdentities: [DXF.Identity] = []
+        ) {
             self.identity = identity
             self.pieces = pieces
+            self.pieceIdentities = pieceIdentities
         }
 
         /// One loose element of the file that a rebuilt dimension was built from.
@@ -104,7 +147,7 @@ extension DrawingResult {
     public struct UnexplainedDimensionValue: Sendable, Equatable {
         /// The value as written, such as `1,930` or `R5`.
         public var text: String
-        /// Where the text is, at full size.
+        /// Where the text is: at full size for a JWW, as drawn for a DXF or a DWG.
         public var position: DXF.Point
         /// The layer it is on, such as `0-E`.
         public var layer: String
