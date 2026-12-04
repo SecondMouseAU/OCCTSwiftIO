@@ -4,11 +4,11 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.2.0 (2026-12-04)
 
-**`DirectoryWatcher` is compiled for iOS, visionOS and tvOS as well as macOS ([#98](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/98)).** The file and its tests were gated `#if os(macOS)` on the reasoning that kqueue is a Darwin primitive and the platform floor spans more than the Mac. iOS, visionOS and tvOS are Darwin too, and `DispatchSource.makeFileSystemObjectSource`, `O_EVTONLY`, `fstat` and `stat` are available on them, so the gate is now `#if canImport(Darwin)`. A consumer built for iOS no longer needs a stand-in for the type (ACADStudio's `UnwatchedDirectory`, which never fires, is the one this was filed for). No source line other than the gate and the comment above it changes, and nothing changes on macOS.
+**`DirectoryWatcher`'s gate now admits iOS, visionOS and tvOS as well as macOS ([#98](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/98)); only iOS was compiled, and nothing ran there.** The file and its tests were gated `#if os(macOS)` on the reasoning that kqueue is a Darwin primitive and the platform floor spans more than the Mac. iOS, visionOS and tvOS are Darwin too, and `DispatchSource.makeFileSystemObjectSource`, `O_EVTONLY`, `fstat` and `stat` are available on them, so the gate is now `#if canImport(Darwin)`. A consumer built for iOS no longer needs a stand-in for the type (ACADStudio's `UnwatchedDirectory`, which never fires, is the one this was filed for). No source line other than the gate and the comment above it changes, and nothing changes on macOS.
 
-**New public API surface on three platforms, so a minor release under this repo's rule.** The release PR decides the number.
+**New public API surface on three platforms, so a minor release under this repo's rule.**
 
 **What was checked.** `xcodebuild -scheme OCCTSwiftIO -destination 'generic/platform=iOS Simulator' build` succeeds and `OCCTSwiftIO.o` holds the type's symbols (155 of them, arm64 and x86_64). `OCCTSwiftIO-Package` `build-for-testing` for the same destination succeeds with `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES`, with `DirectoryWatcherTests` compiled in; without that setting it fails at the link of the x86_64 slice, on OCCT's own symbols (`vtable for ShapeAnalysis_TransferParameters` and others, which no file of this package defines); that was seen with this change applied and not on `main`. The suite on macOS is unchanged (see the pull request for its count).
 
