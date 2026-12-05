@@ -53,7 +53,7 @@ struct RealDrawingTests {
     }
 
     @Test("a directory is not a readable drawing")
-    func directory() throws {
+    func directoryIsNotReadable() throws {
         try Self.withDirectory { directory in
             #expect(!RealDrawing.isReadable(directory))
         }
@@ -83,7 +83,7 @@ struct RealDrawingTests {
 
     @Test("the gate agrees with a read of each real drawing on this machine, whichever it is")
     func gateAgreesWithTheRead() {
-        for name in ["2120.jww", "dd12.jww"] {
+        for name in ["2120.jww", "dd12.jww", "dd12.dxf"] {
             let url = JWWFullSizeTests.local(name)
             let canRead = (try? Data(contentsOf: url)) != nil
             #expect(JWWFullSizeTests.isLocal(name) == canRead, "\(name)")
