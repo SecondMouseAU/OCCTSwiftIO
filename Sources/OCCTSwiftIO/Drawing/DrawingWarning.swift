@@ -7,6 +7,11 @@ import Foundation
 
 /// One thing about a drawing read that a consumer should not miss.
 public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
+    /// What the warning is about.
+    ///
+    /// A case is added in a minor release, so switch over it with a `default`: a `switch` without
+    /// one stops compiling when a case is added. The first added since v2.0.0 is
+    /// ``dimensionSymbolDisagrees``, in v2.3.0.
     public enum Kind: String, Sendable, Equatable {
         /// Entities of a type with no entity form were not read, by type and layer.
         case skippedEntities

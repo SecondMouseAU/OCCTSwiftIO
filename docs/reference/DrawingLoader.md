@@ -251,6 +251,10 @@ result.inferredScale         // 50: every group with a scale agrees on it
 What a read dropped or assumed, as data. Each has a `kind`, and where they concern one, a `type`,
 a `layer` and a `count`, and a `message`.
 
+A kind is added in a minor release, so switch over `kind` with a `default`: a `switch` without one
+stops compiling when a kind is added. The first added since v2.0.0 is `dimensionSymbolDisagrees`,
+in v2.3.0.
+
 | Kind | Meaning |
 |---|---|
 | `skippedEntities` | Entities of a type with no entity form were not read, by type and layer. `layer` is `nil` for a DWG, which does not tell it. |
