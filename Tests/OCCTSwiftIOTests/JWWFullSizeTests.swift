@@ -215,8 +215,9 @@ struct JWWFullSizeTests {
 
     /// A drawing on the maintainer's machine.
     ///
-    /// The tests that read one are skipped where it is absent, as in CI, and fail as any test
-    /// does where it is present.
+    /// The tests that read one are skipped where it is absent, as in CI, or present and not
+    /// readable by the process, as under a sandbox that refuses `~/Documents` (#113), and fail as
+    /// any test does where it can be read.
     static func local(_ name: String) -> URL {
         URL(
             fileURLWithPath: NSString(string: "~/Documents/Modelling/2DFiles/\(name)")
@@ -224,12 +225,14 @@ struct JWWFullSizeTests {
     }
 
     static func isLocal(_ name: String) -> Bool {
-        FileManager.default.fileExists(atPath: local(name).path)
+        RealDrawing.isReadable(local(name))
     }
 
     @Test(
         "the JNR 2120: 29 dimensions rebuilt at 1:80, none unexplained",
-        .enabled(if: JWWFullSizeTests.isLocal("2120.jww"), "2120.jww is not in the repository"))
+        .enabled(
+            if: JWWFullSizeTests.isLocal("2120.jww"),
+            "2120.jww is not in the repository, or this process cannot read it"))
     func the2120() throws {
         let result = try DrawingLoader.read(from: Self.local("2120.jww"))
         let found = Self.dimensions(result.drawing)
@@ -257,7 +260,9 @@ struct JWWFullSizeTests {
 
     @Test(
         "dd12: 14 dimensions rebuilt, and the two values no dimension explains",
-        .enabled(if: JWWFullSizeTests.isLocal("dd12.jww"), "dd12.jww is not in the repository"))
+        .enabled(
+            if: JWWFullSizeTests.isLocal("dd12.jww"),
+            "dd12.jww is not in the repository, or this process cannot read it"))
     func dd12() throws {
         let result = try DrawingLoader.read(from: Self.local("dd12.jww"))
         #expect(Self.dimensions(result.drawing).count == 14)
