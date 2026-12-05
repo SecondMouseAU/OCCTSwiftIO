@@ -15,8 +15,10 @@ struct DXFLoaderTests {
         let url = URL(
             fileURLWithPath: NSString(string: "~/Documents/Modelling/2DFiles/dd12.dxf")
                 .expandingTildeInPath)
-        try withKnownIssue("dd12.dxf not present in CI", isIntermittent: true) {
-            guard FileManager.default.fileExists(atPath: url.path) else {
+        try withKnownIssue(
+            "dd12.dxf not present in CI, or not readable by this process", isIntermittent: true
+        ) {
+            guard RealDrawing.isReadable(url) else {
                 throw CancellationError()
             }
             let result = try DXFLoader.load(from: url)
@@ -40,8 +42,10 @@ struct DXFLoaderTests {
         let url = URL(
             fileURLWithPath: NSString(string: "~/Documents/Modelling/2DFiles/dd12.dxf")
                 .expandingTildeInPath)
-        try withKnownIssue("dd12.dxf not present in CI", isIntermittent: true) {
-            guard FileManager.default.fileExists(atPath: url.path) else {
+        try withKnownIssue(
+            "dd12.dxf not present in CI, or not readable by this process", isIntermittent: true
+        ) {
+            guard RealDrawing.isReadable(url) else {
                 throw CancellationError()
             }
             let dwg = try DXFLoader.readEntities(from: url)  // DXF.* in scope via OCCTSwiftIO

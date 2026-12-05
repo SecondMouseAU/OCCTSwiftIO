@@ -14,12 +14,12 @@ struct JWWLoaderTests {
     /// OCCT compound whose in-plane (X) extent matches the drawing at full size.
     ///
     /// dd12 is drawn at 1:80, so the extent is 80 times its extent on the sheet (-124.59 to
-    /// 122.28). Skipped where the file is absent, as in CI; synthetic JWW coverage is in
-    /// `JWWFullSizeTests` and in SwiftJWW.
+    /// 122.28). Skipped where the file is absent, as in CI, or present and not readable by the
+    /// process (#113); synthetic JWW coverage is in `JWWFullSizeTests` and in SwiftJWW.
     @Test(
         .enabled(
-            if: FileManager.default.fileExists(atPath: JWWLoaderTests.dd12.path),
-            "dd12.jww is only on the maintainer's machine"))
+            if: RealDrawing.isReadable(JWWLoaderTests.dd12),
+            "dd12.jww is only on the maintainer's machine, and readable by this process"))
     func realDrawingExtent() throws {
         let result = try JWWLoader.load(from: Self.dd12)
         let shape = try #require(result.shapes.first)
