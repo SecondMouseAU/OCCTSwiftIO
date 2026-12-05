@@ -267,9 +267,9 @@ drawings timed, a read took 2.4 times as long with 30 dimensions recovered, 2.6 
   and on, in one process: a warm-up read of each, then 11 reads of each, alternating, the order
   swapped every other round. It is the wall-clock time of the whole read: the file, the format, the
   DWG decoding, the warnings and, with the option, the rebuild. The set was run in 8 passes about
-  three minutes apart. A figure is the least of the 8 passes' least times and the median of their
-  medians; the passes' medians differed from one another by 11 to 22% (the largest minus the
-  smallest, over the median).
+  three minutes apart. In the table, "min" is the least of the 8 passes' least times and "median" is the
+  median of the 8 passes' medians; the passes' medians differed from one another by 11 to 22% (the
+  largest minus the smallest, over the median).
 - **Where.** Apple M4 (MacBook Air, 10 cores, 32 GB), macOS 27.2.1, Swift 6.4.2, `swift build -c
   release`, OCCTSwiftIO at `898b22b` (the commit tagged v2.3.0), SwiftDXF 0.6.1, SwiftDWG 0.2.0.
   **The machine was busy with unrelated builds the whole time** (a load average of 275 to 370 on its
@@ -300,7 +300,7 @@ drawings timed, a read took 2.4 times as long with 30 dimensions recovered, 2.6 
 
 Times are in milliseconds, and KB is 1,000 bytes of the file. Entities is what the read returns, with
 blocks expanded. Value texts is the number of `TEXT` and `MTEXT` whose string starts with a number
-(after an optional sign or a diameter or radius symbol), which is the kind of text the recovery
+(after an optional `+`, `-` or `±`, or one of the symbols `Ø`, `∅`, `⌀`, `ø`, `Φ`, `φ`, `R`, `r`), which is the kind of text the recovery
 looks for; it was counted outside the library and is approximate. Segments is the lines and all the
 edges of polylines; the rebuild indexes only the straight ones (71 of the 3,731 in each
 `example_20xx.dwg`). Added is the median with minus the median without, and Ratio is the second over
