@@ -87,39 +87,76 @@ extension DrawingResult {
         /// dimension line, and neighbours share an arrow point and an extension line.
         ///
         /// For a JWW only: each piece has the role SwiftJWW's recovery gave it. A dimension
-        /// recovered from a DXF or a DWG has none, and names its pieces in ``pieceIdentities``.
+        /// recovered from a DXF or a DWG has none here, because its pieces are entities of the
+        /// drawing and not elements of a JWW file: it names them in ``pieceIdentities`` and gives
+        /// the role of each in ``pieceKinds``.
         public var pieces: [Piece]
         /// The identities of the entities of ``DrawingResult/drawing`` the dimension was built
-        /// from, as SwiftDXF's rebuild names them: the value text first, then the dimension line
-        /// pieces, extension lines and end marks, or the circle or arc.
+        /// from, as SwiftDXF's rebuild names them: the value text first, then copies of it, then
+        /// the dimension line pieces, extension lines and end marks in the order of the drawing,
+        /// or the line and then the circle or arc of a diameter or radius.
         ///
-        /// For a DXF or a DWG only, and without roles: SwiftDXF does not say which of the lines is
-        /// the dimension line and which an extension line, and this package does not decide it. A
-        /// JWW's pieces are in ``pieces``, where they are not entities of the drawing.
+        /// For a DXF or a DWG only; ``pieceKinds`` says what each is. A JWW's pieces are in
+        /// ``pieces``, where they are not entities of the drawing.
         public var pieceIdentities: [DXF.Identity]
+        /// What each of ``pieceIdentities`` is to the dimension.
+        ///
+        /// `pieceKinds[i]` is the kind of `pieceIdentities[i]`. For a DXF or a DWG only; empty for a
+        /// JWW. The role is SwiftDXF's (`DXF.Dimension.Rebuilt.roles`, from SwiftDXF 0.7.0), mapped one
+        /// to one, and nothing here works one out. It is empty when SwiftDXF gave no roles or not
+        /// one for each piece, so check that the counts agree before pairing the two.
+        ///
+        /// The names are SwiftJWW's (an end mark is `arrowPoint`, a circle or arc `circle`), but
+        /// **SwiftDXF's rules are not SwiftJWW's**, so the two routes need not give the same kind
+        /// to the same piece: SwiftDXF's extension line touches or crosses the dimension line at
+        /// an end at about 17 degrees or more, and a short line across it is an end mark, where
+        /// SwiftJWW's ends on an arrow point at any angle but parallel. The order differs too (a
+        /// JWW's ``pieces`` are in file order, these are the value text, its copies, then the
+        /// drawing's order): compare by kind and identity, not by position. A dimension has no
+        /// fixed number of `arrowPoint`s, not two as a JWW's: an end mark is one entity or several,
+        /// and there can be none, when extension lines alone mark the ends. There are no
+        /// ``Piece/points``, ``Piece/layer`` or ``Piece/elementIndex`` for a DXF piece: read the
+        /// entity the identity names.
+        public var pieceKinds: [Piece.Kind]
 
         public init(
-            identity: DXF.Identity, pieces: [Piece] = [], pieceIdentities: [DXF.Identity] = []
+            identity: DXF.Identity, pieces: [Piece] = [], pieceIdentities: [DXF.Identity] = [],
+            pieceKinds: [Piece.Kind] = []
         ) {
             self.identity = identity
             self.pieces = pieces
             self.pieceIdentities = pieceIdentities
+            self.pieceKinds = pieceKinds
         }
 
         /// One loose element of the file that a rebuilt dimension was built from.
         public struct Piece: Sendable, Equatable {
             /// What the piece is in the dimension.
+            ///
+            /// A case is added in a minor release, as ``DrawingWarning/Kind``'s is, so switch over
+            /// it with a `default`: a `switch` without one stops compiling when a case is added.
+            /// The first added since the type came with v2.0.0 is ``circle``, in v2.4.0.
             public enum Kind: String, Sendable, Equatable {
                 /// The text that states the value, such as `1,930`.
                 case valueText
                 /// Another copy of the value text, stored at the same place.
                 case valueTextCopy
                 /// One of the two points the dimension measures between.
+                ///
+                /// From a DXF or a DWG, an end mark: a `POINT`, a dot, an arrowhead or a tick, of
+                /// one entity or several, so a dimension can have any number of them, or none when
+                /// extension lines alone mark its ends.
                 case arrowPoint
                 /// A line parallel to the dimension, which can run past the arrow points.
                 case dimensionLine
                 /// A line at an angle to the dimension, which ends on an arrow point.
+                ///
+                /// From a DXF or a DWG it is SwiftDXF's rule, not this one: see ``RebuiltDimension/pieceKinds``.
                 case extensionLine
+                /// The circle or arc a diameter or radius measures: a `CIRCLE` or an `ARC`.
+                ///
+                /// Only from a DXF or a DWG, since SwiftJWW rebuilds linear dimensions only.
+                case circle
             }
 
             public var kind: Kind

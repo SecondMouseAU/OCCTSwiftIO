@@ -64,12 +64,17 @@ extension DrawingResult {
     public struct RebuiltDimension: Sendable, Equatable {
         public var identity: DXF.Identity     // of the .dimension entity in drawing
         public var pieces: [Piece]            // a JWW's: the loose elements it was built from, in file order
-        public var pieceIdentities: [DXF.Identity]  // a DXF's or DWG's: the entities it was built from, no roles
-        public init(identity: DXF.Identity, pieces: [Piece] = [], pieceIdentities: [DXF.Identity] = [])
+        public var pieceIdentities: [DXF.Identity]  // a DXF's or DWG's: the entities it was built from
+        public var pieceKinds: [Piece.Kind]   // a DXF's or DWG's: what each of pieceIdentities is, index aligned (v2.4.0)
+        public init(
+            identity: DXF.Identity, pieces: [Piece] = [], pieceIdentities: [DXF.Identity] = [],
+            pieceKinds: [Piece.Kind] = [])
 
         public struct Piece: Sendable, Equatable {
+            // A case is added in a minor release: switch over it with a `default`.
             public enum Kind: String, Sendable, Equatable {
                 case valueText, valueTextCopy, arrowPoint, dimensionLine, extensionLine
+                case circle                   // v2.4.0; a DXF's or DWG's only: the circle or arc of a diameter or radius
             }
             public var kind: Kind
             public var points: [DXF.Point]    // at full size: a line's two ends, else one point
@@ -122,8 +127,9 @@ rebuild (`DXFWriter.Options(fullSize: true, recoversDimensions: true)`), so:
   `.dimension`, its pieces in the block it names. That is an inference, so `rebuiltDimensions`
   lists the identity of each such entity: a `.dimension` not listed there was stored in the file.
 - **Each rebuilt dimension lists its pieces**
-  ([#77](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/77)), so a consumer can check what was
-  paired without the `JWW.Drawing`. A piece has a `kind`: the `valueText`, a `valueTextCopy` (the
+  ([#77](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/77); a DXF's or a DWG's are in
+  `pieceIdentities` and `pieceKinds`, [below](#dimensions-recovered-from-a-dxf-or-a-dwg)), so a
+  consumer can check what was paired without the `JWW.Drawing`. A piece has a `kind`: the `valueText`, a `valueTextCopy` (the
   same value stored again at the same place), the two `arrowPoint`s it measures between, a
   `dimensionLine` (a line parallel to the dimension, which can run past the arrow points) or an
   `extensionLine` (a line at an angle to the dimension, which ends on an arrow point). Each has its
@@ -200,13 +206,39 @@ result.inferredScale         // 50: every group with a scale agrees on it
   scale, the value the text states. It has the identity `REBUILT:n`, and is listed in
   `rebuiltDimensions`, so a `.dimension` that is not listed there was stored in the file. The
   pieces it was built from stay in the drawing as they were, and `pieceIdentities` names them: the
-  value text first, then the dimension line pieces, extension lines and end marks, or the circle or
-  arc.
-- **A DXF's pieces have no roles.** A JWW's `RebuiltDimension.pieces` say which line is the
-  dimension line and which an extension line, because SwiftJWW's recovery decides it and says so.
-  SwiftDXF's rebuild gives only the identities in a fixed order, so `pieces` is empty for a DXF or
-  a DWG and `pieceIdentities` is empty for a JWW, and this package does not work the roles out
-  itself.
+  value text first, then copies of it, then the dimension line pieces, extension lines and end
+  marks in the order of the drawing, or the line and the circle or arc of a diameter or radius.
+- **Each of a DXF's pieces has a kind, and it is SwiftDXF's role**
+  ([#111](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/111), SwiftDXF 0.7.0).
+  `pieceKinds[i]` is the kind of `pieceIdentities[i]`, mapped one to one from SwiftDXF's
+  `Dimension.Rebuilt.roles[i]` (`valueText`, `valueTextCopy`, `dimensionLine` and `extensionLine`
+  to the same names, `endMark` to `arrowPoint`, and `circle` to the new `Piece.Kind.circle`, the
+  `CIRCLE` or `ARC` a diameter or radius measures). The rebuilder chose each piece as that role,
+  and this package works out no role itself; a role SwiftDXF adds stops it compiling until it is
+  placed. `pieceKinds` is empty for a JWW, and for a dimension SwiftDXF gave no roles, or not as
+  many roles as pieces (which its rebuild never does), so check that the counts agree before
+  pairing the two:
+
+  ```swift
+  for rebuilt in recovered.rebuiltDimensions where rebuilt.pieceKinds.count == rebuilt.pieceIdentities.count {
+      for (identity, kind) in zip(rebuilt.pieceIdentities, rebuilt.pieceKinds) { ... }
+  }
+  ```
+- **A DXF's kinds are named as a JWW's are, and are not decided as a JWW's are.** A caller must
+  not expect the same kind for the same piece of the same dimension on the two routes. SwiftDXF
+  calls a line an extension line when it touches or crosses the dimension line at an end, at about
+  17 degrees or more to it, and not part of an end mark; SwiftJWW's extension line is one that ends
+  on an arrow point at any angle but parallel. A short line across the dimension line is an
+  `arrowPoint` (SwiftDXF's end mark: a tick) and not an extension line, and the strokes of an open
+  arrowhead are end marks only when the mark they make is the one taken for their end. An entity
+  chosen as more than one thing (a polyline drawn as the dimension line and both extension lines)
+  has one kind, the first of dimension line, end mark, extension line. The dimension line pieces are
+  those that reach the span, so a dimension line piece of a neighbouring dimension that begins where
+  this one's span ends is among them. A dimension has no fixed number of `arrowPoint`s, not two as a JWW's: an end mark is one entity or
+  several, and there can be none, when extension lines alone mark the ends. The order differs as well: a JWW's `pieces` are in file order, a DXF's are
+  the value text, its copies and then the drawing's order. Compare the routes by kind and
+  identity, not by position. A DXF's piece has no `points`, `layer` or `elementIndex`, which are a
+  JWW element's: read the entity the identity names.
 - **The scale is inferred, reported and not applied.** `inferredScales` has one
   `DXF.DimensionRebuild.ScaleEstimate` for each layer group that has value texts and a credible
   scale: `group` (the `0` of a Jw_cad layer `0-E`, otherwise the layer's name), `scale` (80 for
@@ -272,6 +304,8 @@ drawings timed, a read took 2.4 times as long with 30 dimensions recovered, 2.6 
   largest minus the smallest, over the median).
 - **Where.** Apple M4 (MacBook Air, 10 cores, 32 GB), macOS 27.2.1, Swift 6.4.2, `swift build -c
   release`, OCCTSwiftIO at `898b22b` (the commit tagged v2.3.0), SwiftDXF 0.6.1, SwiftDWG 0.2.0.
+  **Not re-timed on SwiftDXF 0.7.0**, which this package asks for from v2.4.0: its rebuild also
+  gives each piece a role, and what that adds to the figures here was not measured.
   **The machine was busy with unrelated builds the whole time** (a load average of 275 to 370 on its
   10 cores; the timing thread ran at user-interactive priority), so the milliseconds are
   probably higher than a quiet machine gives. No pass of the whole set was made on a quiet machine;

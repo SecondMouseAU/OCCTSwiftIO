@@ -3,8 +3,9 @@
 //
 // Dimensions recovered from the loose pieces of a DXF or a DWG (#72): SwiftDXF's rebuilder run over
 // the drawing that was read, and its results marked the way a JWW's rebuilt dimensions are, so the
-// two routes agree. What the rebuilder finds is SwiftDXF's; this file runs it and marks it, and
-// works out nothing about dimensions itself.
+// two routes agree. What the rebuilder finds is SwiftDXF's, and so is the role it gives each piece
+// (SwiftDXF 0.7.0, #111); this file runs it and marks it, and works out nothing about dimensions
+// itself.
 
 import Foundation
 
@@ -41,7 +42,8 @@ extension DrawingLoader {
             else { continue }
             rebuilt.append(
                 DrawingResult.RebuiltDimension(
-                    identity: applied.identity(ofEntityAt: index), pieceIdentities: made.pieces))
+                    identity: applied.identity(ofEntityAt: index), pieceIdentities: made.pieces,
+                    pieceKinds: pieceKinds(of: made)))
         }
 
         var locations: [DXF.Identity: Int] = [:]
@@ -108,6 +110,40 @@ extension DrawingLoader {
             drawing: applied, rebuiltDimensions: rebuilt,
             unexplainedDimensionValues: unexplained, inferredScales: rebuild.scales,
             inferredScale: disagree ? nil : best?.scale, warnings: warnings)
+    }
+}
+
+extension DrawingResult.RebuiltDimension.Piece.Kind {
+    /// The kind of piece for the role SwiftDXF's rebuild gave the piece.
+    ///
+    /// The names are SwiftJWW's, with `endMark` as `arrowPoint`, and `circle` is new: a JWW's
+    /// dimensions are linear only. The rules that choose a role are SwiftDXF's and are not
+    /// SwiftJWW's, and nothing here decides one. Every role is named, with no default, so a role
+    /// SwiftDXF adds stops this package compiling until it is placed here.
+    init(_ role: DXF.Dimension.Rebuilt.Role) {
+        switch role {
+        case .valueText: self = .valueText
+        case .valueTextCopy: self = .valueTextCopy
+        case .dimensionLine: self = .dimensionLine
+        case .extensionLine: self = .extensionLine
+        case .endMark: self = .arrowPoint
+        case .circle: self = .circle
+        }
+    }
+}
+
+extension DrawingLoader {
+    /// The kind of each of `made.pieces`, in the same order, from the roles SwiftDXF gave them.
+    ///
+    /// Empty when `made` has no roles, as one made by hand without them has, and when it has not
+    /// as many roles as pieces: the two arrays are index aligned only when the counts agree, and
+    /// a piece is never given a role by guessing which one was meant. SwiftDXF's own rebuild
+    /// always gives one for each.
+    static func pieceKinds(
+        of made: DXF.Dimension.Rebuilt
+    ) -> [DrawingResult.RebuiltDimension.Piece.Kind] {
+        guard made.roles.count == made.pieces.count else { return [] }
+        return made.roles.map { DrawingResult.RebuiltDimension.Piece.Kind($0) }
     }
 }
 
