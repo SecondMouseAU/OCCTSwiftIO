@@ -234,7 +234,8 @@ result.inferredScale         // 50: every group with a scale agrees on it
   chosen as more than one thing (a polyline drawn as the dimension line and both extension lines)
   has one kind, the first of dimension line, end mark, extension line. The dimension line pieces are
   those that reach the span, so a dimension line piece of a neighbouring dimension that begins where
-  this one's span ends is among them. The order differs as well: a JWW's `pieces` are in file order, a DXF's are
+  this one's span ends is among them. A dimension has no fixed number of `arrowPoint`s, not two as a JWW's: an end mark is one entity or
+  several, and there can be none, when extension lines alone mark the ends. The order differs as well: a JWW's `pieces` are in file order, a DXF's are
   the value text, its copies and then the drawing's order. Compare the routes by kind and
   identity, not by position. A DXF's piece has no `points`, `layer` or `elementIndex`, which are a
   JWW element's: read the entity the identity names.

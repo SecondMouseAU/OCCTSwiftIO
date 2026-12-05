@@ -112,7 +112,9 @@ extension DrawingResult {
         /// an end at about 17 degrees or more, and a short line across it is an end mark, where
         /// SwiftJWW's ends on an arrow point at any angle but parallel. The order differs too (a
         /// JWW's ``pieces`` are in file order, these are the value text, its copies, then the
-        /// drawing's order): compare by kind and identity, not by position. There are no
+        /// drawing's order): compare by kind and identity, not by position. A dimension has no
+        /// fixed number of `arrowPoint`s, not two as a JWW's: an end mark is one entity or several,
+        /// and there can be none, when extension lines alone mark the ends. There are no
         /// ``Piece/points``, ``Piece/layer`` or ``Piece/elementIndex`` for a DXF piece: read the
         /// entity the identity names.
         public var pieceKinds: [Piece.Kind]
@@ -141,7 +143,9 @@ extension DrawingResult {
                 case valueTextCopy
                 /// One of the two points the dimension measures between.
                 ///
-                /// From a DXF or a DWG, an end mark: a `POINT`, a dot, an arrowhead or a tick.
+                /// From a DXF or a DWG, an end mark: a `POINT`, a dot, an arrowhead or a tick, of
+                /// one entity or several, so a dimension can have any number of them, or none when
+                /// extension lines alone mark its ends.
                 case arrowPoint
                 /// A line parallel to the dimension, which can run past the arrow points.
                 case dimensionLine

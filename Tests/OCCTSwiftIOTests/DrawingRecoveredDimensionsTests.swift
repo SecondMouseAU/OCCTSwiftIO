@@ -86,6 +86,8 @@ struct DrawingRecoveredDimensionsTests {
             #expect(rebuilt.identity.locator.hasPrefix("REBUILT:"))
             #expect(rebuilt.pieces.isEmpty, "a DXF's pieces are named by identity, not by element")
             #expect(rebuilt.pieceIdentities == entry.dimension.rebuilt?.pieces)
+            #expect(!rebuilt.pieceKinds.isEmpty)
+            #expect(rebuilt.pieceKinds.first == .valueText)
             #expect(rebuilt.pieceKinds.count == rebuilt.pieceIdentities.count)
         }
         // The first is built from the value text, which is the first of the three texts (record 5),
@@ -588,10 +590,12 @@ struct DrawingRecoveredDimensionsTests {
     /// pieces are matched by the element they are, and the kinds compared by that identity and
     /// not by position (the two routes list their pieces in different orders).
     ///
-    /// These are two drawings hand-built for the purpose, whose lines are square to the
-    /// dimension line and whose ends are marked by points, so the two sets of rules (SwiftDXF's
+    /// These are two drawings hand-built for the purpose, and the two sets of rules (SwiftDXF's
     /// is not SwiftJWW's: `DrawingResult.RebuiltDimension.pieceKinds`) give the same answer on
-    /// them. It is not Jw_cad's own export of the 2120, which this repository does not hold.
+    /// them because of how they are drawn: each extension line runs from the dimension line
+    /// outward, square to it (it is not a short line centred on the dimension line, which SwiftDXF
+    /// would make a tick and so an end mark), and the ends are marked by `POINT`s. It is not
+    /// Jw_cad's own export of the 2120, which this repository does not hold.
     @Test("each piece of the same dimension has the kind the JWW route gives it, by element")
     func kindsAgreeWithTheJWWRoute() throws {
         let fixtures: [(String, Data)] = [
@@ -619,8 +623,12 @@ struct DrawingRecoveredDimensionsTests {
                     Issue.record("\(name): no dimension in the DXF for \(rebuilt.identity)")
                     continue
                 }
+                #expect(
+                    Set(rebuilt.pieces.map(\.elementIndex)).count == rebuilt.pieces.count,
+                    "\(name) \(value): an element is listed twice")
                 let fromJWW = Dictionary(
-                    uniqueKeysWithValues: rebuilt.pieces.map { ($0.elementIndex, $0.kind) })
+                    rebuilt.pieces.map { ($0.elementIndex, $0.kind) },
+                    uniquingKeysWith: { first, _ in first })
                 let fromDXF = Self.kindsByEntity(other, in: dxf.drawing)
                 for index in fromDXF.keys {
                     #expect(
