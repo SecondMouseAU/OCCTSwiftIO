@@ -3,9 +3,11 @@ import Testing
 
 @testable import OCCTSwiftIO
 
-/// The gate of the tests that read a real drawing (#113): a file is there to read only if a read of
-/// it succeeds. Where macOS refuses a process access to `~/Documents` the real drawings cannot be
-/// used to test this, so it is tested on files made here, one of them made unreadable.
+/// The gate of the tests that read a real drawing (#113).
+///
+/// A file is there to read only if a read of it succeeds. Where macOS refuses a process access to
+/// `~/Documents` the real drawings cannot be used to test this, so it is tested on files made here,
+/// one of them made unreadable.
 @Suite("Real-drawing gate")
 struct RealDrawingTests {
     /// Runs `body` with a new directory that is removed afterwards, with any permission a test took
@@ -59,9 +61,11 @@ struct RealDrawingTests {
         }
     }
 
-    /// The file is there by `fileExists(atPath:)`, which is what the gate used to ask, and a read of
-    /// it fails: the case of #113, made with a permission that a process can be refused by, since
-    /// the refusal of `~/Documents` cannot be made in a test. Not run as root, which reads it.
+    /// A file that is there by `fileExists(atPath:)` and cannot be read.
+    ///
+    /// `fileExists` is what the gate used to ask. This is the case of #113, made with a permission
+    /// that a process can be refused by, since the refusal of `~/Documents` cannot be made in a
+    /// test. Not run as root, which reads it.
     @Test(
         "a file that is there and cannot be opened is not readable",
         .enabled(if: getuid() != 0, "root reads a file whatever its permissions"))
