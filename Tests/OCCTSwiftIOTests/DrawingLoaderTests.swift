@@ -400,6 +400,38 @@ struct DrawingLoaderTests {
         #expect(result.warnings.isEmpty, "\(result.warnings)")
     }
 
+    @Test(
+        "an old file's SOLID has its elevation as the z of a corner that has none (SwiftDXF 0.7.0)")
+    func solidElevationOfAnOldFile() throws {
+        // A triangle with elevation 2.5 and no z. SwiftDXF 0.7.0 reads a file of R12 or earlier,
+        // and one with no `$ACADVER`, as `ezdxf` does: a corner with no z takes the elevation. A
+        // file of R2000 or later is read as before. SwiftDXF 0.6.1 gave 0 in all three.
+        func zs(version: String?) throws -> [Double] {
+            let header =
+                version.map {
+                    ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", $0, "0", "ENDSEC"]
+                } ?? []
+            let lines =
+                header + [
+                    "0", "SECTION", "2", "ENTITIES",
+                    "0", "SOLID", "8", "FILL", "10", "0", "20", "0", "11", "1", "21", "0",
+                    "12", "0", "22", "1", "38", "2.5",
+                    "0", "ENDSEC", "0", "EOF",
+                ]
+            let url = try Self.temporaryFile(
+                "elevation.dxf", Data(lines.joined(separator: "\n").utf8))
+            let result = try DrawingLoader.read(from: url)
+            for entity in result.drawing.entities {
+                if case .solid(let solid) = entity { return solid.corners.map(\.z) }
+            }
+            Issue.record("no SOLID was read from \(version ?? "a file with no version")")
+            return []
+        }
+        #expect(try zs(version: "AC1009") == [2.5, 2.5, 2.5])
+        #expect(try zs(version: nil) == [2.5, 2.5, 2.5])
+        #expect(try zs(version: "AC1015") == [0, 0, 0])
+    }
+
     @Test("an extrusion not along z and a truncated expansion come through as warnings")
     func extrusionAndTruncationWarnings() throws {
         let lines = [

@@ -1,10 +1,11 @@
 import Foundation
 
 /// Hand-made DXF text of a drawing whose dimensions are loose pieces, as a converter leaves them:
-/// a dimension line, extension lines and value texts.
+/// a dimension line, extension lines and value texts, or a circle or arc, a line and a value text
+/// for a diameter or a radius.
 ///
-/// Written for the tests of `DrawingLoader.Options.recoversDimensions` (#72). It carries no third
-/// party drawing.
+/// Written for the tests of `DrawingLoader.Options.recoversDimensions` (#72, #111). It carries no
+/// third party drawing.
 enum LooseDimensionDXF {
     /// The group-code pairs of one record, flattened: `["0", "LINE", "8", "0", ...]`.
     typealias Record = [String]
@@ -22,6 +23,56 @@ enum LooseDimensionDXF {
         [
             "0", "TEXT", "8", layer, "10", "\(x)", "20", "\(y)", "30", "0", "40", "\(height)", "1",
             string, "50", "0",
+        ]
+    }
+
+    static func circle(
+        _ x: Double, _ y: Double, radius: Double, layer: String = "0"
+    ) -> Record {
+        ["0", "CIRCLE", "8", layer, "10", "\(x)", "20", "\(y)", "30", "0", "40", "\(radius)"]
+    }
+
+    /// An arc counter-clockwise from `from` to `to`, in degrees.
+    static func arc(
+        _ x: Double, _ y: Double, radius: Double, from: Double, to: Double, layer: String = "0"
+    ) -> Record {
+        [
+            "0", "ARC", "8", layer, "10", "\(x)", "20", "\(y)", "30", "0", "40", "\(radius)",
+            "50", "\(from)", "51", "\(to)",
+        ]
+    }
+
+    /// A diameter as a converter leaves it: the circle, a line across it and a value text that
+    /// starts with the diameter symbol (`%%c`) and states the diameter times `scale`.
+    ///
+    /// The three records are in that order, so the circle is the first.
+    static func diameter(
+        at center: (Double, Double), radius: Double, scale: Double, layer: String = "0"
+    ) -> [Record] {
+        let value = String(format: "%.0f", 2 * radius * scale)
+        return [
+            circle(center.0, center.1, radius: radius, layer: layer),
+            line((center.0 - radius, center.1), (center.0 + radius, center.1), layer: layer),
+            text("%%c" + value, center.0 - 0.3 * radius, center.1 + 1, layer: layer),
+        ]
+    }
+
+    /// A radius as a converter leaves it: the circle (or, with `arc`, an arc of a quarter turn
+    /// that starts where the line ends), a line from its centre to its rim and a value text that
+    /// starts with `R` and states the radius times `scale`.
+    ///
+    /// The three records are in that order, so the circle or arc is the first.
+    static func radius(
+        at center: (Double, Double), radius: Double, scale: Double, arc isArc: Bool = false,
+        layer: String = "0"
+    ) -> [Record] {
+        let value = String(format: "%.0f", radius * scale)
+        return [
+            isArc
+                ? arc(center.0, center.1, radius: radius, from: 0, to: 90, layer: layer)
+                : circle(center.0, center.1, radius: radius, layer: layer),
+            line(center, (center.0 + radius, center.1), layer: layer),
+            text("R" + value, center.0 + 0.3 * radius, center.1 + 1, layer: layer),
         ]
     }
 

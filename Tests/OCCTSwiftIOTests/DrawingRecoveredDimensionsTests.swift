@@ -84,8 +84,9 @@ struct DrawingRecoveredDimensionsTests {
         for (rebuilt, entry) in zip(result.rebuiltDimensions, found) {
             #expect(rebuilt.identity == result.drawing.identities[entry.index])
             #expect(rebuilt.identity.locator.hasPrefix("REBUILT:"))
-            #expect(rebuilt.pieces.isEmpty, "a DXF's pieces are named by identity, with no role")
+            #expect(rebuilt.pieces.isEmpty, "a DXF's pieces are named by identity, not by element")
             #expect(rebuilt.pieceIdentities == entry.dimension.rebuilt?.pieces)
+            #expect(rebuilt.pieceKinds.count == rebuilt.pieceIdentities.count)
         }
         // The first is built from the value text, which is the first of the three texts (record 5),
         // the dimension line (record 0) and the extension lines at its two ends (records 1 and 2).
@@ -332,6 +333,170 @@ struct DrawingRecoveredDimensionsTests {
         #expect(dwg.rebuiltDimensions.count == 3)
         #expect(dwg.rebuiltDimensions.allSatisfy { !$0.pieceIdentities.isEmpty })
         #expect(dwg.warnings == plain.warnings, "a DWG has the warnings it had, and none more")
+
+        // Each piece has a kind (#111), and they are the DXF's, piece for piece: the same chain
+        // is rebuilt from the same pieces whichever file they were read from.
+        Self.expectKinds(of: dwg)
+        #expect(dwg.rebuiltDimensions.map(\.pieceKinds) == dxf.rebuiltDimensions.map(\.pieceKinds))
+        #expect(
+            dwg.rebuiltDimensions.map(\.pieceKinds) == [
+                [.valueText, .dimensionLine, .extensionLine, .extensionLine],
+                [.valueText, .dimensionLine, .extensionLine, .extensionLine],
+                [.valueText, .dimensionLine, .extensionLine, .extensionLine],
+            ])
+    }
+
+    // MARK: The kind of each piece (#111)
+
+    typealias Piece = DrawingResult.RebuiltDimension.Piece
+
+    /// The kind of piece for each of SwiftDXF's roles, written out, so a test of the mapping does
+    /// not use the mapping.
+    static let kinds: [DXF.Dimension.Rebuilt.Role: Piece.Kind] = [
+        .valueText: .valueText, .valueTextCopy: .valueTextCopy, .dimensionLine: .dimensionLine,
+        .extensionLine: .extensionLine, .endMark: .arrowPoint, .circle: .circle,
+    ]
+
+    /// Check that every dimension `result` recovered has a kind for each piece, and that each is
+    /// the kind of the role SwiftDXF gave it on the `.dimension` itself.
+    static func expectKinds(
+        of result: DrawingResult, sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        #expect(!result.rebuiltDimensions.isEmpty, sourceLocation: sourceLocation)
+        for rebuilt in result.rebuiltDimensions {
+            guard let index = result.drawing.identities.firstIndex(of: rebuilt.identity),
+                case .dimension(let dimension) = result.drawing.entities[index],
+                let made = dimension.rebuilt
+            else {
+                Issue.record(
+                    "no rebuilt dimension for \(rebuilt.identity)", sourceLocation: sourceLocation)
+                continue
+            }
+            #expect(made.roles.count == made.pieces.count, sourceLocation: sourceLocation)
+            #expect(
+                rebuilt.pieceKinds.count == rebuilt.pieceIdentities.count,
+                sourceLocation: sourceLocation)
+            #expect(
+                rebuilt.pieceKinds == made.roles.compactMap { kinds[$0] },
+                sourceLocation: sourceLocation)
+            // The value text is the first piece and the only one.
+            #expect(rebuilt.pieceKinds.first == .valueText, sourceLocation: sourceLocation)
+            #expect(
+                rebuilt.pieceKinds.filter { $0 == .valueText }.count == 1,
+                sourceLocation: sourceLocation)
+        }
+    }
+
+    /// The kind of each piece of `rebuilt` by the index of its entity in the drawing.
+    static func kindsByEntity(
+        _ rebuilt: DrawingResult.RebuiltDimension, in drawing: DXF.Drawing
+    ) -> [Int: Piece.Kind] {
+        var found: [Int: Piece.Kind] = [:]
+        for (identity, kind) in zip(rebuilt.pieceIdentities, rebuilt.pieceKinds) {
+            if let index = drawing.identities.firstIndex(of: identity) { found[index] = kind }
+        }
+        return found
+    }
+
+    @Test("every piece of a linear dimension has a kind, and a chain shares its dimension line")
+    func linearPieceKinds() throws {
+        let result = try Self.read(Self.chain())
+        Self.expectKinds(of: result)
+
+        // The chain's records: 0 is the dimension line, 1 to 4 the extension lines, 5 to 7 the texts
+        // of 1000, 1500 and 750. Each dimension is its text, the dimension line and the two
+        // extension lines at its ends.
+        let expected: [[Int: Piece.Kind]] = [
+            [5: .valueText, 0: .dimensionLine, 1: .extensionLine, 2: .extensionLine],
+            [6: .valueText, 0: .dimensionLine, 2: .extensionLine, 3: .extensionLine],
+            [7: .valueText, 0: .dimensionLine, 3: .extensionLine, 4: .extensionLine],
+        ]
+        #expect(result.rebuiltDimensions.count == expected.count)
+        for (rebuilt, kinds) in zip(result.rebuiltDimensions, expected) {
+            #expect(Self.kindsByEntity(rebuilt, in: result.drawing) == kinds)
+            // Value text first, as SwiftDXF's order has it, and the kinds are in that order.
+            #expect(rebuilt.pieceKinds.first == .valueText)
+        }
+        #expect(result.rebuiltDimensions.allSatisfy { $0.pieces.isEmpty })
+    }
+
+    @Test("every piece of a diameter has a kind, the circle among them")
+    func diameterPieceKinds() throws {
+        // Two diameters at 1:2, as a circle, a line across it and a text, in that order.
+        let records =
+            LooseDimensionDXF.diameter(at: (0, 0), radius: 10, scale: 2)
+            + LooseDimensionDXF.diameter(at: (40, 0), radius: 5, scale: 2)
+        let result = try Self.read(records)
+        Self.expectKinds(of: result)
+        #expect(
+            Self.dimensions(result.drawing).map { $0.dimension.kind } == [.diameter, .diameter])
+        #expect(result.inferredScale == 2)
+        let expected: [[Int: Piece.Kind]] = [
+            [2: .valueText, 1: .dimensionLine, 0: .circle],
+            [5: .valueText, 4: .dimensionLine, 3: .circle],
+        ]
+        #expect(result.rebuiltDimensions.count == expected.count)
+        for (rebuilt, kinds) in zip(result.rebuiltDimensions, expected) {
+            #expect(Self.kindsByEntity(rebuilt, in: result.drawing) == kinds)
+            #expect(rebuilt.pieceKinds == [.valueText, .dimensionLine, .circle])
+        }
+    }
+
+    @Test("every piece of a radius has a kind, the circle or the arc among them")
+    func radiusPieceKinds() throws {
+        // A radius from a circle and one from an arc, at 1:2.
+        let records =
+            LooseDimensionDXF.radius(at: (0, 40), radius: 10, scale: 2)
+            + LooseDimensionDXF.radius(at: (40, 40), radius: 15, scale: 2, arc: true)
+        let result = try Self.read(records)
+        Self.expectKinds(of: result)
+        #expect(Self.dimensions(result.drawing).map { $0.dimension.kind } == [.radius, .radius])
+        #expect(result.inferredScale == 2)
+        #expect(result.rebuiltDimensions.count == 2)
+        for rebuilt in result.rebuiltDimensions {
+            #expect(rebuilt.pieceKinds == [.valueText, .dimensionLine, .circle])
+        }
+        // The circle of the first and the arc of the second are the entities of those kinds.
+        let circles = result.rebuiltDimensions.compactMap { rebuilt in
+            Self.kindsByEntity(rebuilt, in: result.drawing).first { $0.value == .circle }?.key
+        }
+        #expect(circles == [0, 3])
+        if case .circle = result.drawing.entities[0], case .arc = result.drawing.entities[3] {
+        } else {
+            Issue.record("record 0 is not the circle or record 3 not the arc")
+        }
+    }
+
+    @Test("a kind is given for each of SwiftDXF's roles, and no role is left out")
+    func roleMapping() {
+        #expect(Set(DXF.Dimension.Rebuilt.Role.allCases) == Set(Self.kinds.keys))
+        for role in DXF.Dimension.Rebuilt.Role.allCases {
+            #expect(Piece.Kind(role) == Self.kinds[role], "\(role)")
+        }
+        // The arrow point is SwiftDXF's end mark, and a circle has no counterpart in SwiftJWW,
+        // whose dimensions are linear only.
+        #expect(Piece.Kind(.endMark) == .arrowPoint)
+        #expect(!JWW.RecoveredDimension.Role.allCases.map(\.rawValue).contains("circle"))
+    }
+
+    @Test("a rebuild with no roles, or not as many as pieces, gives no kinds and never guesses")
+    func missingRoles() {
+        let pieces = (0..<3).map { DXF.Identity(locator: "ENTITIES:\($0)") }
+        let roles: [DXF.Dimension.Rebuilt.Role] = [.valueText, .dimensionLine, .endMark]
+        // One as SwiftDXF makes it: a role for each piece.
+        let whole = DXF.Dimension.Rebuilt(pieces: pieces, scale: 2, roles: roles)
+        #expect(DrawingLoader.pieceKinds(of: whole) == [.valueText, .dimensionLine, .arrowPoint])
+        // One made by hand without roles.
+        #expect(
+            DrawingLoader.pieceKinds(of: DXF.Dimension.Rebuilt(pieces: pieces, scale: 2)).isEmpty)
+        // Too few, and too many: not paired, whichever pieces they might have meant.
+        for count in [1, 2, 4] {
+            let uneven = DXF.Dimension.Rebuilt(
+                pieces: pieces, scale: 2, roles: Array((roles + roles).prefix(count)))
+            #expect(DrawingLoader.pieceKinds(of: uneven).isEmpty, "\(count) roles for 3 pieces")
+        }
+        // No pieces and no roles.
+        #expect(DrawingLoader.pieceKinds(of: DXF.Dimension.Rebuilt(pieces: [], scale: 2)).isEmpty)
     }
 
     // MARK: A JWW
@@ -349,6 +514,7 @@ struct DrawingRecoveredDimensionsTests {
         #expect(asked.drawing.entities.count == plain.drawing.entities.count)
         #expect(asked.inferredScales.isEmpty && asked.inferredScale == nil)
         #expect(asked.rebuiltDimensions.allSatisfy { $0.pieceIdentities.isEmpty })
+        #expect(asked.rebuiltDimensions.allSatisfy { $0.pieceKinds.isEmpty })
     }
 
     /// A JWW with the pieces of two dimensions on layer E at 1:10 and none of Jw_cad's flags, which
@@ -386,6 +552,87 @@ struct DrawingRecoveredDimensionsTests {
         #expect(
             Self.dimensions(dxf.drawing).compactMap { $0.dimension.textOverride }.sorted()
                 == ["40", "60"])
+    }
+
+    /// The value text of the `.dimension` that `rebuilt` names.
+    static func value(of rebuilt: DrawingResult.RebuiltDimension, in result: DrawingResult)
+        -> String?
+    {
+        guard let index = result.drawing.identities.firstIndex(of: rebuilt.identity),
+            case .dimension(let dimension) = result.drawing.entities[index]
+        else { return nil }
+        return dimension.textOverride
+    }
+
+    /// Whether `entity` is `element` as SwiftJWW's writer writes it at drawn size: the same kind
+    /// of record in the same place, and, for a text, the same string.
+    static func isWritten(_ element: JWW.Element, as entity: DXF.Entity) -> Bool {
+        func near(_ a: JWW.Point, _ b: DXF.Point) -> Bool {
+            abs(a.x - b.x) < 1e-5 && abs(a.y - b.y) < 1e-5
+        }
+        switch (element.entity, entity) {
+        case (.line(let a, let b, _, _), .line(let c, let d, _, _)): return near(a, c) && near(b, d)
+        case (.point(let a, _, _), .point(let c, _, _)): return near(a, c)
+        case (.text(let a, _, _, _, let string, _, _), .text(let c, _, _, let other, _, _)):
+            return near(a, c) && string == other
+        default: return false
+        }
+    }
+
+    /// The kind of each piece of the same dimensions through the two routes (#111, acceptance).
+    ///
+    /// A JWW with Jw_cad's flags is read as itself, where SwiftJWW's recovery gives each element
+    /// its role; the same JWW written by SwiftJWW as loose pieces at drawn size, with none of
+    /// the flags, is read with the option, where SwiftDXF's rebuild does. The writer puts element
+    /// `i` in the file as entity `i`, which each comparison checks against the geometry, so the
+    /// pieces are matched by the element they are, and the kinds compared by that identity and
+    /// not by position (the two routes list their pieces in different orders).
+    ///
+    /// These are two drawings hand-built for the purpose, whose lines are square to the
+    /// dimension line and whose ends are marked by points, so the two sets of rules (SwiftDXF's
+    /// is not SwiftJWW's: `DrawingResult.RebuiltDimension.pieceKinds`) give the same answer on
+    /// them. It is not Jw_cad's own export of the 2120, which this repository does not hold.
+    @Test("each piece of the same dimension has the kind the JWW route gives it, by element")
+    func kindsAgreeWithTheJWWRoute() throws {
+        let fixtures: [(String, Data)] = [
+            ("chain", JWWFixture.chainedDimensions()), ("turned", JWWFixture.turnedDimensions()),
+        ]
+        for (name, data) in fixtures {
+            let jww = try DrawingLoader.read(
+                from: try DrawingLoaderTests.temporaryFile("\(name).jww", data))
+            let elements = try JWW.read(data: data).elements
+            let text = DXFWriter.output(
+                try JWW.read(data: data), options: .init(fullSize: false, recoversDimensions: false)
+            ).text
+            let dxf = try DrawingLoader.read(
+                from: try DrawingLoaderTests.temporaryFile("\(name).dxf", Data(text.utf8)),
+                options: Self.recovering)
+
+            Self.expectKinds(of: dxf)
+            #expect(jww.rebuiltDimensions.count == 2 && dxf.rebuiltDimensions.count == 2, "\(name)")
+            for rebuilt in jww.rebuiltDimensions {
+                guard let value = Self.value(of: rebuilt, in: jww),
+                    let other = dxf.rebuiltDimensions.first(where: {
+                        Self.value(of: $0, in: dxf) == value
+                    })
+                else {
+                    Issue.record("\(name): no dimension in the DXF for \(rebuilt.identity)")
+                    continue
+                }
+                let fromJWW = Dictionary(
+                    uniqueKeysWithValues: rebuilt.pieces.map { ($0.elementIndex, $0.kind) })
+                let fromDXF = Self.kindsByEntity(other, in: dxf.drawing)
+                for index in fromDXF.keys {
+                    #expect(
+                        elements.indices.contains(index)
+                            && Self.isWritten(elements[index], as: dxf.drawing.entities[index]),
+                        "\(name) \(value): entity \(index) is not element \(index)")
+                }
+                #expect(fromDXF == fromJWW, "\(name) \(value)")
+                // One kind for each piece on both routes: no piece twice, none left out.
+                #expect(other.pieceKinds.count == rebuilt.pieces.count, "\(name) \(value)")
+            }
+        }
     }
 
     @Test("a JWW's loose pieces, written as a DXF at drawn size, give the dimensions the JWW gives")
@@ -435,6 +682,10 @@ struct DrawingRecoveredDimensionsTests {
                 && result.inferredScales.first?.contradicting == 0)
         #expect(result.inferredScale == 80)
         #expect(result.warnings.filter { $0.kind == .unexplainedDimensionValue }.isEmpty)
+        // A kind for each piece, SwiftDXF's role mapped (#111). That the kinds are those of the
+        // JWW route's pieces for the same dimensions is not asserted: the two sets of rules differ,
+        // and what they give on this drawing has not been seen.
+        Self.expectKinds(of: result)
 
         if let jwwPath = Self.environment["OCCTSWIFTIO_RECOVERY_JWW"] {
             let jww = try DrawingLoader.read(from: URL(fileURLWithPath: jwwPath))

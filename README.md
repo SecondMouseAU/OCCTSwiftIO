@@ -107,7 +107,8 @@ result.layerGroupScales        // JWW: each layer group's scale, multiplied out 
 // A DXF or DWG keeps its dimensions as loose pieces and is at the size it was drawn at. Ask, and the
 // dimensions are recovered and the scale they imply is offered, not applied:
 let recovered = try DrawingLoader.read(from: url, options: .init(recoversDimensions: true))
-recovered.rebuiltDimensions    // the recovered dimensions, by identity, with the pieces they were built from
+recovered.rebuiltDimensions    // the recovered dimensions, by identity, with the pieces they were built from (pieceIdentities)
+                               // and what each is to its dimension (pieceKinds, SwiftDXF's roles)
 recovered.inferredScales       // each layer group's scale, with how many values support it and how many do not
 recovered.inferredScale        // 80 for a drawing at 1:80, when the groups agree; the lengths are still as drawn
 ```
