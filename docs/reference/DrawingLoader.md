@@ -27,7 +27,9 @@ digits, whatever the release), then a DXF. The file extension is consulted only 
 nothing, so a DXF named `.dwg` is read as a DXF. DXF is read by SwiftDXF, DWG by
 [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) (see [DWGLoader](DWGLoader.md)), and JWW by
 SwiftJWW and passed through its DXF writer, at full size and with the dimensions it rebuilds (see
-[JWW](#jww) below).
+[JWW](#jww) below). A DXF and a DWG are read as they are stored, at the size they were drawn at;
+with `recoversDimensions` the dimensions they keep as loose pieces are recovered too (see
+[Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg)).
 
 ## `DrawingLoader.Options`
 
@@ -35,6 +37,8 @@ SwiftJWW and passed through its DXF writer, at full size and with the dimensions
 |---|---|---|
 | `expandBlocks` | `true` | Flatten block references into the entities, hatches and leaders. Each expanded entity's identity records the references it came through. |
 | `skipPaperSpace` | `false` | Leave paper-space entities out, as a model-space read does. |
+| `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference; a JWW ignores it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
+| `dimensionNumbers` | `nil` | How the drawing writes numbers, which the recovery needs to read a comma in a value: `.commaSeparatesThousands` (Jw_cad: `10,439` is 10439), `.commaIsDecimalMark` (`0,125` is 0.125) or `.plain`. `nil` lets the geometry choose. Used only with `recoversDimensions`. |
 
 ## `DrawingResult`
 
@@ -43,20 +47,25 @@ public struct DrawingResult: Sendable {
     public var drawing: DXF.Drawing       // identities[i] identifies entities[i]
     public var source: DrawingSource
     public var warnings: [DrawingWarning]
-    public var rebuiltDimensions: [RebuiltDimension]                    // JWW only, so far
-    public var unexplainedDimensionValues: [UnexplainedDimensionValue]  // JWW only
+    public var rebuiltDimensions: [RebuiltDimension]                    // a JWW's, or a DXF/DWG's recovered
+    public var unexplainedDimensionValues: [UnexplainedDimensionValue]  // likewise
     public var layerGroupScales: [LayerGroupScale]                      // JWW only
+    public var inferredScales: [DXF.DimensionRebuild.ScaleEstimate]    // DXF/DWG with recoversDimensions only
+    public var inferredScale: Double?                                  // the one scale, when the groups agree
 }
 ```
 
-The last three are empty for a DXF and a DWG. The initialiser takes them as defaulted parameters.
+For a DXF and a DWG read with the default options all five are empty (`inferredScale` is `nil`),
+and `layerGroupScales` is always empty: only a JWW states its scales. The initialiser takes the
+last four as defaulted parameters.
 
 ```swift
 extension DrawingResult {
     public struct RebuiltDimension: Sendable, Equatable {
         public var identity: DXF.Identity     // of the .dimension entity in drawing
-        public var pieces: [Piece]            // the loose elements it was built from, in file order
-        public init(identity: DXF.Identity, pieces: [Piece] = [])
+        public var pieces: [Piece]            // a JWW's: the loose elements it was built from, in file order
+        public var pieceIdentities: [DXF.Identity]  // a DXF's or DWG's: the entities it was built from, no roles
+        public init(identity: DXF.Identity, pieces: [Piece] = [], pieceIdentities: [DXF.Identity] = [])
 
         public struct Piece: Sendable, Equatable {
             public enum Kind: String, Sendable, Equatable {
@@ -71,7 +80,7 @@ extension DrawingResult {
     }
     public struct UnexplainedDimensionValue: Sendable, Equatable {
         public var text: String               // as written: "1,930", "R5"
-        public var position: DXF.Point        // at full size
+        public var position: DXF.Point        // at full size for a JWW, as drawn for a DXF or DWG
         public var layer: String              // "0-E"
         public init(text: String, position: DXF.Point, layer: String)
     }
@@ -162,10 +171,89 @@ that states a scale; for a group with a `scaleNotStated` warning they are millim
 at drawn size.
 Before SwiftJWW 2.0.0 the DXF text declared none.
 
+## Dimensions recovered from a DXF or a DWG
+
+Jw_cad drawings often travel as a DXF or a DWG export. The export keeps a dimension's pieces (a
+dimension line, extension lines, arrow points and a value text) but not Jw_cad's flags that say
+which belong together, and it is at the size it was drawn at, not full size, with nothing that says
+so. With `DrawingLoader.Options(recoversDimensions: true)` the loader runs SwiftDXF's
+`Drawing.rebuildingDimensions(_:)` over the drawing it read
+([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72); the rebuilder is
+[SwiftDXF#37](https://github.com/SecondMouseAU/SwiftDXF/issues/37), in SwiftDXF 0.6.0) and marks its
+results the way a JWW's rebuilt dimensions are marked, so the two routes agree. This package decides
+nothing about dimensions itself: what is paired, what scale is inferred and what is unexplained are
+SwiftDXF's.
+
+```swift
+let result = try DrawingLoader.read(
+    from: url, options: .init(recoversDimensions: true, dimensionNumbers: .commaSeparatesThousands))
+result.rebuiltDimensions     // one for each dimension recovered: the identity of a .dimension in result.drawing
+result.inferredScales        // a chain at 1:50: [ScaleEstimate(group: "0", scale: 50, supporting: 3, contradicting: 0)]
+result.inferredScale         // 50: every group with a scale agrees on it
+```
+
+- **It is off by default**, and with it off nothing changes: the pieces stay loose entities and the
+  five results above are empty.
+- **Each recovered dimension is a `.dimension` entity added after the entities that were read**,
+  with `rebuilt` set (the identities of the entities it was built from, and the scale it was
+  explained at), measuring the drawn length: `drawing.displayedMeasurement(of:)` is that times the
+  scale, the value the text states. It has the identity `REBUILT:n`, and is listed in
+  `rebuiltDimensions`, so a `.dimension` that is not listed there was stored in the file. The
+  pieces it was built from stay in the drawing as they were, and `pieceIdentities` names them: the
+  value text first, then the dimension line pieces, extension lines and end marks, or the circle or
+  arc.
+- **A DXF's pieces have no roles.** A JWW's `RebuiltDimension.pieces` say which line is the
+  dimension line and which an extension line, because SwiftJWW's recovery decides it and says so.
+  SwiftDXF's rebuild gives only the identities in a fixed order, so `pieces` is empty for a DXF or
+  a DWG and `pieceIdentities` is empty for a JWW, and this package does not work the roles out
+  itself.
+- **The scale is inferred, reported and not applied.** `inferredScales` has one
+  `DXF.DimensionRebuild.ScaleEstimate` for each layer group that has value texts and a credible
+  scale: `group` (the `0` of a Jw_cad layer `0-E`, otherwise the layer's name), `scale` (80 for
+  1:80), `supporting` (the values it explains) and `contradicting` (the values of the group that
+  have a dimension line beside them and count, but that it does not explain). The drawing's lengths
+  are **not** multiplied by it: a drawing at 1:80 still has them at one eightieth, and a consumer
+  that wants full size multiplies by `inferredScale` itself. `inferredScale` is the one scale when
+  the groups agree, which is when SwiftDXF finds no disagreement (it allows 1%): the scale of the
+  group with the most supporting values, the first of equals. It is `nil` when no group has a scale
+  and when they disagree.
+- **Groups that disagree are a warning, not an average.** When the groups' scales differ (SwiftDXF
+  warns beyond 1%) each keeps its own estimate, `inferredScale` is `nil`, and there is a
+  `mixedScales` warning, `count` the number of different scales.
+- **Each value it could not explain stays a loose text with a warning.** `unexplainedDimensionValues`
+  has the text as written, its position as drawn and its layer, and there is an
+  `unexplainedDimensionValue` warning for each whose message gives SwiftDXF's reason: no dimension
+  line, circle or arc at the stated distance, a layer group with too few values to infer a scale,
+  an angle, a unit other than millimetres, several numbers, or a number that is not read. SwiftDXF
+  lists a value text that is beside a dimension line or on a layer where a dimension was rebuilt.
+- **A diameter or radius symbol the geometry does not bear out** (or a radius symbol on a straight
+  dimension) is a `dimensionSymbolDisagrees` warning. The dimension is the kind the geometry gives.
+- **A drawing with real `DIMENSION` entities and no loose pieces gains nothing and warns of
+  nothing.** A stored `.dimension` is never changed. A drawing that has real dimensions and also a
+  number beside a line, such as a title block, can still have an `unexplainedDimensionValue`
+  warning: that is the rebuild saying it looked at the number and could not explain it.
+- **A JWW ignores the option.** SwiftJWW rebuilds its dimensions from Jw_cad's own flags and its
+  scale is stated (`layerGroupScales`), so there is nothing to infer.
+- **A comma in a value** is read as a decimal mark or as a thousands separator, whichever the
+  geometry bears out, unless `dimensionNumbers` says how the drawing writes numbers. A Jw_cad
+  export writes `10,439` for 10439: pass `.commaSeparatesThousands` for one, so a comma is never
+  read the other way where the geometry cannot tell.
+- **Pieces are read from the drawing's entities**, as `expandBlocks` and `skipPaperSpace` leave
+  them, and are taken from the layer of the value text. Loose pieces inside a block are found only
+  when the blocks are expanded (the default).
+- **Limits** (SwiftDXF's, in its README): angular and ordinate dimensions are not rebuilt, nor a
+  text that is not beside its dimension line (a leader), nor two scales in one layer group, and an
+  arrowhead drawn as a filled `SOLID` is not used as an end mark. The recovery runs over every
+  entity, so it adds to the time of a large drawing.
+
 ## `DrawingWarning`
 
 What a read dropped or assumed, as data. Each has a `kind`, and where they concern one, a `type`,
 a `layer` and a `count`, and a `message`.
+
+A kind is added in a minor release, so switch over `kind` with a `default`: a `switch` without one
+stops compiling when a kind is added. The first added since v2.0.0 is `dimensionSymbolDisagrees`,
+in v2.3.0.
 
 | Kind | Meaning |
 |---|---|
@@ -178,11 +266,12 @@ a `layer` and a `count`, and a `message`.
 | `unitsNotDeclared` | The file declares no length unit. A JWW never has it: SwiftJWW's DXF text declares millimetres. |
 | `emptyDrawing` | Nothing was read. |
 | `scaleNotStated` | A JWW layer group that holds part of the drawing states no usable scale, so it was read at drawn size. `layer` is the group's layer-name prefix (`0-`). |
-| `mixedScales` | The JWW layer groups that hold the drawing have different scales; each is at its own full size. `count` is the number of different scales. |
+| `mixedScales` | The layer groups have different scales. For a JWW, each is at its own full size. For a DXF or a DWG read with `recoversDimensions`, their inferred scales disagree: each keeps its own, none is averaged and the drawing is not scaled. `count` is the number of different scales. |
 | `noEdges` | Entities were read but no edge comes of them, so `ShapeLoader` does not have them: `TEXT` (also `MTEXT` and an attribute's value), `DIMENSION`, `HATCH`, `LEADER`, `TOLERANCE`, `SOLID`, `WIPEOUT`, `3DFACE`, by `type` and `layer`. The shapes path only (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`): `DrawingLoader` gives the entities, so it never has one. An entity in an expanded block counts once for each reference. |
 | `degenerate` | Drawable geometry with no size made no edge, so `ShapeLoader` does not have it: a `LINE` with equal end points in x and y (z is not used), a `CIRCLE` or `ARC` with no positive radius, a polyline with no vertices (`POLYLINE`) or a segment between equal points (a closed polyline that repeats its first vertex is not counted), an `ELLIPSE` or `SPLINE` that SwiftDXF's fit gives no pieces for. By `type` and `layer`; `count` is entities, but segments of a polyline. The shapes path only. |
 | `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate); `count` is entities, segments of a polyline or pieces of a fit. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
-| `unexplainedDimensionValue` | A JWW dimension value that is not a `.dimension` in the drawing (SwiftJWW could not pair it with arrow points, or its record stores no measured points); it stays a loose text. One per value, with its `layer`; the value and position are in `unexplainedDimensionValues`. |
+| `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. One per value, with its `layer`; the value and position are in `unexplainedDimensionValues`. |
+| `dimensionSymbolDisagrees` | A DXF or a DWG read with `recoversDimensions`: a diameter or radius symbol in a recovered dimension's value that its geometry does not bear out, or a radius symbol on a straight dimension. The dimension is the kind the geometry gives. One per value, with its `layer`. |
 
 The `unreadable` kind reads the names SwiftDWG documents in its README: the `UNREADABLE_` prefix, and
 `LAYER`, `LTYPE`, `STYLE`, `DIMSTYLE` and `BLOCK_RECORD` as the tables whose records it counts.

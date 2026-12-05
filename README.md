@@ -103,6 +103,13 @@ result.drawing.identities[i]   // a stable identity for entity i: its DXF handle
 result.rebuiltDimensions       // JWW: the dimensions rebuilt from loose pieces, by identity, with their pieces
 result.unexplainedDimensionValues   // JWW: dimension values that are not dimensions, at full size
 result.layerGroupScales        // JWW: each layer group's scale, multiplied out (80 for 1:80)
+
+// A DXF or DWG keeps its dimensions as loose pieces and is at the size it was drawn at. Ask, and the
+// dimensions are recovered and the scale they imply is offered, not applied:
+let recovered = try DrawingLoader.read(from: url, options: .init(recoversDimensions: true))
+recovered.rebuiltDimensions    // the recovered dimensions, by identity, with the pieces they were built from
+recovered.inferredScales       // each layer group's scale, with how many values support it and how many do not
+recovered.inferredScale        // 80 for a drawing at 1:80, when the groups agree; the lengths are still as drawn
 ```
 
 DWG is read by [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) in process, with no tool to

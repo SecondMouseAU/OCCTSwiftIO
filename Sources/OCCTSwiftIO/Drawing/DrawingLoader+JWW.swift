@@ -240,7 +240,7 @@ extension DrawingLoader {
     }
 
     /// A number for a message: whole numbers without a decimal point.
-    private static func number(_ value: Double) -> String {
+    static func number(_ value: Double) -> String {
         value == value.rounded() && abs(value) < 1e15
             ? String(Int64(value)) : String(format: "%.3f", value)
     }

@@ -34,7 +34,12 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     (#77, #90), the values it cannot explain in `unexplainedDimensionValues`, and each layer group's
     scale in `layerGroupScales` (#67). A JWW declares millimetres (SwiftJWW's DXF text has
     `$INSUNITS` 4), so it has no `unitsNotDeclared` warning. Block references are expanded by
-    default.
+    default. With `Options(recoversDimensions: true)` (off by default; `dimensionNumbers` says how a
+    comma is written) a DXF or DWG's loose dimension pieces are recovered by SwiftDXF's
+    `rebuildingDimensions`, added as `.dimension`s, listed in `rebuiltDimensions` with
+    `pieceIdentities`, and the scale they imply, with how many values support it and how many do
+    not, is offered in `inferredScales` and `inferredScale` and not applied (#72); a JWW ignores
+    it.
     Needs SwiftDXF 0.6.x (0.7.0 and later are not supported until adopted, #91), SwiftJWW 2.2.0 or later and SwiftDWG 0.2.x (0.3.0 and later are not supported until adopted).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or
