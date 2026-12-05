@@ -211,7 +211,9 @@ struct JWWRebuiltPiecesTests {
 
     @Test(
         "the JNR 2120: the 29 rebuilt dimensions are built from the 125 elements on layer 0-E",
-        .enabled(if: JWWFullSizeTests.isLocal("2120.jww"), "2120.jww is not in the repository"))
+        .enabled(
+            if: JWWFullSizeTests.isLocal("2120.jww"),
+            "2120.jww is not in the repository, or this process cannot read it"))
     func the2120() throws {
         let url = JWWFullSizeTests.local("2120.jww")
         let result = try DrawingLoader.read(from: url)
@@ -259,7 +261,7 @@ struct JWWRebuiltPiecesTests {
         "on the real drawings, the extension lines are the ones SwiftJWW's recovery found",
         .enabled(
             if: realDrawings.contains(where: JWWFullSizeTests.isLocal),
-            "the real drawings are not in the repository"))
+            "the real drawings are not in the repository, or this process cannot read them"))
     func linesAgreeWithTheRecovery() throws {
         for name in Self.realDrawings where JWWFullSizeTests.isLocal(name) {
             let url = JWWFullSizeTests.local(name)
