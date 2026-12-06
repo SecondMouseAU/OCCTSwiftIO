@@ -261,6 +261,10 @@ struct DrawingUnreadableTests {
                     $0.message.contains("NOT_DECODED") || $0.type?.contains("NOT_DECODED") == true
                 }
                 #expect(named.isEmpty, "\(label)")
+                // The RAY is in the block TAG. Expanded, it is on each reference's layer; left
+                // alone it is in the block definition and in no warning, as for a DXF.
+                let rays = warnings.filter { $0.kind == .skippedEntities && $0.type == "RAY" }
+                #expect(rays.isEmpty == !expand, "\(label)")
             }
         }
     }
