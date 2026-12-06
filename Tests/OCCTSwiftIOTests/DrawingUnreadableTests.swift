@@ -245,6 +245,26 @@ struct DrawingUnreadableTests {
             warnings.first { $0.kind == .skippedEntities && $0.type == "IMAGE" }?.count == 2)
     }
 
+    @Test("what is not decoded is never damage, with paper space left out or blocks left alone")
+    func notDecodedIsNotDamageWhateverTheOptions() throws {
+        for skip in [false, true] {
+            for expand in [true, false] {
+                let options = DrawingLoader.Options(expandBlocks: expand, skipPaperSpace: skip)
+                let warnings = try Self.notDecodedWarnings(options)
+                let unreadable = warnings.filter { $0.kind == .unreadable }
+                let label = "skipPaperSpace \(skip), expandBlocks \(expand)"
+                // Only the one IMAGE that was written as UNREADABLE_IMAGE is damage; the
+                // viewport (in paper space), the RAY (in a block) and the others are not.
+                #expect(unreadable.map(\.type) == ["IMAGE"], "\(label)")
+                #expect(unreadable.first?.count == 1, "\(label)")
+                let named = warnings.filter {
+                    $0.message.contains("NOT_DECODED") || $0.type?.contains("NOT_DECODED") == true
+                }
+                #expect(named.isEmpty, "\(label)")
+            }
+        }
+    }
+
     @Test("a DWG written by AutoCAD has none skipped: its attribute definitions are on the blocks")
     func autocadDWGAttributeDefinitions() throws {
         let result = try DrawingLoader.read(

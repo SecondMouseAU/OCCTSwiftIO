@@ -103,7 +103,10 @@ struct DWGCorpusTests {
         for (key, count) in twin { #expect(dwg[key] == count, "\(key)") }
         #expect(Set(dwg.keys).subtracting(twin.keys).sorted() == ["POLYFACE_MESH|0"])
         // The layer is read: not every one of them is layer 0.
-        #expect(sample.dwg.warnings.contains { $0.kind == .skippedEntities && $0.layer != "0" })
+        #expect(
+            sample.dwg.warnings.contains {
+                $0.kind == .skippedEntities && $0.layer != nil && $0.layer != "0"
+            })
 
         #expect(
             Self.counts(sample.dwg.warnings, of: .paperSpaceEntities)
