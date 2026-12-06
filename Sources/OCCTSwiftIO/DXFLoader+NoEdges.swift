@@ -22,7 +22,7 @@ extension DXFLoader {
         /// Counts `entity` when the shapes path makes no edge of it, and does nothing for one it
         /// does.
         ///
-        /// This switch and the one in `DXFLoader.shapes(of:layersKnown:)` are exhaustive on
+        /// This switch and the one in `DXFLoader.shapes(of:)` are exhaustive on
         /// purpose: a `DXF.Entity` case a later SwiftDXF adds does not compile until someone says
         /// whether it has edges.
         mutating func add(_ entity: DXF.Entity) {

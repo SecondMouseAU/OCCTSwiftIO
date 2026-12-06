@@ -38,7 +38,7 @@ extension DrawingLoader {
         /// The warnings only a JWW gives: scales, unexplained values and skipped solid fills.
         ///
         /// The warnings every format gives come from
-        /// ``warnings(for:expandedBlocks:layersKnown:leftOutPaperSpace:)``.
+        /// ``warnings(for:expandedBlocks:leftOutPaperSpace:)``.
         var warnings: [DrawingWarning]
     }
 

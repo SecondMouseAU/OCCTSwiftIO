@@ -426,14 +426,14 @@ in v2.3.0.
 
 | Kind | Meaning |
 |---|---|
-| `skippedEntities` | Entities of a type with no entity form were not read, by type and layer. `layer` is `nil` for a DWG, which does not tell it. |
+| `skippedEntities` | Entities of a type with no entity form, or that SwiftDWG does not decode, were not read, by type and layer. For a DWG the `type` is the DXF's name (a `VIEWPORT`, not SwiftDWG's `NOT_DECODED_VIEWPORT`) and the `layer` is the one SwiftDWG read from the entity; an entity whose layer it could not read is on layer `0`, as in a DXF, so `0` can also mean unknown. Before this package took SwiftDWG 0.3, `layer` was `nil` for a DWG. |
 | `unreadable` | The reader found something it could not read, so it is not in the drawing: an entity, a table record or a block, by `type` (`LINE`, `LAYER`, `BLOCK_RECORD`, `OBJECT` for one with no readable type). A DWG only; counts once for each reference that expanded the block; blocks left unexpanded are counted too. |
-| `paperSpaceEntities` | Entities flagged as paper space were read, or left out when asked. |
+| `paperSpaceEntities` | Entities flagged as paper space were read, or left out when asked, by `type`. A DWG's viewports are named `VIEWPORT` here too. |
 | `missingBlock`, `blockCycle`, `blockNestingTooDeep` | A reference names a block the file does not define; a block contains itself; nesting went past the limit. |
 | `notTransformed`, `unsupportedExtrusion`, `extrusionNotApplied` | An entity a non-uniform scale could not carry was dropped; references with an extrusion not along z were expanded flat; entities with such an extrusion were read as if it were along z. |
 | `expansionTruncated` | Block expansion stopped at its size limit. |
 | `unitsNotDeclared` | The file declares no length unit. A JWW never has it: SwiftJWW's DXF text declares millimetres. |
-| `emptyDrawing` | Nothing was read. |
+| `emptyDrawing` | Nothing was read: `drawing.entities` is empty. A drawing whose only content is the attribute values of its block references is empty here, because `DrawingLoader` leaves an attribute on its reference (`drawing.references[i].attributes`); `ShapeLoader` reads it as `TEXT` and says `.noEdges` for it instead, which is the one place the two loaders' warnings differ besides the shapes-path kinds. |
 | `scaleNotStated` | A JWW layer group that holds part of the drawing states no usable scale, so it was read at drawn size. `layer` is the group's layer-name prefix (`0-`). |
 | `mixedScales` | The layer groups have different scales. For a JWW, each is at its own full size. For a DXF or a DWG read with `recoversDimensions`, their inferred scales disagree: each keeps its own, none is averaged and the drawing is not scaled. `count` is the number of different scales. |
 | `noEdges` | Entities were read but no edge comes of them, so `ShapeLoader` does not have them: `TEXT` (also `MTEXT` and an attribute's value), `DIMENSION`, `HATCH`, `LEADER`, `TOLERANCE`, `SOLID`, `WIPEOUT`, `3DFACE`, by `type` and `layer`. The shapes path only (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`): `DrawingLoader` gives the entities, so it never has one. An entity in an expanded block counts once for each reference. |
@@ -442,8 +442,10 @@ in v2.3.0.
 | `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. One per value, with its `layer`; the value and position are in `unexplainedDimensionValues`. |
 | `dimensionSymbolDisagrees` | A DXF or a DWG read with `recoversDimensions`: a diameter or radius symbol in a recovered dimension's value that its geometry does not bear out, or a radius symbol on a straight dimension. The dimension is the kind the geometry gives. One per value, with its `layer`. |
 
-The `unreadable` kind reads the names SwiftDWG documents in its README: the `UNREADABLE_` prefix, and
-`LAYER`, `LTYPE`, `STYLE`, `DIMSTYLE` and `BLOCK_RECORD` as the tables whose records it counts.
-SwiftDWG does not export them, so `Sources/OCCTSwiftIO/Drawing/DrawingLoader+Skipped.swift` holds a
-copy: check it against SwiftDWG's README when moving to a new release. A table it does not know is
-worded as entities.
+A DWG's skipped records are classified with SwiftDWG's own `DWG.SkippedKind` (`Sources/OCCTSwiftIO/Drawing/DrawingLoader+Skipped.swift`),
+so this package holds no copy of a prefix or a table name. `NOT_DECODED_<type>` is `skippedEntities`
+and `paperSpaceEntities` for `<type>`. `UNREADABLE_<type>`, `UNREADABLE_OBJECT` and the five tables'
+records (`DWG.unreadableTableTypes`: `LAYER`, `LTYPE`, `STYLE`, `DIMSTYLE`, `BLOCK_RECORD`) are
+`unreadable`, worded as entities, objects or table records. A name that is none of SwiftDWG's is
+a type SwiftDXF does not model, as for a DXF. The classification is a `switch` with no default, so a
+case SwiftDWG adds stops this package compiling until it is placed.

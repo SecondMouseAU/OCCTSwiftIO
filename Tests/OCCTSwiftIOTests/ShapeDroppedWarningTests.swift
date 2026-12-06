@@ -21,7 +21,7 @@ struct ShapeDroppedWarningTests {
             + ["0", "SECTION", "2", "ENTITIES"] + entities + ["0", "ENDSEC", "0", "EOF"]
         let drawing = try DXF.read(
             text: groups.joined(separator: "\n") + "\n", options: DXFLoader.shapeReadOptions)
-        return DXFLoader.shapes(of: drawing, layersKnown: true)
+        return DXFLoader.shapes(of: drawing)
     }
 
     private static func found(_ result: ShapeLoadResult, _ kind: DrawingWarning.Kind) -> [String] {

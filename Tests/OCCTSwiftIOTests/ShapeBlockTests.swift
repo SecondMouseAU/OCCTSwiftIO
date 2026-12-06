@@ -120,16 +120,38 @@ struct ShapeBlockTests {
             ),
             (try DrawingLoaderTests.temporaryFile("mixed.jww", JWWFixture.mixedScales()), .jww),
         ]
+        var onlyAttributeValues: [String] = []
         for (url, format) in files {
             let shapes = try await ShapeLoader.load(from: url, format: format)
             let drawing = try DrawingLoader.read(from: url)
             // `.noEdges`, `.degenerate` and `.notBuilt` are only the shapes path's
             // (ShapeNoEdgeWarningTests, ShapeDroppedWarningTests).
+            var expected = drawing.warnings
+            // The one corner where they differ, on purpose: a drawing whose only content is the
+            // attribute values of its block references. `DrawingLoader` leaves an attribute on its
+            // reference, so `entities` is empty and it says `.emptyDrawing`; the shapes path reads
+            // them as TEXT (`DXFLoader.shapeReadOptions`), so it has content and counts them in
+            // `.noEdges` where `DrawingLoader` says nothing is there. Anything else that differs
+            // fails here.
+            let hasOnlyAttributeValues =
+                drawing.drawing.entities.isEmpty
+                && drawing.drawing.references.contains { !$0.attributes.isEmpty }
+            if hasOnlyAttributeValues {
+                onlyAttributeValues.append(url.lastPathComponent)
+                expected.removeAll { $0.kind == .emptyDrawing }
+                #expect(
+                    shapes.warnings.contains { $0.kind == .noEdges && $0.type == "TEXT" },
+                    "\(url.lastPathComponent): its attribute values are text on the shapes path")
+            }
             #expect(
-                shapes.warnings.filter { !$0.isShapesPathOnly } == drawing.warnings,
+                shapes.warnings.filter { !$0.isShapesPathOnly } == expected,
                 "\(url.lastPathComponent) disagrees")
             #expect(!drawing.warnings.contains { $0.isShapesPathOnly })
         }
+        // SwiftDWG 0.3 reads an attribute, so `anonymous-names.dwg` (five blocks with no entity,
+        // each inserted once with one attribute) is that corner; 0.2 gave it no attribute, and
+        // every loader said it was empty.
+        #expect(onlyAttributeValues == ["anonymous-names.dwg"])
     }
 
     @Test("a DWG's block references are expanded, and an attribute definition is not skipped (#91)")

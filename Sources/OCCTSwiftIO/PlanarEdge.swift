@@ -2,7 +2,7 @@
 // OCCTSwiftIO
 //
 // Where a drawing's x and y become an OCCT vertex, line or circular arc in the Z = 0 plane. The
-// shapes path (`DXFLoader.shapes(of:layersKnown:)`, for DXF, DWG and JWW) and the contour path
+// shapes path (`DXFLoader.shapes(of:)`, for DXF, DWG and JWW) and the contour path
 // (`DXFLoader.edge(for:)`) both build their edges here; each keeps its own rules for which
 // segments to keep and how to bring an arc's angles into range.
 

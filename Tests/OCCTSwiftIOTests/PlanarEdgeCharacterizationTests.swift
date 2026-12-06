@@ -152,7 +152,7 @@ struct PlanarEdgeCharacterizationTests {
 
     /// The edges of the one compound `DXFLoader` builds for the entities, in compound order.
     static func dxfEdges(_ entities: [[String]]) throws -> [Facts] {
-        try edges(of: DXFLoader.shapes(of: dxf(entities), layersKnown: true))
+        try edges(of: DXFLoader.shapes(of: dxf(entities)))
     }
 
     static func edges(of result: ShapeLoadResult) -> [Facts] {
@@ -611,7 +611,7 @@ extension PlanarEdgeCharacterizationTests {
     /// compound of just those two holds.
     static func dxfVertices() throws -> [SIMD3<Double>] {
         let result = try DXFLoader.shapes(
-            of: dxf([point(3, 4), polyline([(20, 20, 0)], closed: false)]), layersKnown: true)
+            of: dxf([point(3, 4), polyline([(20, 20, 0)], closed: false)]))
         guard let shape = result.shapes.first else { return [] }
         return shape.subShapes(ofType: .vertex).compactMap { vertex in
             vertex.bounds.map { ($0.min + $0.max) / 2 }

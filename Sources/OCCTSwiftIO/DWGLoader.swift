@@ -62,7 +62,7 @@ public enum DWGLoader {
     /// - Throws: ``DWG/Error``, as ``readEntities(from:options:)`` does.
     static func load(from url: URL) throws -> ShapeLoadResult {
         let parsed = try read(data: Data(contentsOf: url), options: DXFLoader.shapeReadOptions)
-        return DXFLoader.shapes(of: parsed.drawing, layersKnown: false)
+        return DXFLoader.shapes(of: parsed.drawing)
     }
 
     /// The lines of ``Conversion/warnings`` for a drawing read with `options`.
