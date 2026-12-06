@@ -40,7 +40,7 @@ struct ShapeNoEdgeWarningTests {
     {
         let drawing = try DXF.read(
             text: text(entities, blocks: blocks), options: DXFLoader.shapeReadOptions)
-        return DXFLoader.shapes(of: drawing, layersKnown: true)
+        return DXFLoader.shapes(of: drawing)
     }
 
     private static func noEdges(_ result: ShapeLoadResult) -> [DrawingWarning] {
@@ -220,10 +220,9 @@ struct ShapeNoEdgeWarningTests {
         #expect(Self.noEdges(result).first?.layer == "FILL")
     }
 
-    @Test("a DWG's entities have their layer here though its skipped ones have none")
+    @Test("a DWG's entities have their layer in the warning")
     func dwgEntitiesHaveLayers() async throws {
-        // The AutoCAD DWG with a dimension: its DIMENSION is read, so it has its layer, while
-        // DrawingLoader counts what a DWG skipped without one.
+        // The AutoCAD DWG with a dimension: its DIMENSION is read, so it has its layer.
         let url = DrawingLoaderTests.autocad("dimassoc-perpendicular.dwg")
         let result = try await ShapeLoader.load(from: url, format: .dwg)
         var expected: [String: Int] = [:]

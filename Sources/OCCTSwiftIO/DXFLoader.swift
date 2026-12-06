@@ -41,7 +41,7 @@ public enum DXFLoader {
     static let shapeReadOptions = DXF.ReadOptions(expandBlocks: true, expandAttributes: true)
 
     static func load(from url: URL) throws -> ShapeLoadResult {
-        shapes(of: try DXF.read(contentsOf: url, options: shapeReadOptions), layersKnown: true)
+        shapes(of: try DXF.read(contentsOf: url, options: shapeReadOptions))
     }
 
     /// One compound of curve edges for a drawing, whichever format it was read from, and the
@@ -51,9 +51,8 @@ public enum DXFLoader {
     /// `drawing` is expected to have been read with ``shapeReadOptions``; the warnings are
     /// `DrawingLoader`'s for such a read, and then a `.noEdges` warning for each type and layer of
     /// entity that was read and has no edges here, and a `.degenerate` or `.notBuilt` one for
-    /// each drawable entity, segment or piece that made none. `layersKnown` is `false` for a DWG,
-    /// which counts what it skipped without a layer; the entities it read have theirs.
-    static func shapes(of drawing: DXF.Drawing, layersKnown: Bool) -> ShapeLoadResult {
+    /// each drawable entity, segment or piece that made none.
+    static func shapes(of drawing: DXF.Drawing) -> ShapeLoadResult {
         var shapes: [Shape] = []
         var noEdges = NoEdgeTally()
         var dropped = DroppedTally()
@@ -166,7 +165,7 @@ public enum DXFLoader {
 
         let compound = joined(shapes, counting: &dropped)
         let warnings =
-            DrawingLoader.warnings(for: drawing, expandedBlocks: true, layersKnown: layersKnown)
+            DrawingLoader.warnings(for: drawing, expandedBlocks: true)
             + noEdges.warnings + dropped.warnings
         guard let compound else {
             return ShapeLoadResult(shapesWithColors: [], warnings: warnings)

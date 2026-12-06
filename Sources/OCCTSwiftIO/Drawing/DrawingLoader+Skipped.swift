@@ -5,39 +5,56 @@
 // could not read.
 
 import Foundation
+import SwiftDWG
 import SwiftDXF
 
 extension DrawingLoader {
 
     static let emptyDrawingMessage = "the drawing has no entities"
 
-    /// What SwiftDWG puts before the type of something it could not read, in `skipped`.
+    /// What a type name in `skipped`, `skippedByLayer` or `paperSpace` stands for, as a warning
+    /// names it.
     ///
-    /// SwiftDWG's README documents the prefix and the table names below but does not export them,
-    /// so a release that renames them would turn `.unreadable` into `.skippedEntities`; the tests
-    /// that damage a DWG would show it.
-    static let unreadablePrefix = "UNREADABLE_"
+    /// SwiftDWG writes what it left out under names of its own, which `DWG.SkippedKind` makes and
+    /// takes apart, so nothing here knows a prefix or a table name. The switch has no default on
+    /// purpose: a case SwiftDWG adds stops this package compiling until it is placed.
+    enum SkippedName {
+        /// An entity of this DXF type that the drawing model has no entity form for, or that the
+        /// reader does not decode: a `VIEWPORT` is `NOT_DECODED_VIEWPORT` in a DWG's `skipped`.
+        case entity(type: String)
+        /// Something the reader found in the file and could not read: damage.
+        case unreadable(type: String, subject: String)
 
-    /// The tables whose records SwiftDWG counts when it cannot read one.
-    private static let tablesWithUnreadableRecords: Set<String> = [
-        "LAYER", "LTYPE", "STYLE", "DIMSTYLE", "BLOCK_RECORD",
-    ]
-
-    /// Entities of a type with no entity form, by type and layer, or by type alone when the layer
-    /// is not known.
-    static func skippedWarnings(for drawing: DXF.Drawing, layersKnown: Bool) -> [DrawingWarning] {
-        var out: [DrawingWarning] = []
-        for type in drawing.skippedByLayer.keys.sorted() where !type.hasPrefix(unreadablePrefix) {
-            let byLayer = drawing.skippedByLayer[type] ?? [:]
-            guard layersKnown else {
-                let count = byLayer.values.reduce(0, +)
-                out.append(
-                    DrawingWarning(
-                        kind: .skippedEntities, type: type, count: count,
-                        message: "\(count) \(type) entities were not read"))
-                continue
+        init(_ name: String) {
+            switch DWG.SkippedKind(typeName: name) {
+            case nil:
+                self = .entity(type: name)
+            case .notDecoded(let type)?:
+                self = .entity(type: type)
+            case .unreadable(let type)?:
+                self = .unreadable(type: type, subject: "\(type) entities")
+            case .unreadableObject?:
+                self = .unreadable(type: "OBJECT", subject: "objects")
+            case .unreadableTableRecord(let table)?:
+                self = .unreadable(
+                    type: table.rawValue, subject: "\(table.rawValue) table records")
             }
-            for (layer, count) in byLayer.sorted(by: { $0.key < $1.key }) {
+        }
+    }
+
+    /// Entities of a type with no entity form, by type and layer.
+    ///
+    /// A DWG's are on the layer SwiftDWG read from them. SwiftDXF counts one whose layer could not
+    /// be read on layer `0`, so `0` is also what an entity with no known layer is counted on.
+    static func skippedWarnings(for drawing: DXF.Drawing) -> [DrawingWarning] {
+        var counts: [String: [String: Int]] = [:]
+        for (name, byLayer) in drawing.skippedByLayer {
+            guard case .entity(let type) = SkippedName(name) else { continue }
+            for (layer, count) in byLayer { counts[type, default: [:]][layer, default: 0] += count }
+        }
+        var out: [DrawingWarning] = []
+        for type in counts.keys.sorted() {
+            for (layer, count) in (counts[type] ?? [:]).sorted(by: { $0.key < $1.key }) {
                 out.append(
                     DrawingWarning(
                         kind: .skippedEntities, type: type, layer: layer, count: count,
@@ -47,46 +64,61 @@ extension DrawingLoader {
         return out
     }
 
+    /// Entities flagged as paper space, by type, as warnings.
+    ///
+    /// What could not be read is `.unreadable` and not counted here.
+    static func paperSpaceWarnings(for drawing: DXF.Drawing) -> [DrawingWarning] {
+        var counts: [String: Int] = [:]
+        for (name, count) in drawing.paperSpace {
+            guard case .entity(let type) = SkippedName(name) else { continue }
+            counts[type, default: 0] += count
+        }
+        return counts.sorted { $0.key < $1.key }.map { type, count in
+            DrawingWarning(
+                kind: .paperSpaceEntities, type: type, count: count,
+                message: "\(count) \(type) entities are in paper space")
+        }
+    }
+
     /// What the reader found in the file and could not read, one warning per type.
     ///
     /// The rules for what is counted are in `docs/reference/DrawingLoader.md`.
     static func unreadableWarnings(
         for drawing: DXF.Drawing, expandedBlocks: Bool, leftOutPaperSpace: Bool = false
     ) -> [DrawingWarning] {
-        var drawn: [String: Int] = [:]
-        var inBlocks: [String: Int] = [:]
-        for (type, byLayer) in drawing.skippedByLayer where type.hasPrefix(unreadablePrefix) {
-            drawn[type, default: 0] += byLayer.values.reduce(0, +)
+        struct Tally {
+            var subject: String
+            var drawn = 0
+            var inBlocks = 0
+        }
+        var tallies: [String: Tally] = [:]
+        func add(_ name: String, _ count: Int, inBlocks: Bool = false) {
+            guard case .unreadable(let type, let subject) = SkippedName(name) else { return }
+            var tally = tallies[type] ?? Tally(subject: subject)
+            if inBlocks { tally.inBlocks += count } else { tally.drawn += count }
+            tallies[type] = tally
+        }
+
+        for (name, byLayer) in drawing.skippedByLayer {
+            add(name, byLayer.values.reduce(0, +))
         }
         if leftOutPaperSpace {
             // Left out before they were counted as skipped, but still tallied as paper space.
-            for (type, count) in drawing.paperSpace where type.hasPrefix(unreadablePrefix) {
-                drawn[type, default: 0] += count
-            }
+            for (name, count) in drawing.paperSpace { add(name, count) }
         }
         if !expandedBlocks {
             for block in drawing.blocks {
-                for (type, byLayer) in block.skippedByLayer where type.hasPrefix(unreadablePrefix) {
-                    inBlocks[type, default: 0] += byLayer.values.reduce(0, +)
+                for (name, byLayer) in block.skippedByLayer {
+                    add(name, byLayer.values.reduce(0, +), inBlocks: true)
                 }
             }
         }
-        return Set(drawn.keys).union(inBlocks.keys).sorted().map { key in
-            let type = String(key.dropFirst(unreadablePrefix.count))
-            let blocks = inBlocks[key, default: 0]
-            let count = drawn[key, default: 0] + blocks
-            let subject: String
-            if type == "OBJECT" {
-                subject = "objects"
-            } else if tablesWithUnreadableRecords.contains(type) {
-                subject = "\(type) table records"
-            } else {
-                subject = "\(type) entities"
-            }
+        return tallies.sorted { $0.key < $1.key }.map { type, tally in
+            let count = tally.drawn + tally.inBlocks
             return DrawingWarning(
                 kind: .unreadable, type: type, count: count,
-                message: "\(subject): \(count) could not be read"
-                    + (blocks > 0 ? " (\(blocks) in block definitions)" : ""))
+                message: "\(tally.subject): \(count) could not be read"
+                    + (tally.inBlocks > 0 ? " (\(tally.inBlocks) in block definitions)" : ""))
         }
     }
 }

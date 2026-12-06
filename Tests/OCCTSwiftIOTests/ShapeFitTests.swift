@@ -52,7 +52,7 @@ struct ShapeFitTests {
 
     /// The edges `ShapeLoader` builds for a drawing.
     private static func edges(of drawing: DXF.Drawing) -> [Edge] {
-        guard let shape = DXFLoader.shapes(of: drawing, layersKnown: true).shapes.first else {
+        guard let shape = DXFLoader.shapes(of: drawing).shapes.first else {
             return []
         }
         return shape.subShapes(ofType: .edge).compactMap { Edge($0) }
