@@ -82,10 +82,13 @@ This is the one account of SwiftDWG's limits in this repository. The README, the
 repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.3.0); check it when
 SwiftDWG is upgraded.
 
-`Package.swift` requires SwiftDWG `.upToNextMinor(from: "0.3.0")`, so a fresh resolve takes 0.3.x
-and never a 0.4, which is adopted on purpose and not by a resolve. What 0.3 changed here, measured, is
-in the changelog entry for SwiftDWG 0.3 (#118); the entry "SwiftDWG is capped below 0.3.0 for now"
-(v2.0.1) is what was known of it before it was released.
+`Package.swift` requires SwiftDWG `from: "0.3.0"`, with no upper bound, on purpose (v2.5.0). The floor
+is 0.3.0 because `DrawingLoader` classifies a DWG's skipped records with `DWG.SkippedKind`, which 0.2.x
+does not have. `from:` on a 0.x package takes every later 0.y on a fresh resolve, and the `switch` over
+`DWG.SkippedKind` has no default, so a SwiftDWG minor that adds a case stops this package compiling on
+a fresh resolve until the case is placed: that is a consequence of the decision and not a defect. What
+0.3 changed here, measured, is in the changelog entry for v2.5.0 (#118); the entry "SwiftDWG is capped
+below 0.3.0 for now" (v2.0.1) is what was known of it before it was released.
 
 - **Unreadable records.** An entity SwiftDWG cannot read is left out and counted; a table record
   (layer, line type, text style, dimension style) or block it cannot read is left out and counted,
