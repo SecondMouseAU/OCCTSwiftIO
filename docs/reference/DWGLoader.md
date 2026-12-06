@@ -54,8 +54,10 @@ public struct Conversion: Sendable {
 Each read records the bytes it came from, so a drawing can be traced back to them. `warnings` has one
 line for each type of entity or record the reader could not read, and one for a result with no
 entities. `DrawingLoader` reports those two as data, in `DrawingWarning` (`.unreadable`,
-`.emptyDrawing`), and the entities with no entity form as `.skippedEntities`; here they are in
-`drawing.skipped`.
+`.emptyDrawing`), and the entities with no entity form, or that SwiftDWG does not decode, as
+`.skippedEntities`; here they are in `drawing.skipped`, and `DWG.SkippedKind(typeName:)` tells which
+is which: SwiftDWG names a type it does not decode `NOT_DECODED_<type>` (a `VIEWPORT` is
+`NOT_DECODED_VIEWPORT`), and a warning names it `VIEWPORT`.
 
 ## Supported DWG versions
 
@@ -65,33 +67,42 @@ for simple entities. R13 is written and has never been run, and R12 and earlier 
 `DWG.Error.unsupportedVersion`.
 
 What survives is what SwiftDXF models, so a DWG gives the same entity cases as a DXF. Entity types
-SwiftDXF does not model, and polyface and polygon meshes, are counted as skipped. SwiftDWG 0.2.0
-does not decode `ATTRIB` or `ATTDEF` (its sources hold only the object-type names), so a DWG's
-attributes are not in the drawing; a DXF's are, onto the reference and the block. SwiftDWG `main`
-decodes them (unreleased; see below).
+SwiftDXF does not model, and those SwiftDWG does not decode (a `VIEWPORT`, `IMAGE`, `3DSOLID`,
+`MLINE`, `MESH`, `MULTILEADER`, a proxy entity, polyface and polygon meshes), are counted as skipped.
+SwiftDWG 0.3 decodes `ATTRIB` and `ATTDEF`, so a DWG's attributes are on its references and its
+attribute definitions on its blocks, as a DXF's are (SwiftDWG 0.2 did not, and `anonymous-names.dwg`
+read as empty), and `TOLERANCE` and `WIPEOUT`. SwiftDWG 0.2 wrote the last two as bare records,
+which SwiftDXF 0.6 and later read as a tolerance with no text at the origin and a wipeout that is a
+unit square; SwiftDWG 0.3 gives them the content AutoCAD's DXF of the same drawing has.
 
 ## Limits that matter to a caller
 
 This is the one account of SwiftDWG's limits in this repository. The README, the doc comments on
 `DWGLoader` and `DrawingLoader`, `CLAUDE.md` and the OKF components page point here and do not
-repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.2.0); check it when
+repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.3.0); check it when
 SwiftDWG is upgraded.
 
-From v2.0.1 `Package.swift` requires SwiftDWG `.upToNextMinor(from: "0.2.0")`, so a fresh resolve
-takes 0.2.x and never a 0.3, which is adopted on purpose and not by a resolve (v2.0.0 asks
-`from: "0.2.0"` and is not capped). SwiftDWG `main` as of 2026-11-30
-(a23bfc0, unreleased) differs from the 0.2.0 this page describes: its skipped records are named
-`NOT_DECODED_<type>` and carry their layer, and it decodes `ATTRIB`, `TOLERANCE` and `WIPEOUT`. What
-that changes here is measured in the changelog entry "SwiftDWG is capped below 0.3.0 for now".
+`Package.swift` requires SwiftDWG `from: "0.3.0"`, with no upper bound, on purpose (v2.5.0). The floor
+is 0.3.0 because `DrawingLoader` classifies a DWG's skipped records with `DWG.SkippedKind`, which 0.2.x
+does not have. `from:` on a 0.x package takes every later 0.y on a fresh resolve, and the `switch` over
+`DWG.SkippedKind` has no default, so a SwiftDWG minor that adds a case stops this package compiling on
+a fresh resolve until the case is placed: that is a consequence of the decision and not a defect. What
+0.3 changed here, measured, is in the changelog entry for v2.5.0 (#118); the entry "SwiftDWG is capped
+below 0.3.0 for now" (v2.0.1) is what was known of it before it was released.
 
 - **Unreadable records.** An entity SwiftDWG cannot read is left out and counted; a table record
   (layer, line type, text style, dimension style) or block it cannot read is left out and counted,
   and entities on a lost layer read as layer `0`. A 2D or 3D polyline with a vertex that cannot be
   read is dropped whole, not kept a point short. `DrawingLoader` reports each as a
   `DrawingWarning` of kind `.unreadable`.
-- **Skipped entities carry no layer.** SwiftDWG writes the entities it does not model, and the ones it
-  could not read, as bare records, so SwiftDXF counts them on layer `0` (on the layer of the `INSERT`
-  in a block that was expanded), whatever their layer was. `DrawingWarning.layer` is `nil` for a DWG.
+- **Skipped entities carry their layer, and `0` can mean unknown.** SwiftDWG 0.3 writes the layer of an
+  entity it does not decode on its record, so a `.skippedEntities` warning has the layer the entity
+  is on (SwiftDWG 0.2 wrote none, so SwiftDXF counted every one on layer `0`, and `DrawingWarning.layer`
+  was `nil` for a DWG). An entity whose layer SwiftDWG could not read is counted on layer `0`
+  by SwiftDXF, as in a DXF, and in a block that was expanded on the layer of the `INSERT`, so `0`
+  is not proof that the entity is on layer `0`. On the R2000 and R2018 AutoCAD sample drawings the
+  types, layers and counts equal those of AutoCAD's DXF of the same drawing, apart from a polyface
+  mesh, which a DXF holds as a `POLYLINE`.
 - **A corrupt file** ends in a `DWG.Error`, or in a drawing that counts what it lost. SwiftDWG's
   README says it is not meant to stop the process with a trap or to never return, and that memory is
   bounded by the sizes the file declares. That is checked by inverting single bytes of sampled files:

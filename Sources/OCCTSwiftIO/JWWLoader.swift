@@ -13,7 +13,7 @@ enum JWWLoader {
     static func load(from url: URL) throws -> ShapeLoadResult {
         let read = try DrawingLoader.readJWW(
             Data(contentsOf: url), options: DXFLoader.shapeReadOptions)
-        var result = DXFLoader.shapes(of: read.drawing, layersKnown: true)
+        var result = DXFLoader.shapes(of: read.drawing)
         result.warnings += read.warnings
         return result
     }

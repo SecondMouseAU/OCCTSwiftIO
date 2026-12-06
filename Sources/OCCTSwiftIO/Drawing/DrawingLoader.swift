@@ -116,7 +116,7 @@ public enum DrawingLoader {
         }
 
         let warnings = self.warnings(
-            for: drawing, expandedBlocks: options.expandBlocks, layersKnown: format != .dwg,
+            for: drawing, expandedBlocks: options.expandBlocks,
             leftOutPaperSpace: options.skipPaperSpace)
         var result = DrawingResult(
             drawing: drawing, source: source, warnings: warnings + (jww?.warnings ?? []),
@@ -139,22 +139,14 @@ public enum DrawingLoader {
 
     /// The warnings a drawing carries: what was skipped, could not be read, or assumed.
     ///
-    /// `layersKnown` is `false` for a format that counts skipped entities without their layer.
     /// `leftOutPaperSpace` is whether paper-space entities were asked to be left out.
     static func warnings(
-        for drawing: DXF.Drawing, expandedBlocks: Bool, layersKnown: Bool = true,
-        leftOutPaperSpace: Bool = false
+        for drawing: DXF.Drawing, expandedBlocks: Bool, leftOutPaperSpace: Bool = false
     ) -> [DrawingWarning] {
-        var out = skippedWarnings(for: drawing, layersKnown: layersKnown)
+        var out = skippedWarnings(for: drawing)
         out += unreadableWarnings(
             for: drawing, expandedBlocks: expandedBlocks, leftOutPaperSpace: leftOutPaperSpace)
-        for (type, count) in drawing.paperSpace.sorted(by: { $0.key < $1.key })
-        where !type.hasPrefix(unreadablePrefix) {
-            out.append(
-                DrawingWarning(
-                    kind: .paperSpaceEntities, type: type, count: count,
-                    message: "\(count) \(type) entities are in paper space"))
-        }
+        out += paperSpaceWarnings(for: drawing)
         for warning in drawing.warnings {
             switch warning {
             case .missingBlock(let name, let count):
