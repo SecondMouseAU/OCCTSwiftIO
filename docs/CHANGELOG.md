@@ -4,6 +4,10 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+OCCTSwift moves from `4.0.0` to `4.0.1` ([OCCTSwift#3577](https://github.com/SecondMouseAU/OCCTSwift/issues/3577)). The kernel downloads of earlier OCCTSwift releases carried the build machine's path and were deleted, so a lockfile on one of them no longer resolves. No source change here: 4.0.1 has the same sources as 4.0.0 and a rebuilt kernel.
+
 ## v2.5.0 (2026-12-07)
 
 **SwiftDWG 0.3 is adopted, and the caps on SwiftDXF and SwiftDWG are off ([#118](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/118)).** `Package.swift` asks SwiftDWG `from: "0.3.0"` (it was `.upToNextMinor(from: "0.2.0")`) and SwiftDXF `from: "0.7.0"` (it was `.upToNextMinor(from: "0.7.0")`). Both are on their latest tags (SwiftDWG 0.3.0 at b44e1d8, SwiftDXF 0.7.0 at a70e8f9), and SwiftJWW `from: "2.2.0"` and OCCTSwift `from: "4.0.0"`, which were not capped, are on theirs too. The SwiftDWG floor is 0.3.0 because the code now uses `DWG.SkippedKind`, which 0.2.x does not have (nor `DWG.unreadablePrefix`, `DWG.notDecodedPrefix` and `DWG.unreadableTableTypes`, which it is made of). The SwiftDXF floor does not move: 0.7.0 is what `DrawingLoader` already needed (`Rebuilt.roles`, v2.4.0).
