@@ -86,6 +86,38 @@ struct DrawingLoaderTests {
         #expect(result.warnings.isEmpty)
     }
 
+    // MARK: the reader's release
+
+    @Test("a DWG's source record says which release of SwiftDWG read it, whatever its name")
+    func dwgReaderVersion() throws {
+        let misnamed = try Self.temporaryFile("plate.dxf", Data(contentsOf: Self.plateDWG))
+        for url in [Self.plateDWG, misnamed] {
+            let result = try DrawingLoader.read(from: url)
+            #expect(result.source.format == .dwg)
+            #expect(result.source.readerVersion == DWG.readerVersion)
+            let recovered = try DrawingLoader.read(
+                from: url, options: .init(recoversDimensions: true))
+            #expect(recovered.source == result.source)
+        }
+    }
+
+    @Test("a DXF, a JWW and a PDF state no reader release, since their readers state none")
+    func noReaderVersion() throws {
+        let urls = [
+            Self.plateDXF,
+            try Self.temporaryFile("plate.dwg", Data(contentsOf: Self.plateDXF)),
+            try Self.temporaryFile("plate.jww", JWWFixture.plate()),
+            Self.fixtures.appendingPathComponent("Drawing/bracket.pdf"),
+        ]
+        var formats: [DrawingFormat] = []
+        for url in urls {
+            let source = try DrawingLoader.read(from: url).source
+            formats.append(source.format)
+            #expect(source.readerVersion == nil, "\(url.lastPathComponent)")
+        }
+        #expect(formats == [.dxf, .dxf, .jww, .pdf])
+    }
+
     // MARK: JWW
 
     @Test("a JWW is read into the same model")

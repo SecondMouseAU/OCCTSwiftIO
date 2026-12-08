@@ -117,6 +117,24 @@ from SwiftJWW 2.1.0, `AC1009` in 2.0.0), and `source.version` is the one to reco
 `pageCount`; both are `nil` for the other formats. A case is added to `DrawingFormat` in a minor
 release, so switch over it with a `default`.
 
+`readerVersion` is the release of the library that read the file, where that library states one
+([#54](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/54)). Two releases of a reader can read
+one file differently, so keep it with anything made from the drawing.
+
+| Format | Read by | `source.readerVersion` |
+|---|---|---|
+| DWG | SwiftDWG, whose output SwiftDXF parses | SwiftDWG's `DWG.readerVersion`, such as `0.3.0` |
+| DXF | SwiftDXF | `nil`: SwiftDXF has no version constant |
+| JWW | SwiftJWW, whose DXF text SwiftDXF parses | `nil`: neither has one |
+| PDF | OCCTSwiftPDF | `nil`: it has none |
+
+It is the format that was read, told from the bytes, that counts and not the file's name: a DXF
+named `.dwg` has `nil`. It records one library, not everything that shapes a result: the release of
+SwiftDXF behind a DWG or a JWW is not recorded, nor is this package's. `DrawingSource` is
+`Equatable` and compares it, and its `init` takes `page`, `pageCount` and `readerVersion` as
+defaulted parameters. `DWGLoader.Conversion` says the same of a DWG
+([DWGLoader](DWGLoader.md#dwgloaderconversion)).
+
 ## JWW
 
 A JWW is drawn on a sheet: each of its 16 layer groups has a scale, such as 1:80, and its lengths
