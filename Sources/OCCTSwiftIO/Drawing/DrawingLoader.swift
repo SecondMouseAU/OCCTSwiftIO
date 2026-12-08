@@ -138,6 +138,7 @@ public enum DrawingLoader {
             let dwg = try DWGLoader.read(data: data, options: readOptions)
             drawing = dwg.drawing
             source.version = dwg.version
+            source.readerVersion = DWG.readerVersion
         case .jww:
             let read = try readJWW(data, options: readOptions)
             drawing = read.drawing

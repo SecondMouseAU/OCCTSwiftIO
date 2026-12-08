@@ -35,6 +35,7 @@ public static func readEntities(
       let conversion = try DWGLoader.readEntities(from: dwgURL)
       for entity in conversion.drawing.entities { /* same cases as a DXF read */ }
       print(conversion.sourceVersion)   // AC1032
+      print(conversion.readerVersion)   // SwiftDWG's release, such as 0.3.0
   } catch let error as DWG.Error {
       print(error)                      // "DWG version AC1009 is not supported"
   }
@@ -47,14 +48,21 @@ public struct Conversion: Sendable {
     public let drawing: DXF.Drawing
     public let sourceSHA256: String    // lowercase hex
     public let sourceVersion: String   // DWG version code, e.g. AC1032
+    public let readerVersion: String   // SwiftDWG's release, e.g. 0.3.0
     public let warnings: [String]
 }
 ```
 
-Each read records the bytes it came from, so a drawing can be traced back to them. `warnings` has one
-line for each type of entity or record the reader could not read, and one for a result with no
-entities. `DrawingLoader` reports those two as data, in `DrawingWarning` (`.unreadable`,
-`.emptyDrawing`), and the entities with no entity form, or that SwiftDWG does not decode, as
+Each read records the bytes it came from, so a drawing can be traced back to them, and the release of
+SwiftDWG that read them (`DWG.readerVersion`,
+[#54](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/54)), so a changed result can be traced to
+a changed reader. `DrawingLoader` records the same in `source.readerVersion`. It is a constant in
+SwiftDWG's source, so a build of a SwiftDWG commit between two releases reports one of the two and
+not the commit. SwiftDXF parses what SwiftDWG writes, and its release is not recorded.
+
+`warnings` has one line for each type of entity or record the reader could not read, and one for a
+result with no entities. `DrawingLoader` reports those two as data, in `DrawingWarning`
+(`.unreadable`, `.emptyDrawing`), and the entities with no entity form, or that SwiftDWG does not decode, as
 `.skippedEntities`; here they are in `drawing.skipped`, and `DWG.SkippedKind(typeName:)` tells which
 is which: SwiftDWG names a type it does not decode `NOT_DECODED_<type>` (a `VIEWPORT` is
 `NOT_DECODED_VIEWPORT`), and a warning names it `VIEWPORT`.

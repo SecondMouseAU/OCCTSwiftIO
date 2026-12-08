@@ -26,7 +26,9 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     GLB, OBJ, PLY, STEP, BREP.
   - `DrawingLoader.read(from:options:)`: one call and one `DrawingResult` for DXF, DWG, JWW and
     vector PDF:
-    the SwiftDXF `DXF.Drawing`, a `DrawingSource` (file name, SHA-256, format, version) and
+    the SwiftDXF `DXF.Drawing`, a `DrawingSource` (file name, SHA-256, format, version, and in
+    `readerVersion` SwiftDWG's `DWG.readerVersion` for a DWG; `nil` for the others, whose readers
+    have no version constant, #54) and
     `DrawingWarning`s (skipped entities by type and layer, entities and records a DWG could not
     read, paper space, missing blocks, undeclared units). The format is sniffed from the bytes
     (`DrawingFormat.sniff`). DWG is read by SwiftDWG, JWW by SwiftJWW and passed through its DXF
@@ -59,8 +61,9 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     geometry from its segments. `DXFLoader.load(from:)` is the older compound-of-edges path.
   - `DWGLoader.readEntities(from:options:)`: DWG into the SwiftDXF entity model, read in process by
     [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) (MIT; a Swift port of ACadSharp's DWG
-    reader with the ODA specification). Each read records the source hash and DWG version. No tool
-    to install, any platform. Versions read, what throws `DWG.Error`, and SwiftDWG's limits are in
+    reader with the ODA specification). Each read records the source hash, DWG version and
+    SwiftDWG's release (`Conversion.readerVersion`). No tool to install, any platform. Versions
+    read, what throws `DWG.Error`, and SwiftDWG's limits are in
     [the DWGLoader reference](https://github.com/SecondMouseAU/OCCTSwiftIO/blob/main/docs/reference/DWGLoader.md).
     `import OCCTSwiftIO` re-exports SwiftDWG's `DWG` namespace, as it does SwiftDXF's `DXF`.
     `ShapeLoader` also loads a DWG (`CADFileFormat.dwg`) as one compound of edges, as it does a DXF.
