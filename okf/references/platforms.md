@@ -18,7 +18,7 @@ consumer set lives at the Tools floor.
 
 ## What builds
 
-`OCCTSwiftIO` builds for macOS, iOS and the iOS Simulator. The tests run on macOS only.
+`OCCTSwiftIO` builds for macOS, iOS and the iOS Simulator (arm64). The tests run on macOS only.
 
 **visionOS is declared and `OCCTSwiftIO` does not build for it.** `OCCT.xcframework`, as OCCTSwift
 4.0.1 ships it, holds `ios-arm64`, `ios-arm64-simulator` and `macos-arm64` and no other library.
@@ -27,9 +27,11 @@ consumer set lives at the Tools floor.
 
 It was declared until 2026-12-09 and dropped as not needed. Neither product built for it then (Xcode
 27.2): `OCCTSwiftIO` stops at OCCT's xcframework, which has no tvOS library, and `MeshIO` in
-SwiftGLTF 1.0.7, which uses RealityKit API that needs tvOS 26.0. SwiftPM has no way to rule a platform
-out (an undeclared one gets the oldest deployment target the SDK supports), so dropping it means no
-longer declaring it. Do not add `.tvOS` back to `platforms:`.
+SwiftGLTF 1.0.7, which uses RealityKit API that needs tvOS 26.0 or is not available on tvOS at all.
+
+SwiftPM has no way to rule a platform out, so dropping tvOS means no longer declaring it. That does not
+change how the package is built: with Xcode 27.2 its tvOS deployment target is still 18.0, following
+the iOS one. Do not add `.tvOS` back to `platforms:`.
 
 ## DirectoryWatcher
 
