@@ -6,6 +6,8 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
+**tvOS is no longer supported.** `Package.swift` no longer declares `.tvOS(.v18)`. The iOS, macOS and visionOS declarations are unchanged (visionOS is declared, and `OCCTSwiftIO` still does not build for it). No code changes. Neither product built for tvOS before this, measured with Xcode 27.2 and the dependency versions that resolve today: `OCCTSwiftIO` stops because OCCT's xcframework has no tvOS library, and `MeshIO` stops in its SwiftGLTF dependency (1.0.7), which uses RealityKit API that needs tvOS 26.0 or is not available on tvOS at all. Both were built for tvOS devices and the Simulator before and after the change, and each failed for the same reason every time. SwiftPM has no way to rule a platform out, so this changes what the package declares and not how it is built: with Xcode 27.2 its tvOS deployment target is still 18.0, following the iOS one.
+
 **A drawing's source record says which release of SwiftDWG read a DWG ([#54](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/54)).** `DrawingSource.readerVersion` is SwiftDWG's `DWG.readerVersion` (new in SwiftDWG 0.3.0, [SwiftDWG#8](https://github.com/SecondMouseAU/SwiftDWG/issues/8)) for a DWG, and `DWGLoader.Conversion.readerVersion` says the same of its own read. Two releases can read one file differently, so a changed result can be traced to a changed reader. What a consumer should know:
 
 - **`nil` for a DXF, a JWW and a PDF.** SwiftDXF 0.7.0, SwiftJWW 2.2.0 and OCCTSwiftPDF 0.1.0 have no version constant, and no number is taken from `Package.resolved` or written into this package in their place. Each would need a constant of its own, as SwiftDWG has.

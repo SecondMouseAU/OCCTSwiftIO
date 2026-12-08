@@ -4,9 +4,9 @@
 // kqueue-backed file/directory change notifications. Ported from OCCTSwiftViewport's
 // Examples/MetalDemo/Sources/OCCTSwiftMetalDemo/ScriptWatcher.swift, the only existing
 // implementation of this technique anywhere in the ecosystem, into a standalone public type
-// with no Viewport dependency. Compiled wherever Darwin is, which is every platform this
-// package declares (macOS, iOS, visionOS, tvOS): kqueue and `DispatchSource` file-system objects
-// are Darwin's, not the Mac's. #98 widened the gate from `#if os(macOS)`.
+// with no Viewport dependency. Gated on Darwin and not on macOS, because kqueue and
+// `DispatchSource` file-system objects are Darwin's, not the Mac's. #98 widened the gate from
+// `#if os(macOS)`.
 
 #if canImport(Darwin)
     import Dispatch
