@@ -6,66 +6,62 @@ import Testing
 
 @Suite("DXF vector loader")
 struct DXFLoaderTests {
-    /// Loads a real DXF drawing if available locally and checks it maps to a non-empty OCCT compound
-    /// whose in-plane extent matches the drawing.
+    static let dd12 = URL(
+        fileURLWithPath: NSString(string: "~/Documents/Modelling/2DFiles/dd12.dxf")
+            .expandingTildeInPath)
+
+    /// Loads a real DXF drawing, where it is on this machine, and checks it maps to a non-empty OCCT
+    /// compound whose in-plane extent matches the drawing.
     ///
-    /// (Hermetic synthetic + ezdxf-oracle coverage lives in SwiftDXF; the per-file entity-count
-    /// oracle lives there too).
-    @Test func realDrawingExtent() throws {
-        let url = URL(
-            fileURLWithPath: NSString(string: "~/Documents/Modelling/2DFiles/dd12.dxf")
-                .expandingTildeInPath)
-        try withKnownIssue(
-            "dd12.dxf not present in CI, or not readable by this process", isIntermittent: true
-        ) {
-            guard RealDrawing.isReadable(url) else {
-                throw CancellationError()
-            }
-            let result = try DXFLoader.load(from: url)
-            let shape = try #require(result.shapes.first)
-            // #require, not a default: since OCCTSwift 3.0.0 a nil here means OCCT reported a void
-            // bounding box, which has to fail the assertion rather than read as a zero-size drawing.
-            let b = try #require(shape.bounds)
-            // Geometry placed correctly in plane (DXF extents ≈ x:[-168, 177], y:[-272, 315]); the OCCT
-            // compound's tight bounds sit within those conservative extents.
-            #expect(b.min.x > -170 && b.min.x < -100)
-            #expect(b.max.x < 180 && b.max.x > 100)
-            #expect(b.max.x - b.min.x > 200)  // a real, non-empty drawing
-            // flat: all geometry in the Z=0 plane
-            #expect(abs(b.min.z) < 1e-6 && abs(b.max.z) < 1e-6)
-        }
+    /// The file is SwiftJWW's DXF of dd12 at drawn size. Skipped where it is absent, as in CI, or
+    /// present and not readable by the process (#113). (Hermetic synthetic + ezdxf-oracle coverage
+    /// lives in SwiftDXF; the per-file entity-count oracle lives there too).
+    @Test(
+        .enabled(
+            if: RealDrawing.isReadable(DXFLoaderTests.dd12),
+            "dd12.dxf is not in the repository, or this process cannot read it"))
+    func realDrawingExtent() throws {
+        let result = try DXFLoader.load(from: Self.dd12)
+        let shape = try #require(result.shapes.first)
+        // #require, not a default: since OCCTSwift 3.0.0 a nil here means OCCT reported a void
+        // bounding box, which has to fail the assertion rather than read as a zero-size drawing.
+        let b = try #require(shape.bounds)
+        // Geometry placed correctly in plane: the extent of the file's own coordinates, each ARC
+        // over its sweep only. Its X extent is the one `JWWLoaderTests` has for dd12 on the sheet.
+        #expect(abs(b.min.x - -124.59) < 0.01 && abs(b.max.x - 122.28) < 0.01)
+        #expect(abs(b.min.y - -76.875) < 0.01 && abs(b.max.y - 74.375) < 0.01)
+        // flat: all geometry in the Z=0 plane
+        #expect(abs(b.min.z) < 1e-6 && abs(b.max.z) < 1e-6)
     }
 
     /// The #11 primary deliverable: the entity model (TEXT strings + per-entity layers) reachable
     /// through the OCCTSwiftIO import surface, not just the lossy Shape compound.
-    @Test func entityLevelReadKeepsTextAndLayers() throws {
-        let url = URL(
-            fileURLWithPath: NSString(string: "~/Documents/Modelling/2DFiles/dd12.dxf")
-                .expandingTildeInPath)
-        try withKnownIssue(
-            "dd12.dxf not present in CI, or not readable by this process", isIntermittent: true
-        ) {
-            guard RealDrawing.isReadable(url) else {
-                throw CancellationError()
+    @Test(
+        .enabled(
+            if: RealDrawing.isReadable(DXFLoaderTests.dd12),
+            "dd12.dxf is not in the repository, or this process cannot read it"))
+    func entityLevelReadKeepsTextAndLayers() throws {
+        let dwg = try DXFLoader.readEntities(from: Self.dd12)  // DXF.* in scope via OCCTSwiftIO
+        var texts: [String] = []
+        var layers = Set<String>()
+        for e in dwg.entities {
+            switch e {
+            case .text(_, _, _, let s, let layer, _):
+                texts.append(s)
+                layers.insert(layer)
+            case .line(_, _, let layer, _): layers.insert(layer)
+            case .arc(_, _, _, _, let layer, _): layers.insert(layer)
+            case .circle(_, _, let layer, _): layers.insert(layer)
+            default: break
             }
-            let dwg = try DXFLoader.readEntities(from: url)  // DXF.* in scope via OCCTSwiftIO
-            var texts: [String] = []
-            var layers = Set<String>()
-            for e in dwg.entities {
-                switch e {
-                case .text(_, _, _, let s, let layer, _):
-                    texts.append(s)
-                    layers.insert(layer)
-                case .line(_, _, let layer, _): layers.insert(layer)
-                case .arc(_, _, _, _, let layer, _): layers.insert(layer)
-                case .circle(_, _, let layer, _): layers.insert(layer)
-                default: break
-                }
-            }
-            #expect(texts.count > 10)  // TEXT entities preserved...
-            #expect(texts.allSatisfy { !$0.isEmpty })  // ...with their (CP932-decoded) strings
-            #expect(layers.count > 1)  // entities span multiple layers
         }
+        #expect(texts.count > 10)  // TEXT entities preserved...
+        #expect(texts.allSatisfy { !$0.isEmpty })  // ...with their strings
+        // The file is ASCII and writes its Japanese as `\U+XXXX`, which must come back decoded.
+        #expect(texts.allSatisfy { !$0.contains("\\U+") && !$0.contains("\u{FFFD}") })
+        #expect(
+            texts.contains { $0.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } })
+        #expect(layers.count > 1)  // entities span multiple layers
     }
 
     /// A bulged LWPOLYLINE segment becomes a real arc edge (ezdxf convention: bulge 1 over a
