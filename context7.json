@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "OCCTSwiftIO",
-  "description": "Headless multi-format CAD + mesh file I/O for OCCTSwift. MeshIO (pure-Swift) reads STL/OBJ/PLY/glTF/GLB/3MF/PMX/.x into a neutral Mesh; OCCTSwiftIO handles STEP/IGES/BREP, JWW, ScriptManifest, ML.",
+  "description": "Headless multi-format CAD, 2D drawing and mesh file I/O for OCCTSwift. MeshIO (pure-Swift) reads STL/OBJ/PLY/glTF/GLB/3MF/PMX/.x into a neutral Mesh; OCCTSwiftIO handles STEP/IGES/BREP, the 2D drawing formats DXF, DWG, JWW and vector PDF, ScriptManifest, ML.",
   "folders": [
     "docs",
     "Sources/OCCTSwiftIO",
@@ -12,14 +12,15 @@
     ".build"
   ],
   "rules": [
-    "Two products, two imports: `import MeshIO` for pure-Swift mesh I/O (no OCCT); `import OCCTSwift` + `import OCCTSwiftIO` for CAD B-Rep, JWW, manifests, and ML export.",
+    "Two products, two imports: `import MeshIO` for pure-Swift mesh I/O (no OCCT); `import OCCTSwift` + `import OCCTSwiftIO` for CAD B-Rep, 2D drawings, manifests, and ML export.",
+    "Read a 2D drawing with `DrawingLoader.read(from:options:)` (synchronous `throws`): a DXF, a DWG, a JWW or one page of a vector PDF becomes one `DrawingResult` (a SwiftDXF `DXF.Drawing`, a `DrawingSource` and `DrawingWarning`s), with the format told from the file's bytes. A PDF comes in at the size of the sheet (`Options.pdfPage` chooses the page) and a scanned page throws `DrawingLoader.LoadError.scannedPDF`. `ShapeLoader` does not read PDF.",
     "CAD loading uses the `ShapeLoader` enum: `ShapeLoader.load(from:format:progress:)` and `loadRobust(...)` are `async throws` returning a `ShapeLoadResult`; `loadFromManifest(at:)` is synchronous `throws`. Use `loadRobust` to sew/heal gappy STL and IGES.",
-    "Select a load format with `CADFileFormat` (`.step`, `.stl`, `.obj`, `.brep`, `.iges`, `.jww`), or detect it via `CADFileFormat(fileExtension:)` (step/stp, stl, obj, brep/brp, iges/igs, jww).",
+    "Select a load format with `CADFileFormat` (`.step`, `.stl`, `.obj`, `.brep`, `.iges`, `.jww`, `.dxf`, `.dwg`), or detect it via `CADFileFormat(fileExtension:)` (step/stp, stl, obj, brep/brp, iges/igs, jww, dxf, dwg).",
     "`ShapeLoadResult` exposes `shapesWithColors` (per-shape color is nil for STL/OBJ/BREP/IGES), a `shapes` convenience, and STEP-only AP242 `dimensions` / `geomTolerances` / `datums`.",
     "Export OCCT shapes with `ExportManager.export(shapes:format:to:deflection:)` (async throws). `ExportFormat` is `.obj`/`.ply`/`.step`/`.brep`/`.gltf`/`.glb`; meshed formats use `deflection` (default 0.1), STEP/BREP exact; multiple shapes write indexed.",
     "Mesh I/O is synchronous and OCCT-free: `MeshIO.load(contentsOf:weldEpsilon:)` reads by extension and welds vertices (default 1e-4); `MeshIO.write(_:to:format:asciiSTL:)` writes by `format` or extension. PMX/`.x` read-only; writing throws.",
     "`Mesh` is a value type (`positions: [SIMD3<Float>]`, `indices: [UInt32]`) with `vertexCount`/`triangleCount`/`bounds`; build via `Mesh.welded(_:epsilon:)` or `Mesh.indexedSoup(_:)`. Native readers `STL` / `OBJ` / `PLY` are callable directly on `Data`.",
     "`ScriptManifest` (+ `BodyDescriptor`, `ManifestMetadata`) is Codable; ISO-8601 dates; `BodyDescriptor.color` decodes `[r,g,b,a]` to `SIMD4<Float>?`. Use `ImportProgressClosure { fraction, step in }` (optional `cancelCheck`); `BRepGraph.exportForML()`.",
-    "`DirectoryWatcher(url:queue:onChange:)` watches a file or directory for create/modify events via kqueue; macOS-only (`#if os(macOS)`, absent on iOS/visionOS/tvOS). `start()` is safe on a not-yet-existing path (falls back to watching the nearest existing ancestor, then switches to watching the target once created); dotfile entries (names starting with `.`) are ignored, so a temp-name-then-rename-into-place write fires once, for the final name. `stop()` releases the kqueue file descriptor and is also called from `deinit`."
+    "`DirectoryWatcher(url:queue:onChange:)` watches a file or directory for create/modify events via kqueue; compiled on every Darwin platform (`#if canImport(Darwin)`), tested on macOS only. `start()` is safe on a not-yet-existing path (falls back to watching the nearest existing ancestor, then switches to watching the target once created); dotfile entries (names starting with `.`) are ignored, so a temp-name-then-rename-into-place write fires once, for the final name. `stop()` releases the kqueue file descriptor and is also called from `deinit`."
   ]
 }
