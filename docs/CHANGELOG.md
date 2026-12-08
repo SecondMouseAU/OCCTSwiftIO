@@ -6,6 +6,8 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
+**tvOS is no longer supported.** `Package.swift` no longer declares `.tvOS(.v18)`. The iOS, macOS and visionOS declarations are unchanged (visionOS is declared, and `OCCTSwiftIO` still does not build for it). No code changes. Neither product built for tvOS before this, measured with Xcode 27.2 and the dependency versions that resolve today: `OCCTSwiftIO` stops because OCCT's xcframework has no tvOS library, and `MeshIO` stops in its SwiftGLTF dependency (1.0.7), which uses RealityKit API that needs tvOS 26.0. For the tvOS Simulator both were built before and after the change, and each failed for the same reason both times. SwiftPM cannot rule a platform out, so a tvOS build is now given the oldest deployment target the SDK supports, where it was given 18.0.
+
 **`DrawingLoader` reads a page of a vector PDF, through [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) 0.1.0 ([#83](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/83)).** A PDF comes back as the same `DrawingResult` as a DXF, a DWG or a JWW: SwiftDXF's `DXF.Drawing`, a `DrawingSource` (now with `page` and `pageCount`; `version` is the header's, such as `1.7`) and `DrawingWarning`s. `docs/reference/DrawingLoader.md` has the rules; what a consumer should know:
 
 - **One page.** `Options.pdfPage` (from 1), else the first page that is not empty, else the first with an image, else page 1. Other pages are a `pagesNotRead` warning.

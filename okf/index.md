@@ -30,8 +30,8 @@ and the supported format enums).
 
 ## References
 
-See [`references/`](references/index.md) for the changelog, the Swift Package Index page, and
-OpenCASCADE upstream.
+See [`references/`](references/index.md) for the [platforms](references/platforms.md) the package
+declares and builds for, the changelog, the Swift Package Index page, and OpenCASCADE upstream.
 
 ## Notes
 

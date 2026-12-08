@@ -70,9 +70,10 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     entity it read and made no edge of (text, dimensions, hatches, leaders, tolerance frames, solid
     fills, wipeouts, 3D faces), and `.degenerate` and `.notBuilt` warnings for geometry that made
     none (no size; OCCT would not build it); use `DrawingLoader` for the entities.
-  - `DirectoryWatcher`: kqueue-backed file/directory create/modify notifications, on every Darwin
-    platform (`#if canImport(Darwin)`, #98; compiled for iOS, not run there). Ignores dotfile
-    writes; starts cleanly on a not-yet-existing path.
+  - `DirectoryWatcher`: kqueue-backed file/directory create/modify notifications, on macOS and iOS
+    (`#if canImport(Darwin)`, #98; compiled for iOS, not run there; see
+    [platforms](../references/platforms.md)). Ignores dotfile writes; starts cleanly on a
+    not-yet-existing path.
 
 > For body-producing loaders (CPU mesh + interleaved vertex buffer + face/edge/vertex pick data),
 > downstream consumers use [OCCTSwiftTools](https://github.com/SecondMouseAU/OCCTSwiftTools), which

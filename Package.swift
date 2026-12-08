@@ -38,8 +38,7 @@ let package = Package(
     platforms: [
         .iOS(.v18),
         .macOS(.v15),
-        .visionOS(.v1),
-        .tvOS(.v18)
+        .visionOS(.v1)
     ],
     products: [
         .library(
