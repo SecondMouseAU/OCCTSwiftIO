@@ -5,9 +5,9 @@
 // produces. The reading is SwiftDWG's: a Swift reader that runs in process, so no tool has to be
 // built or found and every platform this package supports can read a DWG.
 //
-// Each read records what was read and by what: the source's SHA-256 and DWG version code, so a
-// drawing can be traced back to the bytes it came from, and SwiftDWG's release, so a changed result
-// can be traced to a changed reader.
+// Each read of the entities records what was read and by what: the source's SHA-256 and DWG version
+// code, so a drawing can be traced back to the bytes it came from, and SwiftDWG's release, so a
+// changed result can be traced to a changed reader. A read for shapes returns no such record.
 
 import Foundation
 // Re-export so `import OCCTSwiftIO` brings the `DWG` namespace into scope: `DWGLoader` and
