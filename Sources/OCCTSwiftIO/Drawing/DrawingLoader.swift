@@ -30,7 +30,8 @@ public enum DrawingLoader {
         /// it rebuilds is added to the drawing as a `.dimension` and listed in
         /// ``DrawingResult/rebuiltDimensions``; the scale of each group, with how many values
         /// support it and how many do not, is in ``DrawingResult/inferredScales``; each value it
-        /// could not explain is in ``DrawingResult/unexplainedDimensionValues`` with a warning.
+        /// could not explain is in ``DrawingResult/unexplainedDimensionValues``, and the warnings
+        /// count them by layer and reason.
         /// The drawing's lengths are **not** multiplied by the scale. A JWW ignores this option:
         /// SwiftJWW rebuilds its dimensions from Jw_cad's own flags, and its scale is a stated one.
         public var recoversDimensions: Bool

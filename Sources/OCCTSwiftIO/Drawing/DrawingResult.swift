@@ -30,8 +30,9 @@ public struct DrawingResult: Sendable {
     /// a dimension record that stores no measured points. For a DXF or a DWG read with
     /// ``DrawingLoader/Options/recoversDimensions``, it is a text that looks like a dimension's
     /// value, beside a dimension line or on a layer where one was rebuilt, that no dimension
-    /// explains. Each stays in the drawing as a loose text, and has a
-    /// ``DrawingWarning/Kind/unexplainedDimensionValue`` warning.
+    /// explains. Each stays in the drawing as a loose text, and is warned of with
+    /// ``DrawingWarning/Kind/unexplainedDimensionValue``: a JWW's each in a warning of its own, a
+    /// DXF's or a DWG's counted in one for its layer and reason.
     public var unexplainedDimensionValues: [UnexplainedDimensionValue]
     /// The scale of each JWW layer group that holds part of the drawing.
     ///

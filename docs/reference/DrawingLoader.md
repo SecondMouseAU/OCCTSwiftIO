@@ -151,7 +151,8 @@ rebuild (`DXFWriter.Options(fullSize: true, recoversDimensions: true)`), so:
 - **Values that are not dimensions stay text.** A radius, diameter or angle value, a value in another
   unit, or a value with no arrow points at the stated distance is kept as a loose text and listed in
   `unexplainedDimensionValues` (the text as written, its position at full size and its layer), with
-  an `unexplainedDimensionValue` warning.
+  an `unexplainedDimensionValue` warning for each value. A JWW's warnings are not folded as a DXF's
+  or a DWG's recovered ones are ([below](#dimensions-recovered-from-a-dxf-or-a-dwg)).
 - **Stored dimension records.** A drawing made with Jw_cad's dimension command stores each
   dimension as one record. In a file of version 4.20 or later the record has its measured points
   and comes back as a `.dimension`, not listed as rebuilt, with no edges on the shapes path. In an
@@ -252,12 +253,25 @@ result.inferredScale         // 50: every group with a scale agrees on it
 - **Groups that disagree are a warning, not an average.** When the groups' scales differ (SwiftDXF
   warns beyond 1%) each keeps its own estimate, `inferredScale` is `nil`, and there is a
   `mixedScales` warning, `count` the number of different scales.
-- **Each value it could not explain stays a loose text with a warning.** `unexplainedDimensionValues`
-  has the text as written, its position as drawn and its layer, and there is an
-  `unexplainedDimensionValue` warning for each whose message gives SwiftDXF's reason: no dimension
-  line, circle or arc at the stated distance, a layer group with too few values to infer a scale,
-  an angle, a unit other than millimetres, several numbers, or a number that is not read. SwiftDXF
-  lists a value text that is beside a dimension line or on a layer where a dimension was rebuilt.
+- **Each value it could not explain stays a loose text, and is warned of.**
+  `unexplainedDimensionValues` has every one: the text as written, its position as drawn and its
+  layer. SwiftDXF lists a value text that is beside a dimension line or on a layer where a dimension
+  was rebuilt.
+- **The warnings are one for each layer and reason, not one for each value**
+  ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)), so a title block of thirty
+  numbers is one `unexplainedDimensionValue` warning with a `count` of 30. The message gives
+  SwiftDXF's reason: no dimension line, circle or arc at the stated distance, no scale for the layer
+  group, an angle, a unit other than millimetres, several numbers, or a number that is not read.
+  A warning of one value names the value and its place. A warning of several gives how many, on
+  which layer and why, and names none: read them from `unexplainedDimensionValues`. A layer whose
+  values have different reasons has a warning for each, so none claims another's; the values do not
+  carry their reason, so the result does not say which of that layer's values has which. The
+  warnings are in the order of the first value of each. SwiftDXF's own account of the second reason
+  is "too few values in its layer group to infer a scale", and it gives it whenever it accepts no
+  scale for the group, also when there are many values that do not agree: a warning of one value
+  says it that way, and a warning of several says "on a layer group for which no scale was
+  inferred". Folding only changes how the warnings are said: which texts are values and why each is
+  unexplained are SwiftDXF's.
 - **A diameter or radius symbol the geometry does not bear out** (or a radius symbol on a straight
   dimension) is a `dimensionSymbolDisagrees` warning. The dimension is the kind the geometry gives.
 - **A drawing with real `DIMENSION` entities and no loose pieces gains nothing and warns of
@@ -342,9 +356,12 @@ the first. A difference under about 0.5 ms is inside the spread between passes, 
 drawings Rebuild alone is the better figure. It times `rebuildingDimensions` and `applied(to:)` on
 the drawing already read, which is most of what the option adds: the loader also indexes the
 drawing's identities and builds the warnings, so Added is somewhat larger (42.5 against 39.1 on
-`carriage.dwg`). The option added `unexplainedDimensionValue` warnings on three (12 on
-`carriage.dwg`, 8 on `Arbor.dwg`, 30 on `gh44-error.dwg`) and none on the other eleven; other kinds
-of warning were not counted.
+`carriage.dwg`). The option found values it could not explain on three (12 on `carriage.dwg`, 8 on
+`Arbor.dwg`, 30 on `gh44-error.dwg`) and none on the other eleven; other kinds of warning were not
+counted. Each value was then a warning of its own. Counted by layer and reason
+([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)) they are 2 warnings on
+`carriage.dwg` (of 3 and 9 values), 1 on `Arbor.dwg` (of 8) and 2 on `gh44-error.dwg` (of 29, and of
+1 value in a unit other than millimetres).
 
 `legacy-r11/ACEB10.dwg` is left out: it is a release 11 DWG, which SwiftDWG does not read (`DWG
 version AC1009 is not supported`), with the option off as well, so there is nothing to compare.
@@ -439,7 +456,7 @@ in v2.3.0.
 | `noEdges` | Entities were read but no edge comes of them, so `ShapeLoader` does not have them: `TEXT` (also `MTEXT` and an attribute's value), `DIMENSION`, `HATCH`, `LEADER`, `TOLERANCE`, `SOLID`, `WIPEOUT`, `3DFACE`, by `type` and `layer`. The shapes path only (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`): `DrawingLoader` gives the entities, so it never has one. An entity in an expanded block counts once for each reference. |
 | `degenerate` | Drawable geometry with no size made no edge, so `ShapeLoader` does not have it: a `LINE` with equal end points in x and y (z is not used), a `CIRCLE` or `ARC` with no positive radius, a polyline with no vertices (`POLYLINE`) or a segment between equal points (a closed polyline that repeats its first vertex is not counted), an `ELLIPSE` or `SPLINE` that SwiftDXF's fit gives no pieces for. By `type` and `layer`; `count` is entities, but segments of a polyline. The shapes path only. |
 | `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate); `count` is entities, segments of a polyline or pieces of a fit. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
-| `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. One per value, with its `layer`; the value and position are in `unexplainedDimensionValues`. |
+| `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. A JWW has one per value. A DXF or a DWG has one per `layer` and reason, `count` the number of values ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)). Every value and its position are in `unexplainedDimensionValues`. |
 | `dimensionSymbolDisagrees` | A DXF or a DWG read with `recoversDimensions`: a diameter or radius symbol in a recovered dimension's value that its geometry does not bear out, or a radius symbol on a straight dimension. The dimension is the kind the geometry gives. One per value, with its `layer`. |
 
 A DWG's skipped records are classified with SwiftDWG's own `DWG.SkippedKind` (`Sources/OCCTSwiftIO/Drawing/DrawingLoader+Skipped.swift`),

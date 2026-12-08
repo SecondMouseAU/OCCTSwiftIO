@@ -50,9 +50,12 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         /// with ``DrawingLoader/Options/recoversDimensions``, the groups' inferred scales disagree:
         /// none is averaged, and the drawing is not scaled by any.
         case mixedScales
-        /// A dimension value that is not a dimension in the drawing, one per value: a JWW's, or,
+        /// A dimension value that is not a dimension in the drawing: a JWW's, one per value, or,
         /// of a DXF or a DWG read with ``DrawingLoader/Options/recoversDimensions``, a text that
         /// looks like one and that no dimension explains.
+        ///
+        /// A DXF or a DWG has one per ``DrawingWarning/layer`` and reason, ``DrawingWarning/count``
+        /// the number of values, which ``DrawingResult/unexplainedDimensionValues`` lists.
         case unexplainedDimensionValue
         /// A diameter or radius symbol in a recovered dimension's value that its geometry does not
         /// bear out, or a radius symbol on a straight dimension. The dimension is the kind the

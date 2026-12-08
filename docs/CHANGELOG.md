@@ -6,6 +6,15 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
+**With `recoversDimensions`, a DXF's or a DWG's unexplained dimension values are one warning for each layer and reason, not one for each value ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)).** A title block full of numbers was a warning for each number. What a consumer sees differently:
+
+- **Fewer `unexplainedDimensionValue` warnings, and `count` can be above 1.** A caller that counted these warnings to count values should add up `count`, or count `unexplainedDimensionValues`.
+- **A warning of several values names none of them.** It says how many, on which layer and why. Read the values and their places from `unexplainedDimensionValues`, which is unchanged and still has every one. A warning of one value is word for word what it was.
+- **A layer whose values have different reasons has a warning for each reason**, so none claims one reason for all. `unexplainedDimensionValues` does not give a value's reason, so on such a layer the result no longer says which value has which.
+- **The reason "too few values to infer a scale from" is worded "on a layer group for which no scale was inferred" when several values share it.** SwiftDXF gives that reason whenever it accepts no scale for the group, also when the values are many and do not agree.
+
+On the three real DWGs the issue names, the 12 warnings of `carriage.dwg` become 2 (3 values on one layer, 9 on another), the 8 of `Arbor.dwg` become 1, and the 30 of `gh44-error.dwg` become 2 (29 values with no scale, and 1 in a unit other than millimetres). Which texts are values, and why each is unexplained, are still SwiftDXF's decisions: only how the warnings are said has changed. A JWW's warnings are not changed: one for each value.
+
 OCCTSwift moves from `4.0.0` to `4.0.1` ([OCCTSwift#3577](https://github.com/SecondMouseAU/OCCTSwift/issues/3577)). The kernel downloads of earlier OCCTSwift releases carried the build machine's path and were deleted, so a lockfile on one of them no longer resolves. No source change here: 4.0.1 has the same sources as 4.0.0 and a rebuilt kernel.
 
 ## v2.5.0 (2026-12-07)

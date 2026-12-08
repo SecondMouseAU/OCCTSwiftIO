@@ -54,6 +54,9 @@ extension DrawingLoader {
 
         var unexplained: [DrawingResult.UnexplainedDimensionValue] = []
         var warnings: [DrawingWarning] = []
+        // Where in `warnings` the one for a layer and reason is: further values are counted in it,
+        // so that a title block of numbers is not a warning for each (#110).
+        var counted: [String: [DXF.DimensionRebuild.Reason: Int]] = [:]
         var disagree = false
         for warning in rebuild.warnings {
             switch warning {
@@ -66,16 +69,24 @@ extension DrawingLoader {
                     warnings.append(
                         DrawingWarning(
                             kind: .unexplainedDimensionValue, type: "TEXT",
-                            message: "the dimension value \(text) \(reason.explanation)"))
+                            message: "the dimension value \(text) \(reason.explanation.one)"))
                     continue
                 }
                 unexplained.append(
                     DrawingResult.UnexplainedDimensionValue(text: text, position: at, layer: layer))
-                warnings.append(
-                    DrawingWarning(
-                        kind: .unexplainedDimensionValue, type: "TEXT", layer: layer,
-                        message: "the dimension value \(text) on layer \(layer) at "
-                            + "(\(number(at.x)), \(number(at.y))) \(reason.explanation)"))
+                if let first = counted[layer]?[reason] {
+                    warnings[first].count += 1
+                    warnings[first].message =
+                        "\(warnings[first].count) dimension values on layer \(layer) "
+                        + reason.explanation.several
+                } else {
+                    counted[layer, default: [:]][reason] = warnings.count
+                    warnings.append(
+                        DrawingWarning(
+                            kind: .unexplainedDimensionValue, type: "TEXT", layer: layer,
+                            message: "the dimension value \(text) on layer \(layer) at "
+                                + "(\(number(at.x)), \(number(at.y))) \(reason.explanation.one)"))
+                }
             case .scalesDisagree(let scales):
                 disagree = true
                 let described = scales.map { "1:\(number($0.scale)) for group \($0.group)" }
@@ -148,23 +159,40 @@ extension DrawingLoader {
 }
 
 extension DXF.DimensionRebuild.Reason {
-    /// What a warning says about a value that was not rebuilt, as the end of a sentence.
+    /// What a warning says about one value that was not rebuilt, and about several, each as the
+    /// end of a sentence.
     ///
     /// Every reason is named, with no default, so one SwiftDXF adds stops this package compiling
     /// until it is placed here.
-    fileprivate var explanation: String {
+    fileprivate var explanation: (one: String, several: String) {
+        let why: (one: String, several: String)
         switch self {
         case .noMatch:
-            return "is not explained by any dimension line, circle or arc at the stated distance, "
-                + "so it is kept as text"
+            why = (
+                "is not explained by any dimension line, circle or arc at the stated distance",
+                "are not explained by any dimension line, circle or arc at the distance each states"
+            )
         case .noScale:
-            return "is on a layer group with too few values to infer a scale from, so it is kept "
-                + "as text"
-        case .angular: return "is an angle, which is not rebuilt, so it is kept as text"
-        case .unit: return "is in a unit other than millimetres, so it is kept as text"
-        case .severalNumbers: return "states more than one number, so it is kept as text"
+            // Given whenever no scale is accepted for the group, so "too few values" is not said
+            // of several: beside a count of thirty it would read as untrue.
+            why = (
+                "is on a layer group with too few values to infer a scale from",
+                "are on a layer group for which no scale was inferred"
+            )
+        case .angular:
+            why = ("is an angle, which is not rebuilt", "are angles, which are not rebuilt")
+        case .unit:
+            why = (
+                "is in a unit other than millimetres", "are in units other than millimetres"
+            )
+        case .severalNumbers:
+            why = ("states more than one number", "each state more than one number")
         case .unreadable:
-            return "is a number written in a way that is not read, so it is kept as text"
+            why = (
+                "is a number written in a way that is not read",
+                "are numbers written in a way that is not read"
+            )
         }
+        return (why.one + ", so it is kept as text", why.several + ", so they are kept as text")
     }
 }
