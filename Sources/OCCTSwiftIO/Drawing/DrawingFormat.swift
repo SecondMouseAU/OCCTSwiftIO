@@ -20,13 +20,20 @@ public enum DrawingFormat: String, Sendable, Equatable, CaseIterable {
     /// A vector PDF drawing, read by OCCTSwiftPDF.
     case pdf
 
-    /// The format of a file, from its first bytes; `fileExtension` is consulted only when the
-    /// bytes say nothing, so a DXF named `.dwg` is still read as a DXF.
+    /// The format of a file, from its first bytes; `fileExtension` is consulted when the bytes
+    /// say nothing, so a DXF named `.dwg` is still read as a DXF.
     public static func sniff(_ data: Data, fileExtension: String? = nil) -> DrawingFormat? {
         if JWWSniffer.looksLikeJWW(data) { return .jww }
         if DWG.looksLikeDWG(data) { return .dwg }  // "AC" and four digits, whatever the release
-        // Before the DXF test, which a small PDF can pass: `%%EOF` and a word such as HEADER.
-        if data.starts(with: DrawingLoader.pdfHeader) { return .pdf }
+        // Before the DXF test, which a small PDF can pass: `%%EOF` and a word such as HEADER. A
+        // header after the first byte is a PDF's too, unless the file passes for a DXF, which may
+        // only mention one, and is not named `.pdf`.
+        if let header = DrawingLoader.pdfHeader(in: data),
+            header.lowerBound == data.startIndex || fileExtension?.lowercased() == "pdf"
+                || !DXFSniffer.looksLikeDXF(data)
+        {
+            return .pdf
+        }
         if DXFSniffer.looksLikeDXF(data) { return .dxf }
         switch fileExtension?.lowercased() {
         case "dxf": return .dxf

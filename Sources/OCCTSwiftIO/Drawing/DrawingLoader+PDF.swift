@@ -23,17 +23,24 @@ extension DrawingLoader {
         var warnings: [DrawingWarning]
     }
 
-    /// The bytes a PDF file starts with.
-    static let pdfHeader = Data("%PDF-".utf8)
+    /// Where a PDF's header, `%PDF-` and a version digit, is: readers accept one anywhere in the
+    /// first 1024 bytes. `nil` when there is none.
+    static func pdfHeader(in data: Data) -> Range<Data.Index>? {
+        guard let found = data.prefix(1024).range(of: Data("%PDF-".utf8)),
+            data[found.upperBound...].first.map(isDigit) == true
+        else { return nil }
+        return found
+    }
 
     /// The version in a PDF's header, `1.7` for `%PDF-1.7`; empty when it has none.
     static func pdfVersion(_ data: Data) -> String {
-        // Readers accept a header anywhere in the first 1024 bytes.
-        guard let header = data.prefix(1024).range(of: pdfHeader) else { return "" }
-        let version = data[header.upperBound...].prefix {
-            $0 == UInt8(ascii: ".") || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0)
-        }
+        guard let header = pdfHeader(in: data) else { return "" }
+        let version = data[header.upperBound...].prefix { $0 == UInt8(ascii: ".") || isDigit($0) }
         return String(decoding: version, as: UTF8.self)
+    }
+
+    private static func isDigit(_ byte: UInt8) -> Bool {
+        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
     }
 
     /// Reads one page of the PDF at `url`, whose bytes are `data`.
@@ -52,9 +59,8 @@ extension DrawingLoader {
             throw LoadError.scannedPDF(
                 fileName: url.lastPathComponent, page: page.number, pageCount: document.pageCount)
         }
-        // A layer the PDF's default view turns off, as a DXF says it of a layer.
-        for index in drawing.layers.indices
-        where document.layersOff.contains(drawing.layers[index].name) {
+        let off = offLayers(document, page)
+        for index in drawing.layers.indices where off.contains(drawing.layers[index].name) {
             drawing.layers[index].isOff = true
         }
         return PDFRead(
@@ -63,34 +69,59 @@ extension DrawingLoader {
             warnings: pdfWarnings(for: page, pageCount: document.pageCount))
     }
 
+    /// The layers of the drawing of `page` that the PDF's default view turns off.
+    ///
+    /// OCCTSwiftPDF puts content that is in no optional content group on layer `0`, which a group
+    /// can also be named, so `0` is not off when the page draws something that is in no group.
+    private static func offLayers(_ document: PDF.Document, _ page: PDF.Page) -> Set<String> {
+        var off = Set(document.layersOff)
+        if page.paths.contains(where: { $0.layer == nil && $0.paint != .fill })
+            || page.texts.contains(where: { $0.layer == nil })
+        {
+            off.remove("0")
+        }
+        return off
+    }
+
     /// The document, and the page to read from it: `requested`, else the first page that is not
     /// empty, else the first with an image, else the first. `nil` when there is no such page.
     private static func pdfPage(
         at url: URL, requested: Int?
     ) throws -> (PDF.Document, PDF.Page?) {
-        // `PDF.read` reads from page 1 on, so ask for no more pages than are needed.
-        var document = try PDF.read(contentsOf: url, maximumPages: max(requested ?? 1, 0))
+        // `PDF.read` reads from page 1 on and has no read of one page alone, so ask for no more
+        // pages than are needed. Asked for none, it gives the page count.
         if let requested {
+            var document = try PDF.read(contentsOf: url, maximumPages: 0)
+            guard (1...max(document.pageCount, 1)).contains(requested) else {
+                return (document, nil)
+            }
+            document = try PDF.read(contentsOf: url, maximumPages: requested)
             return (document, document.pages.first { $0.number == requested })
         }
-        if document.pageCount > 1, document.pages.allSatisfy({ $0.kind == .empty }) {
-            document = try PDF.read(contentsOf: url)
-        }
-        let page =
-            document.pages.first { $0.kind != .empty }
-            ?? document.pages.first { !$0.images.isEmpty }
-            ?? document.pages.first
-        return (document, page)
+        // Past empty pages in doubling steps, so a few of them do not cost the whole document.
+        var limit = 1
+        var document: PDF.Document
+        repeat {
+            document = try PDF.read(contentsOf: url, maximumPages: limit)
+            if let page = document.pages.first(where: { $0.kind != .empty }) {
+                return (document, page)
+            }
+            limit *= 2
+        } while limit / 2 < document.pageCount
+        return (document, document.pages.first { !$0.images.isEmpty } ?? document.pages.first)
     }
 
     /// Whether the page is a picture of a drawing, so there is no vector drawing to read.
     ///
     /// A `.raster` page is one even when it has a few lines or an OCR text layer. A `.mixed` or
-    /// `.empty` page is one only when its images are all there is to show.
+    /// `.empty` page is one only when its images are all there is to show: the invisible text of
+    /// an OCR layer is not seen, and is no drawing.
     static func isScan(_ page: PDF.Page, drawing: DXF.Drawing) -> Bool {
         switch page.kind {
         case .raster: true
-        case .mixed: drawing.entities.isEmpty
+        case .mixed:
+            drawing.entities.allSatisfy { $0.typeName == "TEXT" }
+                && page.texts.allSatisfy { $0.isInvisible || ($0.text ?? "").isEmpty }
         case .empty: !page.images.isEmpty
         case .vector: false
         }

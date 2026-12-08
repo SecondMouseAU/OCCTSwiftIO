@@ -27,8 +27,10 @@ public static func read(from url: URL, options: Options = .init()) throws -> Dra
   trap or hang, which is checked by sampling and not proved (see [DWGLoader](DWGLoader.md)).
 
 The format is told from the file's bytes (`DrawingFormat.sniff`): JWW, then a DWG (`AC` and four
-digits, whatever the release), then a PDF (`%PDF-` at the start), then a DXF. The file extension is
-consulted only when the bytes say nothing, so a DXF named `.dwg` is read as a DXF. DXF is read by
+digits, whatever the release), then a PDF (`%PDF-` and a version digit at the start), then a DXF.
+The file extension is consulted when the bytes say nothing, so a DXF named `.dwg` is read as a DXF.
+A PDF header further into the first 1024 bytes, which PDF readers accept, is a PDF too, unless the
+file passes for a DXF and is not named `.pdf`. DXF is read by
 SwiftDXF, DWG by [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) (see
 [DWGLoader](DWGLoader.md)), JWW by SwiftJWW and passed through its DXF writer, at full size and with
 the dimensions it rebuilds (see [JWW](#jww) below), and PDF by
@@ -210,6 +212,9 @@ and no linework is passed over. When the file has more than one page there is a 
 warning, `count` the pages not read. A number that is no page of the file throws
 `LoadError.pageNotFound`.
 
+OCCTSwiftPDF has no read of one page alone: asking for page N interprets pages 1 to N. Without
+`pdfPage` the search reads 1 page, then 2, 4 and so on until one is not empty.
+
 ### The size is the sheet's
 
 The drawing is in **millimetres on the upright sheet** (`drawing.insUnits` is 4): the lower left
@@ -226,7 +231,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
 - A layer is an optional content group's name, else `0`. A layer the PDF's default view turns off
-  (a watermark, often) has `isOff` set, and its entities are read like any other.
+  (a watermark, often) has `isOff` set, and its entities are read like any other. Groups are told
+  apart by name only, so two of one name are off together; a group named `0` that is off leaves
+  layer `0` on when the page also draws something that is in no group.
 - Each identity names where the entity came from: `p1:op5:0` is page 1, operator 5, first piece;
   the Form XObjects it was reached through are in `via`.
 
@@ -247,8 +254,9 @@ page is:
 
 - `.raster` to OCCTSwiftPDF: images cover at least half of it and fewer than 200 segments are
   painted. This holds even when a few lines or an OCR text layer are on it.
-- `.mixed` (images over a quarter of it or more) and giving no entities at all. Some real scans are
-  this and not `.raster`: bitmap sheets printed as 71 strips of image with 284 painted segments.
+- `.mixed` (images over a quarter of it or more) and giving no entities but invisible text, such as
+  an OCR layer, or none at all. Some real scans are this and not `.raster`: bitmap sheets printed as
+  71 strips of image with 284 painted segments.
 - `.empty` but holding an image: a picture and nothing else.
 
 Other `.mixed` pages, which have images **and** a drawing, are read, with a `mixedPage` warning that

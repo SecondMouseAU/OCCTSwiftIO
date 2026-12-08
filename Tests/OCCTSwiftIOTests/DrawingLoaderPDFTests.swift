@@ -74,6 +74,30 @@ struct DrawingLoaderPDFTests {
         let words = PDFFixture(pages: [PDFFixture.text("SECTION HEADER ENTITIES", 100, 100)]).data()
         #expect(DrawingFormat.sniff(words) == .pdf)
         #expect(DrawingFormat.sniff(Data("not a drawing".utf8), fileExtension: "PDF") == .pdf)
+        // `%PDF-` with no version after it is not a header.
+        #expect(DrawingFormat.sniff(Data("the %PDF- header".utf8)) == nil)
+    }
+
+    @Test("a PDF with bytes before its header is read, as readers allow")
+    func leadingBytes() throws {
+        let pdf = Data([0xEF, 0xBB, 0xBF, 0x0A]) + PDFFixture(pages: [Self.line]).data()
+        #expect(DrawingFormat.sniff(pdf) == .pdf)
+        let url = try DrawingLoaderTests.temporaryFile("wrapped", pdf)
+        let result = try DrawingLoader.read(from: url)
+        #expect(result.source.format == .pdf)
+        #expect(result.source.version == "1.7")
+        #expect(Self.counts(result.drawing) == ["LINE": 1])
+        // The same behind words that pass for a DXF: the name `.pdf` decides.
+        let words = PDFFixture(pages: [PDFFixture.text("SECTION HEADER ENTITIES", 100, 100)])
+        let wrapped = Data("\n".utf8) + words.data()
+        #expect(DrawingFormat.sniff(wrapped, fileExtension: "pdf") == .pdf)
+    }
+
+    @Test("a DXF that mentions a PDF header is still a DXF")
+    func dxfMentioningPDF() throws {
+        let dxf = Data("999\nfrom a %PDF-1.4 file\n".utf8) + (try Data(contentsOf: Self.bracketDXF))
+        #expect(DrawingFormat.sniff(dxf) == .dxf)
+        #expect(DrawingFormat.sniff(dxf, fileExtension: "dxf") == .dxf)
     }
 
     @Test("a DXF named .pdf is read as a DXF")
@@ -203,6 +227,17 @@ struct DrawingLoaderPDFTests {
             "1 g 0 0 842 595 re f\n" + PDFFixture.image()
         ),
         ("a bitmap over 40% of an empty page", PDFFixture.image(width: 842, height: 238)),
+        (
+            "a bitmap over 40% of the page with an invisible OCR text layer",
+            PDFFixture.image(width: 842, height: 238) + "\n"
+                + PDFFixture.text("R 25", 100, 100, invisible: true)
+        ),
+        (
+            "a bitmap with many filled segments and an invisible OCR text layer",
+            PDFFixture.image() + "\n"
+                + String(repeating: "1 g 10 10 5 5 re f\n", count: 60)
+                + PDFFixture.text("R 25", 100, 100, invisible: true)
+        ),
         ("a small bitmap and nothing else", PDFFixture.image(width: 100, height: 100)),
     ]
 
@@ -238,6 +273,22 @@ struct DrawingLoaderPDFTests {
         let image = try #require(result.warnings.first { $0.type == "IMAGE" })
         #expect(image.kind == .skippedEntities)
         #expect(image.count == 1)
+    }
+
+    @Test("a mixed page whose only entity is text that shows, or a line, is read")
+    func mixedWithVisibleContent() throws {
+        let picture = PDFFixture.image(width: 842, height: 238)
+        let label = try Self.read(
+            PDFFixture(pages: [picture + "\n" + PDFFixture.text("R 25", 100, 400)]))
+        #expect(Self.counts(label.drawing) == ["TEXT": 1])
+        #expect(label.warnings.contains { $0.kind == .mixedPage })
+        // A line beside an invisible text layer: the line is a drawing, and the text comes too.
+        let searchable = try Self.read(
+            PDFFixture(pages: [
+                picture + "\n" + Self.line + "\n"
+                    + PDFFixture.text("R 25", 100, 100, invisible: true)
+            ]))
+        #expect(Self.counts(searchable.drawing) == ["LINE": 1, "TEXT": 1])
     }
 
     @Test("a picture in a corner of a drawing is not a mixed page")
@@ -286,6 +337,20 @@ struct DrawingLoaderPDFTests {
         #expect(off == ["0": false, "SHOWN": false, "WATERMARK": true])
     }
 
+    @Test("a group named 0 that is off leaves content in no group on")
+    func offGroupNamedZero() throws {
+        let grouped = ["/OC /oc0 BDC", PDFFixture.line((100, 100), (500, 100)), "EMC"]
+        let layers = [(name: "0", isOff: true)]
+        let alone = try Self.read(
+            PDFFixture(pages: [grouped.joined(separator: "\n")], layers: layers))
+        #expect(alone.drawing.layers.map(\.isOff) == [true])
+        let both = grouped + [PDFFixture.line((100, 200), (500, 200))]
+        let shared = try Self.read(
+            PDFFixture(pages: [both.joined(separator: "\n")], layers: layers))
+        #expect(Self.counts(shared.drawing) == ["LINE": 2])
+        #expect(shared.drawing.layers.map(\.isOff) == [false])
+    }
+
     // MARK: pages
 
     static let line = PDFFixture.line((100, 400), (500, 400))
@@ -301,6 +366,15 @@ struct DrawingLoaderPDFTests {
         #expect(result.drawing.identities.allSatisfy { $0.id.hasPrefix("p3:") })
         let others = try #require(result.warnings.first { $0.kind == .pagesNotRead })
         #expect(others.count == 3)
+    }
+
+    @Test("content is found past several empty pages", arguments: [2, 3, 5, 6, 9])
+    func pastEmptyPages(number: Int) throws {
+        let blanks = Array(repeating: "", count: number - 1)
+        let result = try Self.read(PDFFixture(pages: blanks + [Self.line]))
+        #expect(result.source.page == number)
+        #expect(result.source.pageCount == number)
+        #expect(Self.counts(result.drawing) == ["LINE": 1])
     }
 
     @Test("the page asked for is read")
