@@ -5,8 +5,9 @@
 // produces. The reading is SwiftDWG's: a Swift reader that runs in process, so no tool has to be
 // built or found and every platform this package supports can read a DWG.
 //
-// Each read records what was read: the source's SHA-256 and DWG version code, so a drawing can be
-// traced back to the bytes it came from.
+// Each read of the entities records what was read and by what: the source's SHA-256 and DWG version
+// code, so a drawing can be traced back to the bytes it came from, and SwiftDWG's release, so a
+// changed result can be traced to a changed reader. A read for shapes returns no such record.
 
 import Foundation
 // Re-export so `import OCCTSwiftIO` brings the `DWG` namespace into scope: `DWGLoader` and
@@ -24,6 +25,9 @@ public enum DWGLoader {
         public let sourceSHA256: String
         /// The source's DWG version code from its first six bytes, such as `AC1032`.
         public let sourceVersion: String
+        /// The release of SwiftDWG that read the file (`DWG.readerVersion`), such as `0.3.0`, the
+        /// same as ``DrawingSource/readerVersion`` for a DWG.
+        public let readerVersion: String
         /// Anything about the result a caller should not miss, one line each: what the reader
         /// could not read, and an empty result.
         public let warnings: [String]
@@ -43,7 +47,7 @@ public enum DWGLoader {
         let parsed = try read(data: source, options: options)
         return Conversion(
             drawing: parsed.drawing, sourceSHA256: FileDigest.sha256Hex(source),
-            sourceVersion: parsed.version,
+            sourceVersion: parsed.version, readerVersion: DWG.readerVersion,
             warnings: warningLines(for: parsed.drawing, options: options))
     }
 
