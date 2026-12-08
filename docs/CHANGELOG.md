@@ -6,6 +6,14 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
+**A drawing's source record says which release of SwiftDWG read a DWG ([#54](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/54)).** `DrawingSource.readerVersion` is SwiftDWG's `DWG.readerVersion` (new in SwiftDWG 0.3.0, [SwiftDWG#8](https://github.com/SecondMouseAU/SwiftDWG/issues/8)) for a DWG, and `DWGLoader.Conversion.readerVersion` says the same of its own read. Two releases can read one file differently, so a changed result can be traced to a changed reader. What a consumer should know:
+
+- **`nil` for a DXF, a JWW and a PDF.** SwiftDXF 0.7.0, SwiftJWW 2.2.0 and OCCTSwiftPDF 0.1.0 have no version constant, and no number is taken from `Package.resolved` or written into this package in their place. Each would need a constant of its own, as SwiftDWG has.
+- **One library, not everything that shapes a result.** SwiftDXF parses what SwiftDWG writes, and its release is not recorded for a DWG either, nor is this package's.
+- **New public API, additive:** `DrawingSource.readerVersion`, a defaulted last parameter of its `init`, and `DWGLoader.Conversion.readerVersion`. `DrawingSource` is `Equatable` and compares the new field, so the record of a DWG read is no longer equal to one built by hand without it.
+
+Two new tests and two new expectations in a third, which compare with `DWG.readerVersion` and not with a number. Three faults put into the source, each failed a test: the release set for every format, `Conversion` given an empty one, and `DrawingLoader` setting none. Run serially, `OCCTSwiftIOTests` is 255 tests in 27 suites and `MeshIOTests` 20 in 3, all passing apart from the 2 known issues of `DXFLoaderTests`.
+
 **`DrawingLoader` reads a page of a vector PDF, through [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) 0.1.0 ([#83](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/83)).** A PDF comes back as the same `DrawingResult` as a DXF, a DWG or a JWW: SwiftDXF's `DXF.Drawing`, a `DrawingSource` (now with `page` and `pageCount`; `version` is the header's, such as `1.7`) and `DrawingWarning`s. `docs/reference/DrawingLoader.md` has the rules; what a consumer should know:
 
 - **One page.** `Options.pdfPage` (from 1), else the first page that is not empty, else the first with an image, else page 1. Other pages are a `pagesNotRead` warning.

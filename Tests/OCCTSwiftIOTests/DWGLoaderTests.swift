@@ -68,6 +68,10 @@ struct DWGLoaderTests {
 
         #expect(conversion.sourceVersion == "AC1032")
         #expect(conversion.sourceSHA256.count == 64)
+        // The two records of one DWG say the same of its reader (#54).
+        #expect(conversion.readerVersion == DWG.readerVersion)
+        #expect(
+            try DrawingLoader.read(from: plate).source.readerVersion == conversion.readerVersion)
         #if canImport(CryptoKit)
             let expected = SHA256.hash(data: try Data(contentsOf: plate))
                 .map { String(format: "%02x", $0) }.joined()

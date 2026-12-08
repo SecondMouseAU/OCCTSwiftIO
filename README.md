@@ -99,7 +99,7 @@ comes from the file's bytes.
 ```swift
 let result = try DrawingLoader.read(from: url)
 result.drawing   // DXF.Drawing: entities (including hatches and leaders), layers, units, extents, block references
-result.source    // file name, SHA-256, format, and the format's own version
+result.source    // file name, SHA-256, format, the format's own version, and for a DWG SwiftDWG's release
 result.warnings  // what was skipped by type and layer, could not be read, or assumed, as data
 result.drawing.identities[i]   // a stable identity for entity i: its DXF handle, else its position
 result.rebuiltDimensions       // JWW: the dimensions rebuilt from loose pieces, by identity, with their pieces
