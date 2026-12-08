@@ -42,9 +42,9 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     imply, with how many values support it and how many do not, is offered in `inferredScales`
     and `inferredScale` and not applied (#72); a JWW ignores it.
     Needs SwiftDXF 0.7.0 or later, SwiftJWW 2.2.0 or later and SwiftDWG 0.3.0 or later, with no
-    upper bound on purpose (v2.5.0): a SwiftDXF or SwiftDWG minor that adds an enum case stops this
-    package compiling on a fresh resolve until the case is placed, because the switches have no
-    default.
+    minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
+    that adds an enum case stops this package compiling on a fresh resolve until the case is
+    placed, because the switches have no default.
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or
     later, which owns chaining, nesting, units and curve fitting; this repo only builds OCCT

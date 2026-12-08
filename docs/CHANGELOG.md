@@ -4,7 +4,16 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.5.1 (2026-12-08)
+
+**With `recoversDimensions`, a DXF's or a DWG's unexplained dimension values are one warning for each layer and reason, not one for each value ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)).** A title block full of numbers was a warning for each number. What a consumer sees differently:
+
+- **Fewer `unexplainedDimensionValue` warnings, and `count` can be above 1.** A caller that counted these warnings to count values should add up `count`, or count `unexplainedDimensionValues`.
+- **A warning of several values names none of them.** It says how many, on which layer and why. Read the values and their places from `unexplainedDimensionValues`, which is unchanged and still has every one. A warning of one value still names it and its place.
+- **A layer whose values have different reasons has a warning for each reason**, so none claims one reason for all. `unexplainedDimensionValues` does not give a value's reason, so on such a layer the result no longer says which value has which.
+- **One reason is worded differently, also in a warning of one value:** "on a layer group with too few values to infer a scale from" is now "on a layer group for which no scale was inferred". SwiftDXF gives that reason whenever it accepts no scale for the group, also when the values are many and do not agree, some of them on other layers of a Jw_cad group. The other five reasons read as before in a warning of one value.
+
+On the three real DWGs the issue names, the 12 warnings of `carriage.dwg` become 2 (3 values on one layer, 9 on another), the 8 of `Arbor.dwg` become 1, and the 30 of `gh44-error.dwg` become 2 (29 values with no scale, and 1 in a unit other than millimetres). Which texts are values, and why each is unexplained, are still SwiftDXF's decisions: only how the warnings are said has changed. A JWW's warnings are not changed: one for each value.
 
 OCCTSwift moves from `4.0.0` to `4.0.1` ([OCCTSwift#3577](https://github.com/SecondMouseAU/OCCTSwift/issues/3577)). The kernel downloads of earlier OCCTSwift releases carried the build machine's path and were deleted, so a lockfile on one of them no longer resolves. No source change here: 4.0.1 has the same sources as 4.0.0 and a rebuilt kernel.
 
@@ -14,7 +23,7 @@ OCCTSwift moves from `4.0.0` to `4.0.1` ([OCCTSwift#3577](https://github.com/Sec
 
 **The caps were taken off on purpose, and what that means for a fresh resolve.** `from:` on a 0.x package takes every later 0.y: a fresh resolve of this package, or of a consumer of it that has not locked them, takes the newest SwiftDXF and SwiftDWG minor with no review. The switches over `DXF.Entity` (`DXFLoader`, `NoEdgeTally`), `DXF.Dimension.Rebuilt.Role`, `DXF.DimensionRebuild.Reason` and its `Warning` cases, and `DWG.SkippedKind` still have no default, also on purpose, so a SwiftDXF or SwiftDWG minor that adds a case stops this package compiling on a fresh resolve until the case is placed. That is a consequence of the decision and not a defect: a case is placed by a decision, never dropped by a default. A release that changes what a file reads as and adds no case is not caught by the compiler; the suite is the check. A package that depends on this one and on SwiftDWG with an `exact:` or `upToNextMinor` requirement below 0.3.0 can no longer resolve both; one that asks `from: "0.2.0"` or later takes 0.3.0 or newer.
 
-Tagging and releasing v2.5.0 is the maintainer's. The DWG part is the list "To adopt a 0.3" under v2.0.1 below, each item decided on what was measured; what was measured then (SwiftDWG `main` at a23bfc0, SwiftDXF 0.6, v2.0.1) was measured again, because SwiftDXF is 0.7.0 here and the package was at v2.4.0.
+The DWG part is the list "To adopt a 0.3" under v2.0.1 below, each item decided on what was measured; what was measured then (SwiftDWG `main` at a23bfc0, SwiftDXF 0.6, v2.0.1) was measured again, because SwiftDXF is 0.7.0 here and the package was at v2.4.0.
 
 **What a consumer sees, for a DWG.**
 
