@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.5.1 (2026-12-08)
 
 **With `recoversDimensions`, a DXF's or a DWG's unexplained dimension values are one warning for each layer and reason, not one for each value ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)).** A title block full of numbers was a warning for each number. What a consumer sees differently:
 
@@ -23,7 +23,7 @@ OCCTSwift moves from `4.0.0` to `4.0.1` ([OCCTSwift#3577](https://github.com/Sec
 
 **The caps were taken off on purpose, and what that means for a fresh resolve.** `from:` on a 0.x package takes every later 0.y: a fresh resolve of this package, or of a consumer of it that has not locked them, takes the newest SwiftDXF and SwiftDWG minor with no review. The switches over `DXF.Entity` (`DXFLoader`, `NoEdgeTally`), `DXF.Dimension.Rebuilt.Role`, `DXF.DimensionRebuild.Reason` and its `Warning` cases, and `DWG.SkippedKind` still have no default, also on purpose, so a SwiftDXF or SwiftDWG minor that adds a case stops this package compiling on a fresh resolve until the case is placed. That is a consequence of the decision and not a defect: a case is placed by a decision, never dropped by a default. A release that changes what a file reads as and adds no case is not caught by the compiler; the suite is the check. A package that depends on this one and on SwiftDWG with an `exact:` or `upToNextMinor` requirement below 0.3.0 can no longer resolve both; one that asks `from: "0.2.0"` or later takes 0.3.0 or newer.
 
-Tagging and releasing v2.5.0 is the maintainer's. The DWG part is the list "To adopt a 0.3" under v2.0.1 below, each item decided on what was measured; what was measured then (SwiftDWG `main` at a23bfc0, SwiftDXF 0.6, v2.0.1) was measured again, because SwiftDXF is 0.7.0 here and the package was at v2.4.0.
+The DWG part is the list "To adopt a 0.3" under v2.0.1 below, each item decided on what was measured; what was measured then (SwiftDWG `main` at a23bfc0, SwiftDXF 0.6, v2.0.1) was measured again, because SwiftDXF is 0.7.0 here and the package was at v2.4.0.
 
 **What a consumer sees, for a DWG.**
 
