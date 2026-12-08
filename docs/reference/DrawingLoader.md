@@ -233,7 +233,8 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
 - A layer is an optional content group's name, else `0`. A layer the PDF's default view turns off
   (a watermark, often) has `isOff` set, and its entities are read like any other. Groups are told
   apart by name only, so two of one name are off together; a group named `0` that is off leaves
-  layer `0` on when the page also draws something that is in no group.
+  layer `0` on when the page also draws something that is in no group (a filled-only path is not
+  drawn, so it does not count).
 - Each identity names where the entity came from: `p1:op5:0` is page 1, operator 5, first piece;
   the Form XObjects it was reached through are in `via`.
 
