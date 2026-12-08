@@ -13,9 +13,9 @@ struct DXFLoaderTests {
     /// Loads a real DXF drawing, where it is on this machine, and checks it maps to a non-empty OCCT
     /// compound whose in-plane extent matches the drawing.
     ///
-    /// Skipped where the file is absent, as in CI, or present and not readable by the process
-    /// (#113). (Hermetic synthetic + ezdxf-oracle coverage lives in SwiftDXF; the per-file
-    /// entity-count oracle lives there too).
+    /// The file is SwiftJWW's DXF of dd12 at drawn size. Skipped where it is absent, as in CI, or
+    /// present and not readable by the process (#113). (Hermetic synthetic + ezdxf-oracle coverage
+    /// lives in SwiftDXF; the per-file entity-count oracle lives there too).
     @Test(
         .enabled(
             if: RealDrawing.isReadable(DXFLoaderTests.dd12),
@@ -26,12 +26,10 @@ struct DXFLoaderTests {
         // #require, not a default: since OCCTSwift 3.0.0 a nil here means OCCT reported a void
         // bounding box, which has to fail the assertion rather than read as a zero-size drawing.
         let b = try #require(shape.bounds)
-        // Geometry placed correctly in plane. The outer limits, x -170 and 180, take in the file's
-        // extent with every ARC counted as its whole circle (x -168 to 177). As drawn it spans
-        // x -124.6 to 122.3, so these bounds are loose.
-        #expect(b.min.x > -170 && b.min.x < -100)
-        #expect(b.max.x < 180 && b.max.x > 100)
-        #expect(b.max.x - b.min.x > 200)  // a real, non-empty drawing
+        // Geometry placed correctly in plane: the extent of the file's own coordinates, each ARC
+        // over its sweep only. Its X extent is the one `JWWLoaderTests` has for dd12 on the sheet.
+        #expect(abs(b.min.x - -124.59) < 0.01 && abs(b.max.x - 122.28) < 0.01)
+        #expect(abs(b.min.y - -76.875) < 0.01 && abs(b.max.y - 74.375) < 0.01)
         // flat: all geometry in the Z=0 plane
         #expect(abs(b.min.z) < 1e-6 && abs(b.max.z) < 1e-6)
     }
@@ -58,7 +56,11 @@ struct DXFLoaderTests {
             }
         }
         #expect(texts.count > 10)  // TEXT entities preserved...
-        #expect(texts.allSatisfy { !$0.isEmpty })  // ...with their (CP932-decoded) strings
+        #expect(texts.allSatisfy { !$0.isEmpty })  // ...with their strings
+        // The file is ASCII and writes its Japanese as `\U+XXXX`, which must come back decoded.
+        #expect(texts.allSatisfy { !$0.contains("\\U+") && !$0.contains("\u{FFFD}") })
+        #expect(
+            texts.contains { $0.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } })
         #expect(layers.count > 1)  // entities span multiple layers
     }
 
