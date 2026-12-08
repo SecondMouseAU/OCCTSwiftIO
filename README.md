@@ -40,7 +40,7 @@ dependencies: [
 ]),
 ```
 
-`from: "2.0.0"` takes the stable 2.x line, which requires OCCTSwift 4.0.0 or later; the
+`from: "2.0.0"` takes the stable 2.x line, which builds on OCCTSwift 4.0.1 or later (the kernel downloads of earlier releases were deleted, SecondMouseAU/OCCTSwift#3577); the
 [Releases](https://github.com/SecondMouseAU/OCCTSwiftIO/releases) page has the current one. The 1.x line, last released at 1.8.0,
 stays on OCCTSwift 3 and does not have most of the 2D drawing work described below: `DrawingLoader`, DWG, `DXFLoader.loadContours`, block
 expansion and `ShapeLoadResult.warnings` for a DXF, a JWW at full size, or `OCCTSwiftIO` building without `MeshIO`.
