@@ -5,8 +5,9 @@ parent: API Reference
 
 # DrawingLoader
 
-One entry point for 2D drawing import. It reads a DXF, a DWG or a JWW and returns one
-`DrawingResult`, so a consumer neither picks a reader nor branches on the file extension.
+One entry point for 2D drawing import. It reads a DXF, a DWG, a JWW or a page of a vector PDF and
+returns one `DrawingResult`, so a consumer neither picks a reader nor branches on the file
+extension.
 
 ## `DrawingLoader.read(from:options:)`
 
@@ -16,29 +17,35 @@ public static func read(from url: URL, options: Options = .init()) throws -> Dra
 
 - **Parameters:** `url`, the file. `options`, see below.
 - **Returns:** a `DrawingResult`.
-- **Throws:** `DrawingLoader.LoadError.unrecognizedFormat` when the file is none of the three;
-  `DWG.Error` for a DWG that cannot be read (`.unsupportedVersion`, `.truncated`, `.invalid`, and
-  `.notADWG` for a file named `.dwg` whose bytes are not one); the reader's own error for a DXF or a
-  JWW. SwiftDWG runs in this process; a corrupt DWG is meant to end in `DWG.Error` and not to trap
-  or hang, which is checked by sampling and not proved (see [DWGLoader](DWGLoader.md)).
+- **Throws:** `DrawingLoader.LoadError`: `.unrecognizedFormat` when the file is none of the four,
+  `.scannedPDF` for a PDF page that is a scanned or bitmap image and `.pageNotFound` for a PDF page
+  that is not there (see [PDF](#pdf)); `DWG.Error` for a DWG that cannot be read
+  (`.unsupportedVersion`, `.truncated`, `.invalid`, and `.notADWG` for a file named `.dwg` whose
+  bytes are not one); `PDF.Error.cannotOpen` for a PDF that cannot be opened; the reader's own error
+  for a DXF or a JWW. A case is added to `LoadError` in a minor release, so switch over it with a
+  `default`. SwiftDWG runs in this process; a corrupt DWG is meant to end in `DWG.Error` and not to
+  trap or hang, which is checked by sampling and not proved (see [DWGLoader](DWGLoader.md)).
 
 The format is told from the file's bytes (`DrawingFormat.sniff`): JWW, then a DWG (`AC` and four
-digits, whatever the release), then a DXF. The file extension is consulted only when the bytes say
-nothing, so a DXF named `.dwg` is read as a DXF. DXF is read by SwiftDXF, DWG by
-[SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) (see [DWGLoader](DWGLoader.md)), and JWW by
-SwiftJWW and passed through its DXF writer, at full size and with the dimensions it rebuilds (see
-[JWW](#jww) below). A DXF and a DWG are read as they are stored, at the size they were drawn at;
-with `recoversDimensions` the dimensions they keep as loose pieces are recovered too (see
+digits, whatever the release), then a PDF (`%PDF-` at the start), then a DXF. The file extension is
+consulted only when the bytes say nothing, so a DXF named `.dwg` is read as a DXF. DXF is read by
+SwiftDXF, DWG by [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) (see
+[DWGLoader](DWGLoader.md)), JWW by SwiftJWW and passed through its DXF writer, at full size and with
+the dimensions it rebuilds (see [JWW](#jww) below), and PDF by
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF), one page at the size of the sheet
+(see [PDF](#pdf) below). A DXF and a DWG are read as they are stored, at the size they were drawn
+at; with `recoversDimensions` the dimensions they keep as loose pieces are recovered too (see
 [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg)).
 
 ## `DrawingLoader.Options`
 
 | Option | Default | Meaning |
 |---|---|---|
-| `expandBlocks` | `true` | Flatten block references into the entities, hatches and leaders. Each expanded entity's identity records the references it came through. |
-| `skipPaperSpace` | `false` | Leave paper-space entities out, as a model-space read does. |
-| `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.0 to 2.0 times the read on 14 real DWGs where it recovered nothing, 2.4 times and more on hand-made drawings where it did (see [What it costs](#what-it-costs)). A JWW ignores it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
+| `expandBlocks` | `true` | Flatten block references into the entities, hatches and leaders. Each expanded entity's identity records the references it came through. A PDF has no blocks: its Form XObjects are always flattened, and recorded in `via` too. |
+| `skipPaperSpace` | `false` | Leave paper-space entities out, as a model-space read does. A PDF has no paper space and ignores it. |
+| `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.0 to 2.0 times the read on 14 real DWGs where it recovered nothing, 2.4 times and more on hand-made drawings where it did (see [What it costs](#what-it-costs)). A JWW and a PDF ignore it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
 | `dimensionNumbers` | `nil` | How the drawing writes numbers, which the recovery needs to read a comma in a value: `.commaSeparatesThousands` (Jw_cad: `10,439` is 10439), `.commaIsDecimalMark` (`0,125` is 0.125) or `.plain`. `nil` lets the geometry choose. Used only with `recoversDimensions`. |
+| `pdfPage` | `nil` | The page of a PDF to read, from 1. `nil` reads the first page that is not empty ([which page](#which-page)). The other formats ignore it. |
 
 ## `DrawingResult`
 
@@ -55,9 +62,9 @@ public struct DrawingResult: Sendable {
 }
 ```
 
-For a DXF and a DWG read with the default options all five are empty (`inferredScale` is `nil`),
-and `layerGroupScales` is always empty: only a JWW states its scales. The initialiser takes the
-last four as defaulted parameters.
+For a DXF and a DWG read with the default options, and for a PDF, all five are empty
+(`inferredScale` is `nil`), and `layerGroupScales` is empty for all three: only a JWW states its
+scales. The initialiser takes the last four as defaulted parameters.
 
 ```swift
 extension DrawingResult {
@@ -99,11 +106,14 @@ extension DrawingResult {
 ```
 
 `DrawingSource` records the file's `fileName`, its `sha256` (empty where CryptoKit is unavailable),
-its `format` (`.dxf`, `.dwg`, `.jww`) and the format's own `version`: `$ACADVER` for a DXF and the
-version code for a DWG (both like `AC1032`), the file version for a JWW (`700`). For a JWW that is
-the JWW's own version, not the `$ACADVER` of the DXF text it is read through: `drawing.version` is
-the release SwiftJWW declares there (`AC1015` from SwiftJWW 2.1.0, `AC1009` in 2.0.0), and
-`source.version` is the one to record.
+its `format` (`.dxf`, `.dwg`, `.jww`, `.pdf`) and the format's own `version`: `$ACADVER` for a DXF
+and the version code for a DWG (both like `AC1032`), the file version for a JWW (`700`), the
+header's version for a PDF (`1.7`). For a JWW that is the JWW's own version, not the `$ACADVER` of
+the DXF text it is read through: `drawing.version` is the release SwiftJWW declares there (`AC1015`
+from SwiftJWW 2.1.0, `AC1009` in 2.0.0), and `source.version` is the one to record. For a PDF
+`drawing.version` is only the word `PDF`. A PDF also has `page`, the page that was read, and
+`pageCount`; both are `nil` for the other formats. A case is added to `DrawingFormat` in a minor
+release, so switch over it with a `default`.
 
 ## JWW
 
@@ -177,6 +187,85 @@ drawing and does not assume it. The coordinates are millimetres at full size for
 that states a scale; for a group with a `scaleNotStated` warning they are millimetres on the sheet,
 at drawn size.
 Before SwiftJWW 2.0.0 the DXF text declared none.
+
+## PDF
+
+A vector PDF is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF), on Apple's
+CoreGraphics and PDFKit ([#83](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/83)). A read
+gives **one page**.
+
+```swift
+let result = try DrawingLoader.read(from: url)                              // the first page with content
+let third = try DrawingLoader.read(from: url, options: .init(pdfPage: 3))   // a chosen page
+result.source.page          // 1
+result.source.pageCount     // how many the file has
+```
+
+### Which page
+
+`Options.pdfPage` when it is set. Otherwise the first page that OCCTSwiftPDF does not call empty
+(`PDF.Page.kind`: nothing drawn, and images over under a quarter of it), else the first page with an
+image, else page 1. A page with only a small picture is empty by that rule, so a cover with a logo
+and no linework is passed over. When the file has more than one page there is a `pagesNotRead`
+warning, `count` the pages not read. A number that is no page of the file throws
+`LoadError.pageNotFound`.
+
+### The size is the sheet's
+
+The drawing is in **millimetres on the upright sheet** (`drawing.insUnits` is 4): the lower left
+corner of the crop box is the origin and the page's `/Rotate` is applied. It is **not at full
+size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a PDF or inferred, and
+`recoversDimensions` does nothing to one, so every PDF read has a `scaleNotStated` warning.
+
+### What comes out
+
+- A stroked path is `.line` and `.polyline` entities for its straight runs and a degree-3 `.spline`
+  for each Bezier curve. **A PDF has no circle**: one is usually four splines.
+  `entity.fitted(tolerance:)` turns a spline into lines and arcs; OCCTSwiftPDF's
+  `fittedDrawing()`, which recovers whole circles, is not what `DrawingLoader` calls.
+- A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
+  the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
+- A layer is an optional content group's name, else `0`. A layer the PDF's default view turns off
+  (a watermark, often) has `isOff` set, and its entities are read like any other.
+- Each identity names where the entity came from: `p1:op5:0` is page 1, operator 5, first piece;
+  the Form XObjects it was reached through are in `via`.
+
+### What is not drawn
+
+Each is a `skippedEntities` warning, by `type` and `layer`: `FILL` (a path that is filled and not
+stroked, such as a solid arrowhead or text drawn as outlines), `IMAGE`, `TEXT` (a run with no
+characters), `PAGE BORDER` (a rectangle on the page's own edge) and `SHADING` (no layer).
+Annotations (markup added in a viewer) are not read and **not counted**, and a path used only to
+clip is not part of the drawing.
+
+### Scanned pages are refused
+
+A scan is a picture of a drawing, and nothing is read from a picture (no OCR). The read throws
+`LoadError.scannedPDF(fileName:page:pageCount:)`, and its message says the page is a scanned
+(bitmap) image (and, in a file with more pages, that `Options.pdfPage` chooses another), when the
+page is:
+
+- `.raster` to OCCTSwiftPDF: images cover at least half of it and fewer than 200 segments are
+  painted. This holds even when a few lines or an OCR text layer are on it.
+- `.mixed` (images over a quarter of it or more) and giving no entities at all. Some real scans are
+  this and not `.raster`: bitmap sheets printed as 71 strips of image with 284 painted segments.
+- `.empty` but holding an image: a picture and nothing else.
+
+Other `.mixed` pages, which have images **and** a drawing, are read, with a `mixedPage` warning that
+says how much of the page the images cover. A blank page is an empty drawing (`emptyDrawing`) and
+not a scan. Only the chosen page is tested, so a scanned cover sheet is refused even when a later
+page is vector; set `pdfPage`.
+
+The classification is from image coverage and a count of segments, so it can be wrong both ways,
+and there is no option to override it: a drawing of fewer than 200 segments over a bitmap that
+covers half the page or more is refused, and a scan with 200 or more segments painted over it is
+read, with the `mixedPage` warning.
+
+### Errors and limits
+
+`PDF.Error.cannotOpen` for a file CoreGraphics cannot open or one locked with a password (one that
+only restricts permissions opens). `import OCCTSwiftIO` brings the `PDF` namespace into scope, so it
+can be caught by name. `ShapeLoader` does not read PDF.
 
 ## Dimensions recovered from a DXF or a DWG
 
@@ -439,11 +528,11 @@ a `layer` and a `count`, and a `message`.
 
 A kind is added in a minor release, so switch over `kind` with a `default`: a `switch` without one
 stops compiling when a kind is added. The first added since v2.0.0 is `dimensionSymbolDisagrees`,
-in v2.3.0.
+in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF.
 
 | Kind | Meaning |
 |---|---|
-| `skippedEntities` | Entities of a type with no entity form, or that SwiftDWG does not decode, were not read, by type and layer. For a DWG the `type` is the DXF's name (a `VIEWPORT`, not SwiftDWG's `NOT_DECODED_VIEWPORT`) and the `layer` is the one SwiftDWG read from the entity; an entity whose layer it could not read is on layer `0`, as in a DXF, so `0` can also mean unknown. Before this package took SwiftDWG 0.3, `layer` was `nil` for a DWG. |
+| `skippedEntities` | Entities of a type with no entity form, or that SwiftDWG does not decode, were not read, by type and layer. For a DWG the `type` is the DXF's name (a `VIEWPORT`, not SwiftDWG's `NOT_DECODED_VIEWPORT`) and the `layer` is the one SwiftDWG read from the entity; an entity whose layer it could not read is on layer `0`, as in a DXF, so `0` can also mean unknown. Before this package took SwiftDWG 0.3, `layer` was `nil` for a DWG. A PDF page has these for what it does not draw: `FILL`, `IMAGE`, `TEXT`, `PAGE BORDER` and `SHADING` ([above](#what-is-not-drawn)). |
 | `unreadable` | The reader found something it could not read, so it is not in the drawing: an entity, a table record or a block, by `type` (`LINE`, `LAYER`, `BLOCK_RECORD`, `OBJECT` for one with no readable type). A DWG only; counts once for each reference that expanded the block; blocks left unexpanded are counted too. |
 | `paperSpaceEntities` | Entities flagged as paper space were read, or left out when asked, by `type`. A DWG's viewports are named `VIEWPORT` here too. |
 | `missingBlock`, `blockCycle`, `blockNestingTooDeep` | A reference names a block the file does not define; a block contains itself; nesting went past the limit. |
@@ -451,12 +540,14 @@ in v2.3.0.
 | `expansionTruncated` | Block expansion stopped at its size limit. |
 | `unitsNotDeclared` | The file declares no length unit. A JWW never has it: SwiftJWW's DXF text declares millimetres. |
 | `emptyDrawing` | Nothing was read: `drawing.entities` is empty. A drawing whose only content is the attribute values of its block references is empty here, because `DrawingLoader` leaves an attribute on its reference (`drawing.references[i].attributes`); `ShapeLoader` reads it as `TEXT` and says `.noEdges` for it instead, which is the one place the two loaders' warnings differ besides the shapes-path kinds. |
-| `scaleNotStated` | A JWW layer group that holds part of the drawing states no usable scale, so it was read at drawn size. `layer` is the group's layer-name prefix (`0-`). |
+| `scaleNotStated` | A JWW layer group that holds part of the drawing states no usable scale, so it was read at drawn size. `layer` is the group's layer-name prefix (`0-`). Every PDF read has one, with no `layer`: no scale is read from a PDF, so it is at the size of the sheet. |
 | `mixedScales` | The layer groups have different scales. For a JWW, each is at its own full size. For a DXF or a DWG read with `recoversDimensions`, their inferred scales disagree: each keeps its own, none is averaged and the drawing is not scaled. `count` is the number of different scales. |
 | `noEdges` | Entities were read but no edge comes of them, so `ShapeLoader` does not have them: `TEXT` (also `MTEXT` and an attribute's value), `DIMENSION`, `HATCH`, `LEADER`, `TOLERANCE`, `SOLID`, `WIPEOUT`, `3DFACE`, by `type` and `layer`. The shapes path only (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`): `DrawingLoader` gives the entities, so it never has one. An entity in an expanded block counts once for each reference. |
 | `degenerate` | Drawable geometry with no size made no edge, so `ShapeLoader` does not have it: a `LINE` with equal end points in x and y (z is not used), a `CIRCLE` or `ARC` with no positive radius, a polyline with no vertices (`POLYLINE`) or a segment between equal points (a closed polyline that repeats its first vertex is not counted), an `ELLIPSE` or `SPLINE` that SwiftDXF's fit gives no pieces for. By `type` and `layer`; `count` is entities, but segments of a polyline. The shapes path only. |
 | `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate); `count` is entities, segments of a polyline or pieces of a fit. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
 | `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. A JWW has one per value. A DXF or a DWG has one per `layer` and reason, `count` the number of values ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)). Every value and its position are in `unexplainedDimensionValues`. |
+| `mixedPage` | A PDF page has images and a drawing together; the images are not read. `count` is the number of images, and the message says how much of the page they cover. |
+| `pagesNotRead` | A PDF has more pages than the one read; `count` is the number not read. |
 | `dimensionSymbolDisagrees` | A DXF or a DWG read with `recoversDimensions`: a diameter or radius symbol in a recovered dimension's value that its geometry does not bear out, or a radius symbol on a straight dimension. The dimension is the kind the geometry gives. One per value, with its `layer`. |
 
 A DWG's skipped records are classified with SwiftDWG's own `DWG.SkippedKind` (`Sources/OCCTSwiftIO/Drawing/DrawingLoader+Skipped.swift`),

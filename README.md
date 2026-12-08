@@ -14,7 +14,7 @@ Viewport dependency**: safe for CLIs, batch pipelines, and server-side workflows
 | Product | Depends on OCCT? | What it's for |
 |---|---|---|
 | **`MeshIO`** | **No** (pure Swift) | 3D **mesh** formats → a neutral `Mesh` (positions + indices). |
-| **`OCCTSwiftIO`** | Yes | **CAD B-Rep** load/export as OCCT `Shape`s, plus **2D vector drawings** (JWW, DXF, DWG) as edges or as entities. |
+| **`OCCTSwiftIO`** | Yes | **CAD B-Rep** load/export as OCCT `Shape`s, plus **2D vector drawings** (JWW, DXF, DWG) as edges or as entities, and **vector PDF** as entities. |
 
 The split lets OCCT-free consumers (e.g. a raw-mesh pipeline) read meshes without pulling in the 1.3 GB
 kernel. The two products are independent: `OCCTSwiftIO` does not depend on `MeshIO`, so taking it does
@@ -23,8 +23,9 @@ not build the mesh-format stack (ThreeMF and its C++ interop, SwiftGLTF, SwiftPM
 ## Format coverage
 
 `MeshIO` reads STL, OBJ, PLY, glTF / GLB, 3MF, PMX and DirectX `.x`, and writes all but PMX and `.x`.
-`OCCTSwiftIO` reads STEP, IGES, BREP, STL and OBJ as OCCT shapes and the 2D vector formats JWW, DXF
-and DWG, and writes STEP, BREP, OBJ, PLY, glTF and GLB. [Formats](docs/formats.md) has the full
+`OCCTSwiftIO` reads STEP, IGES, BREP, STL and OBJ as OCCT shapes, the 2D vector formats JWW, DXF
+and DWG, and vector PDF drawings (through `DrawingLoader` only), and writes STEP, BREP, OBJ, PLY,
+glTF and GLB. [Formats](docs/formats.md) has the full
 table, the backend for each format and the per-format notes.
 
 ## Install
@@ -66,7 +67,7 @@ are read via the standalone [SwiftPMX](https://github.com/SecondMouseAU/SwiftPMX
 [ThreeMF](https://github.com/tomasf/ThreeMF); glTF read via
 [SwiftGLTF](https://github.com/schwa/SwiftGLTF) (write is native).
 
-## OCCTSwiftIO: CAD + JWW + DXF + DWG
+## OCCTSwiftIO: CAD + JWW + DXF + DWG + PDF
 
 ```swift
 import OCCTSwift
@@ -91,9 +92,9 @@ try await ExportManager.export(shapes: result.shapes, format: .glb, to: outURL)
 
 ### One call for 2D drawings
 
-`DrawingLoader.read(from:)` reads a DXF, a DWG or a JWW and returns one `DrawingResult`, so a
-consumer neither picks a reader nor branches on the extension. The format comes from the file's
-bytes.
+`DrawingLoader.read(from:)` reads a DXF, a DWG, a JWW or a page of a vector PDF and returns one
+`DrawingResult`, so a consumer neither picks a reader nor branches on the extension. The format
+comes from the file's bytes.
 
 ```swift
 let result = try DrawingLoader.read(from: url)
@@ -115,8 +116,8 @@ recovered.inferredScale        // 80 for a drawing at 1:80, when the groups agre
 ```
 
 DWG is read by [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) in process, with no tool to
-install, JWW through SwiftJWW at full size with the dimensions it rebuilds from loose pieces, DXF
-directly.
+install, JWW through SwiftJWW at full size with the dimensions it rebuilds from loose pieces, vector
+PDF by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF), DXF directly.
 Block references are expanded by default, each expanded entity's identity listing the references
 it came through, so a title block can be kept or dropped by name; pass
 `.init(expandBlocks: false)` to leave them. `.hatch` and `.leader` are entity cases (boundary loops,
@@ -125,6 +126,20 @@ spline or ellipse can be turned into lines and arcs within a tolerance with
 `entity.fitted(tolerance:)`. A `DIMENSION` carries `rotation`, a `computedMeasurement`
 (`measurement` is `nil` when the file stored none), its style's precision, and its text split into
 parts. These come from [SwiftDXF](https://github.com/SecondMouseAU/SwiftDXF) 0.4.0 or later.
+
+### Vector PDF
+
+```swift
+let result = try DrawingLoader.read(from: pdfURL)                              // the first page that is not empty
+let third = try DrawingLoader.read(from: pdfURL, options: .init(pdfPage: 3))   // a chosen page
+result.source.page, result.source.pageCount
+```
+
+A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
+or inferred, and a `scaleNotStated` warning says so. A circle in a PDF is Bezier curves, so it is
+`.spline` entities, not a `.circle`. A **scanned page is refused**
+(`DrawingLoader.LoadError.scannedPDF`), not read as an empty drawing. The page rule, what is not
+drawn and the errors are in the [DrawingLoader reference](docs/reference/DrawingLoader.md#pdf).
 
 ### DWG
 
@@ -177,7 +192,7 @@ OCCTSwiftTools     (bridge: Shape ↔ ViewportBody)
        ↑
 OCCTSwiftIO        ← this repo (headless file I/O)        MeshIO  ← pure-Swift mesh (no OCCT)
        ↑                                                     ↑
-OCCTSwift          (B-Rep kernel)              SwiftPMX / SwiftX / ThreeMF / SwiftGLTF / SwiftJWW / SwiftDXF / SwiftDWG
+OCCTSwift          (B-Rep kernel)              SwiftPMX / SwiftX / ThreeMF / SwiftGLTF / SwiftJWW / SwiftDXF / SwiftDWG / OCCTSwiftPDF
 ```
 
 **Hard rule: no Viewport dependency in this package.** Produce `ViewportBody`s in OCCTSwiftTools.
@@ -185,4 +200,4 @@ OCCTSwift          (B-Rep kernel)              SwiftPMX / SwiftX / ThreeMF / Swi
 ## License
 
 LGPL-2.1 (inherited from OCCTSwift / OCCT). The mesh-format reader packages carry their own permissive
-licenses (MIT / BSD-3).
+licenses (MIT / BSD-3). OCCTSwiftPDF is LGPL-2.1.

@@ -69,7 +69,7 @@ OCCTSwiftTools     (bridge: Shape ↔ ViewportBody)
        ↑
 OCCTSwiftIO        ← this repo (headless file I/O)        MeshIO  ← pure-Swift mesh (no OCCT)
        ↑                                                     ↑
-OCCTSwift          (B-Rep kernel)              SwiftPMX / SwiftX / ThreeMF / SwiftGLTF / SwiftJWW / SwiftDXF / SwiftDWG
+OCCTSwift          (B-Rep kernel)              SwiftPMX / SwiftX / ThreeMF / SwiftGLTF / SwiftJWW / SwiftDXF / SwiftDWG / OCCTSwiftPDF
 ```
 
 **Hard rule: no Viewport dependency in this package.** Produce `ViewportBody`s in OCCTSwiftTools.
