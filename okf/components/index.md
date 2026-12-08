@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO
 tags: [index]
 description: Public modules / API surfaces exposed by OCCTSwiftIO.
-timestamp: 2026-12-03
+timestamp: 2026-12-08
 ---
 
 # Components
@@ -24,7 +24,8 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     leaf, not as its root compound too. `ShapeLoader.loadFromManifest(at:)` reads a `ScriptManifest`.
   - `ExportManager.export(shapes:format:to:)`: async exporter. Supported output formats: glTF,
     GLB, OBJ, PLY, STEP, BREP.
-  - `DrawingLoader.read(from:options:)`: one call and one `DrawingResult` for DXF, DWG and JWW:
+  - `DrawingLoader.read(from:options:)`: one call and one `DrawingResult` for DXF, DWG, JWW and
+    vector PDF:
     the SwiftDXF `DXF.Drawing`, a `DrawingSource` (file name, SHA-256, format, version) and
     `DrawingWarning`s (skipped entities by type and layer, entities and records a DWG could not
     read, paper space, missing blocks, undeclared units). The format is sniffed from the bytes
@@ -45,6 +46,14 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.1.0 or
+    later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
+    and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
+    warning, and `recoversDimensions` does nothing to it). A scanned page throws
+    `LoadError.scannedPDF`; a page with images beside its drawing has a `mixedPage` warning, a file
+    with more pages a `pagesNotRead` one. A file that cannot be opened throws `PDF.Error`, and
+    `import OCCTSwiftIO` re-exports the `PDF` namespace. `ShapeLoader` does not read PDF. The
+    rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or
     later, which owns chaining, nesting, units and curve fitting; this repo only builds OCCT

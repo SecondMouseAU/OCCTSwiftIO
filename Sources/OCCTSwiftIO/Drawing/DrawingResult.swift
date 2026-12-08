@@ -37,7 +37,7 @@ public struct DrawingResult: Sendable {
     /// The scale of each JWW layer group that holds part of the drawing.
     ///
     /// The reader has multiplied each one out, so the drawing is at full size. Empty for a DXF or
-    /// a DWG, whose scale is inferred (``inferredScales``) and not applied.
+    /// a DWG, whose scale is inferred (``inferredScales``) and not applied, and for a PDF.
     public var layerGroupScales: [LayerGroupScale]
     /// The scale each layer group of a DXF or a DWG appears to have been drawn at, inferred from
     /// the values of its dimensions, with how many values support it and how many do not.

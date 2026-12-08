@@ -1,0 +1,76 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [6 0 R 7 0 R 8 0 R 9 0 R] /D << /Order [6 0 R 7 0 R 8 0 R 9 0 R] >> >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.889764 595.275591] /Resources << /Font << /F1 5 0 R >> /Properties << /oc0 6 0 R /oc1 7 0 R /oc2 8 0 R /oc3 9 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 502 >>
+stream
+q
+2.834645669291 0 0 2.834645669291 0 0 cm
+0.25 w
+/OC /oc0 BDC
+40 40 m 160 40 l S
+160 40 m 160 110 l S
+160 110 m 40 110 l S
+40 110 m 40 40 l S
+60 60 30 12 re S
+100 90 m 120 100 l 140 90 l S
+EMC
+/OC /oc1 BDC
+138 65 m
+138 69.418278 134.418278 73 130 73 c
+125.581722 73 122 69.418278 122 65 c
+122 60.581722 125.581722 57 130 57 c
+134.418278 57 138 60.581722 138 65 c
+h S
+EMC
+/OC /oc2 BDC
+[4 1] 0 d
+117 65 m 143 65 l S
+130 52 m 130 78 l S
+[] 0 d
+EMC
+/OC /oc3 BDC
+BT /F1 5 Tf 40 30 Td (BRACKET) Tj ET
+EMC
+Q
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /OCG /Name (OUTLINE) >>
+endobj
+7 0 obj
+<< /Type /OCG /Name (HOLES) >>
+endobj
+8 0 obj
+<< /Type /OCG /Name (CENTRE) >>
+endobj
+9 0 obj
+<< /Type /OCG /Name (NOTES) >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000152 00000 n 
+0000000209 00000 n 
+0000000411 00000 n 
+0000000963 00000 n 
+0000001060 00000 n 
+0000001108 00000 n 
+0000001154 00000 n 
+0000001201 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+1247
+%%EOF

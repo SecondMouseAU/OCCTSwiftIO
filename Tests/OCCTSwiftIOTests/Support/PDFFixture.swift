@@ -1,0 +1,91 @@
+import Foundation
+
+/// Hand-made PDF bytes for the tests of the PDF route (#83).
+///
+/// Each page is a content stream, with a bitmap, a shading, Helvetica and optional content groups
+/// to name. The pages are A4 landscape, 842 by 595 points, and the content is in points. It carries
+/// no third party drawing.
+struct PDFFixture {
+    /// The content stream of each page.
+    var pages: [String]
+    /// The optional content groups: page content names the n-th `/oc<n>`, from 0.
+    var layers: [(name: String, isOff: Bool)] = []
+
+    static let width = 842.0
+    static let height = 595.0
+
+    /// A bitmap placed on the page.
+    ///
+    /// The default is the whole page, as a scan is.
+    static func image(
+        x: Double = 0, y: Double = 0, width: Double = width, height: Double = height
+    ) -> String {
+        "q \(width) 0 0 \(height) \(x) \(y) cm /Im1 Do Q"
+    }
+
+    /// A bitmap written into the content stream itself, over the whole page.
+    static let inlineImage =
+        "q \(width) 0 0 \(height) 0 0 cm BI /W 2 /H 1 /CS /G /BPC 8 /F /AHx ID 00FF> EI Q"
+
+    static func line(_ a: (Double, Double), _ b: (Double, Double)) -> String {
+        "\(a.0) \(a.1) m \(b.0) \(b.1) l S"
+    }
+
+    static func text(
+        _ string: String, _ x: Double, _ y: Double, height: Double = 12, invisible: Bool = false
+    ) -> String {
+        "BT /F1 \(height) Tf \(invisible ? 3 : 0) Tr \(x) \(y) Td (\(string)) Tj ET"
+    }
+
+    func data() -> Data {
+        // Objects: the catalog, the page tree, the font, the image and the shading, then a page and
+        // its content for each page, then the optional content groups.
+        let firstPage = 6
+        let firstGroup = firstPage + 2 * pages.count
+        let groups = layers.indices.map { "\(firstGroup + $0) 0 R" }
+        let off = layers.indices.filter { layers[$0].isOff }.map { groups[$0] }
+        let properties = layers.indices.map { "/oc\($0) \(groups[$0])" }.joined(separator: " ")
+        let kids = pages.indices.map { "\(firstPage + 2 * $0) 0 R" }.joined(separator: " ")
+        let content = groups.joined(separator: " ")
+        let optionalContent =
+            layers.isEmpty
+            ? ""
+            : "/OCProperties << /OCGs [\(content)] /D << /OFF [\(off.joined(separator: " "))] >> >>"
+        var bodies = [
+            "<< /Type /Catalog /Pages 2 0 R \(optionalContent) >>",
+            "<< /Type /Pages /Kids [\(kids)] /Count \(pages.count) >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            Self.stream(
+                "/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceGray "
+                    + "/BitsPerComponent 8 /Filter /ASCIIHexDecode", "00FF>"),
+            "<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 1 0] "
+                + "/Function << /FunctionType 2 /Domain [0 1] /N 1 >> >>",
+        ]
+        for (index, page) in pages.enumerated() {
+            bodies.append(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 \(Self.width) \(Self.height)] "
+                    + "/Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> "
+                    + "/Shading << /Sh1 5 0 R >> /Properties << \(properties) >> >> "
+                    + "/Contents \(firstPage + 2 * index + 1) 0 R >>")
+            bodies.append(Self.stream("", page))
+        }
+        bodies += layers.map { "<< /Type /OCG /Name (\($0.name)) >>" }
+
+        var out = Data("%PDF-1.7\n".utf8)
+        var offsets: [Int] = []
+        for (index, body) in bodies.enumerated() {
+            offsets.append(out.count)
+            out += Data("\(index + 1) 0 obj\n\(body)\nendobj\n".utf8)
+        }
+        let xref = out.count
+        var table = "xref\n0 \(bodies.count + 1)\n0000000000 65535 f \n"
+        for offset in offsets { table += String(format: "%010d 00000 n \n", offset) }
+        table += "trailer\n<< /Size \(bodies.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        out += Data(table.utf8)
+        return out
+    }
+
+    private static func stream(_ dictionary: String, _ body: String) -> String {
+        "<< \(dictionary) /Length \(body.utf8.count) >>\nstream\n\(body)\nendstream"
+    }
+}

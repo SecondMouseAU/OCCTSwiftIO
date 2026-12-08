@@ -11,7 +11,7 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
     ///
     /// A case is added in a minor release, so switch over it with a `default`: a `switch` without
     /// one stops compiling when a case is added. The first added since v2.0.0 is
-    /// ``dimensionSymbolDisagrees``, in v2.3.0.
+    /// ``dimensionSymbolDisagrees``, in v2.3.0; ``mixedPage`` and ``pagesNotRead`` came with PDF.
     public enum Kind: String, Sendable, Equatable {
         /// Entities of a type with no entity form were not read, by type and layer.
         case skippedEntities
@@ -42,7 +42,8 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         /// `BLOCK_RECORD`), or `OBJECT` for one whose type is itself unreadable. An entity of a
         /// block that was expanded counts once for each reference.
         case unreadable
-        /// A JWW layer group in use states no scale, so it was read at drawn size.
+        /// A JWW layer group in use states no scale, so it was read at drawn size; or the drawing
+        /// is a PDF page, from which no drawing scale is read, so it is at the size of the sheet.
         case scaleNotStated
         /// The layer groups have different scales; ``count`` is how many different ones.
         ///
@@ -76,6 +77,11 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         /// infinite coordinate), by type and layer. Without a type, edges were made and OCCT could
         /// not join them into a compound. `ShapeLoader` only.
         case notBuilt
+        /// A PDF page has images and vector content together; ``count`` is how many images, which
+        /// are not read. The share of the page they cover is in the message.
+        case mixedPage
+        /// A PDF has more pages than the one read; ``count`` is how many were not read.
+        case pagesNotRead
     }
 
     public var kind: Kind

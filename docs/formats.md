@@ -22,6 +22,7 @@ Everything the package reads and writes, by product. The README and the home pag
 | **JWW** (Jw_cad, 2D vector) | ✅ | no | OCCTSwiftIO | [SwiftJWW](https://github.com/SecondMouseAU/SwiftJWW) → OCCT edges |
 | **DXF** (AutoCAD, 2D vector, ASCII) | ✅ | no | OCCTSwiftIO | [SwiftDXF](https://github.com/SecondMouseAU/SwiftDXF) → OCCT edges, or planar faces with `DXFLoader.loadContours` |
 | **DWG** (AutoCAD native, 2D vector) | ✅ R2000 to R2018 (R14 for simple entities) | no | OCCTSwiftIO | [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) (MIT, in process, no tool to install) → SwiftDXF entity model |
+| **PDF** (vector drawing, one page) | ✅ vector only; a scanned page is refused | no | OCCTSwiftIO | [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) → SwiftDXF entity model, through `DrawingLoader` only |
 
 The MeshIO rows are the mesh-only path, with no OCCT. OCCTSwiftIO also reads STL and OBJ into OCCT
 `Shape`s (`ShapeLoader`), and exports `Shape`s as OBJ, PLY, glTF and GLB meshes
@@ -61,6 +62,9 @@ The MeshIO rows are the mesh-only path, with no OCCT. OCCTSwiftIO also reads STL
   zero-radius circle) is `.degenerate`, and geometry OCCT will not build is `.notBuilt`. A DWG's
   limits are in
   [DWGLoader](reference/DWGLoader.md#limits-that-matter-to-a-caller).
+- **PDF** is read by `DrawingLoader` only (`ShapeLoader` and `CADFileFormat` do not have it). It
+  gives one page as entities, in millimetres on the sheet and **not at full size**. See
+  [DrawingLoader](reference/DrawingLoader.md#pdf).
 
 ## Export (OCCTSwiftIO)
 

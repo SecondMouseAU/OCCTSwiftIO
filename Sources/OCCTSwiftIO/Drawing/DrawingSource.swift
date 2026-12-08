@@ -5,7 +5,8 @@
 
 import Foundation
 
-/// The record of one drawing read: the file, its bytes, its format and its version.
+/// The record of one drawing read: the file, its bytes, its format and its version, and for a
+/// PDF the page.
 public struct DrawingSource: Sendable, Equatable {
     /// The file's name, without its directory.
     public var fileName: String
@@ -15,13 +16,22 @@ public struct DrawingSource: Sendable, Equatable {
     public var sha256: String
     public var format: DrawingFormat
     /// The format's own version: `$ACADVER` for DXF (`AC1009`), the version code for DWG
-    /// (`AC1032`), the file version for JWW (`700`).
+    /// (`AC1032`), the file version for JWW (`700`), the header's version for PDF (`1.7`).
     public var version: String
+    /// The page of a PDF that was read, from 1; `nil` for the other formats.
+    public var page: Int?
+    /// How many pages a PDF has; `nil` for the other formats.
+    public var pageCount: Int?
 
-    public init(fileName: String, sha256: String, format: DrawingFormat, version: String) {
+    public init(
+        fileName: String, sha256: String, format: DrawingFormat, version: String, page: Int? = nil,
+        pageCount: Int? = nil
+    ) {
         self.fileName = fileName
         self.sha256 = sha256
         self.format = format
         self.version = version
+        self.page = page
+        self.pageCount = pageCount
     }
 }

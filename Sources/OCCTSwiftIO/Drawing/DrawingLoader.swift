@@ -1,9 +1,10 @@
 // DrawingLoader.swift
 // OCCTSwiftIO
 //
-// One entry point for 2D drawing import. DXF is read directly, DWG by SwiftDWG, and JWW through
-// SwiftJWW's DXF writer at full size, and all three come back as the same `DXF.Drawing`, so a
-// consumer neither picks a reader nor branches on the file extension.
+// One entry point for 2D drawing import. DXF is read directly, DWG by SwiftDWG, JWW through
+// SwiftJWW's DXF writer at full size and a page of a vector PDF by OCCTSwiftPDF, and all four come
+// back as the same `DXF.Drawing`, so a consumer neither picks a reader nor branches on the file
+// extension.
 
 import Foundation
 import SwiftJWW
@@ -18,7 +19,8 @@ public enum DrawingLoader {
     public struct Options: Sendable {
         /// Flatten block references into the entities, hatches and leaders.
         ///
-        /// The references are recorded in each identity's `via`. On by default.
+        /// The references are recorded in each identity's `via`. On by default. A PDF has no
+        /// blocks: its Form XObjects are always flattened, and recorded in `via` too.
         public var expandBlocks: Bool
         /// Leave paper-space entities out, as a model-space read does.
         public var skipPaperSpace: Bool
@@ -34,6 +36,7 @@ public enum DrawingLoader {
         /// count them by layer and reason.
         /// The drawing's lengths are **not** multiplied by the scale. A JWW ignores this option:
         /// SwiftJWW rebuilds its dimensions from Jw_cad's own flags, and its scale is a stated one.
+        /// A PDF ignores it too: no dimension is rebuilt and no scale inferred from a PDF.
         public var recoversDimensions: Bool
         /// How the drawing writes numbers, which the recovery needs to read a comma in a value.
         ///
@@ -42,32 +45,52 @@ public enum DrawingLoader {
         /// geometry choose, which is right while the scale is not in doubt and a guess where it
         /// is. Used only when ``recoversDimensions`` is on.
         public var dimensionNumbers: DXF.DimensionText.NumberConvention?
+        /// The page of a PDF to read, from 1.
+        ///
+        /// `nil`, the default, reads the first page that is not empty. The other formats have no
+        /// pages and ignore it.
+        public var pdfPage: Int?
 
         public init(
             expandBlocks: Bool = true, skipPaperSpace: Bool = false,
             recoversDimensions: Bool = false,
-            dimensionNumbers: DXF.DimensionText.NumberConvention? = nil
+            dimensionNumbers: DXF.DimensionText.NumberConvention? = nil,
+            pdfPage: Int? = nil
         ) {
             self.expandBlocks = expandBlocks
             self.skipPaperSpace = skipPaperSpace
             self.recoversDimensions = recoversDimensions
             self.dimensionNumbers = dimensionNumbers
+            self.pdfPage = pdfPage
         }
     }
 
+    /// Why ``read(from:options:)`` would not read a file.
+    ///
+    /// A case is added in a minor release, so switch over it with a `default`.
     public enum LoadError: Error, CustomStringConvertible {
-        /// The file is not a DXF, DWG or JWW.
+        /// The file is not a DXF, DWG, JWW or PDF.
         case unrecognizedFormat(fileName: String)
+        /// The page of a PDF is a scanned or bitmap image, with no vector drawing to read.
+        case scannedPDF(fileName: String, page: Int, pageCount: Int)
+        /// A PDF has no page of that number that can be read.
+        case pageNotFound(fileName: String, page: Int, pageCount: Int)
 
         public var description: String {
             switch self {
             case .unrecognizedFormat(let name):
-                return "\(name) is not a DXF, DWG or JWW file"
+                return "\(name) is not a DXF, DWG, JWW or PDF file"
+            case .scannedPDF(let name, let page, let pageCount):
+                let other = pageCount > 1 ? " (Options.pdfPage chooses another page)" : ""
+                return "\(name) page \(page) of \(pageCount) is a scanned (bitmap) image: no "
+                    + "vector drawing is read from a picture of one\(other)"
+            case .pageNotFound(let name, let page, let pageCount):
+                return "\(name) has no readable page \(page): its page count is \(pageCount)"
             }
         }
     }
 
-    /// Read a DXF, DWG or JWW file into one drawing model.
+    /// Read a DXF, DWG, JWW or vector PDF file into one drawing model.
     ///
     /// The format comes from the file's bytes, not its extension.
     ///
@@ -77,16 +100,21 @@ public enum DrawingLoader {
     /// ``DrawingResult/rebuiltDimensions``, and the values it could not explain are in
     /// ``DrawingResult/unexplainedDimensionValues``.
     ///
+    /// A PDF gives one page (``Options/pdfPage``, else the first that is not empty), in millimetres
+    /// on the sheet: it is **not** at full size, which a ``DrawingWarning/Kind/scaleNotStated``
+    /// warning says. A scanned page is refused.
+    ///
     /// A DXF or a DWG is read as it is stored, at the size it was drawn at, with the dimensions it
     /// holds as dimensions. With ``Options/recoversDimensions`` on, the dimensions it keeps as loose
     /// pieces are recovered too, marked in ``DrawingResult/rebuiltDimensions``, and the scale they
     /// imply is offered in ``DrawingResult/inferredScales`` and not applied.
     ///
-    /// - Throws: ``LoadError`` for a file that is none of the three, ``DWG/Error`` for a DWG that
-    ///   cannot be read (a release that is not read, damage to its structure, or, for a file named
-    ///   `.dwg`, bytes that are not a DWG), and the reader's own error for a DXF or a JWW. SwiftDWG
-    ///   runs in this process; what that does and does not promise for a corrupt file is in
-    ///   `docs/reference/DWGLoader.md`.
+    /// - Throws: ``LoadError`` for a file that is none of the four, for a scanned PDF page and for
+    ///   a PDF page that is not there; ``DWG/Error`` for a DWG that cannot be read (a release that
+    ///   is not read, damage to its structure, or, for a file named `.dwg`, bytes that are not a
+    ///   DWG); ``PDF/Error`` for a PDF that cannot be opened (damaged, or locked with a password);
+    ///   and the reader's own error for a DXF or a JWW. SwiftDWG runs in this process; what that
+    ///   does and does not promise for a corrupt file is in `docs/reference/DWGLoader.md`.
     public static func read(from url: URL, options: Options = .init()) throws -> DrawingResult {
         let data = try Data(contentsOf: url)
         let fileName = url.lastPathComponent
@@ -100,6 +128,7 @@ public enum DrawingLoader {
         var source = DrawingSource(
             fileName: fileName, sha256: FileDigest.sha256Hex(data), format: format, version: "")
         var jww: JWWRead?
+        var pdf: PDFRead?
 
         switch format {
         case .dxf:
@@ -114,19 +143,28 @@ public enum DrawingLoader {
             drawing = read.drawing
             source.version = read.version
             jww = read
+        case .pdf:
+            let read = try readPDF(at: url, data: data, page: options.pdfPage)
+            drawing = read.drawing
+            source.version = read.version
+            source.page = read.page
+            source.pageCount = read.pageCount
+            pdf = read
         }
 
         let warnings = self.warnings(
             for: drawing, expandedBlocks: options.expandBlocks,
             leftOutPaperSpace: options.skipPaperSpace)
         var result = DrawingResult(
-            drawing: drawing, source: source, warnings: warnings + (jww?.warnings ?? []),
+            drawing: drawing, source: source,
+            warnings: warnings + (jww?.warnings ?? []) + (pdf?.warnings ?? []),
             rebuiltDimensions: jww?.rebuiltDimensions ?? [],
             unexplainedDimensionValues: jww?.unexplainedDimensionValues ?? [],
             layerGroupScales: jww?.layerGroupScales ?? [])
 
-        // A JWW's dimensions are SwiftJWW's, from its flags; only a DXF or a DWG is inferred.
-        if options.recoversDimensions, format != .jww {
+        // A JWW's dimensions are SwiftJWW's, from its flags, and none are rebuilt from a PDF: only
+        // a DXF or a DWG is inferred.
+        if options.recoversDimensions, format == .dxf || format == .dwg {
             let recovery = recoverDimensions(in: drawing, numbers: options.dimensionNumbers)
             result.drawing = recovery.drawing
             result.rebuiltDimensions = recovery.rebuiltDimensions
