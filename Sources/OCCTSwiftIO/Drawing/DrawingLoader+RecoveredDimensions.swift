@@ -173,10 +173,10 @@ extension DXF.DimensionRebuild.Reason {
                 "are not explained by any dimension line, circle or arc at the distance each states"
             )
         case .noScale:
-            // Given whenever no scale is accepted for the group, so "too few values" is not said
-            // of several: beside a count of thirty it would read as untrue.
+            // Given whenever no scale is accepted for the group, also when its values are many and
+            // do not agree, some on other layers of it. So "too few values" is not said.
             why = (
-                "is on a layer group with too few values to infer a scale from",
+                "is on a layer group for which no scale was inferred",
                 "are on a layer group for which no scale was inferred"
             )
         case .angular:

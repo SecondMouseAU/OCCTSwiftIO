@@ -73,7 +73,7 @@ struct DrawingFoldedWarningTests {
                 DrawingWarning(
                     kind: .unexplainedDimensionValue, type: "TEXT", layer: "TITLE", count: 1,
                     message: "the dimension value 7 on layer TITLE at (5, 1) is on a layer group "
-                        + "with too few values to infer a scale from, so it is kept as text")
+                        + "for which no scale was inferred, so it is kept as text")
             ])
         #expect(result.unexplainedDimensionValues.map(\.text) == ["7"])
     }
@@ -97,6 +97,24 @@ struct DrawingFoldedWarningTests {
         #expect(warnings.first?.message.hasPrefix("3 dimension values on layer SHEET ") == true)
         #expect(warnings.last?.message.hasPrefix("2 dimension values on layer TITLE ") == true)
         #expect(result.warnings.count == 2)
+    }
+
+    @Test("a layer with one value is not told its layer group has too few to infer a scale")
+    func layersOfOneGroup() throws {
+        // `0-1` and `0-2` are layers of Jw_cad's group 0, which SwiftDXF gives one scale or none.
+        // The group has thirty-one values, though `0-1` has only one of them.
+        let result = try Self.read(
+            Self.titleBlock(["7"], layer: "0-1")
+                + Self.titleBlock(Self.thirty, layer: "0-2", y: 200))
+        let warnings = Self.unexplained(result)
+        #expect(warnings.map(\.layer) == ["0-1", "0-2"])
+        #expect(warnings.map(\.count) == [1, 30])
+        for warning in warnings {
+            #expect(
+                warning.message.contains("on a layer group for which no scale was inferred"),
+                "\(warning.message)")
+            #expect(!warning.message.contains("too few"), "\(warning.message)")
+        }
     }
 
     /// A chain of three rebuilt dimensions on layer `0` with `copies` values of each kind SwiftDXF
@@ -149,8 +167,7 @@ struct DrawingFoldedWarningTests {
             "(120, -9.500) is a number written in a way that is not read, so it is kept as text",
             "(140, -9.500) is an angle, which is not rebuilt, so it is kept as text",
             "(160, -9.500) is in a unit other than millimetres, so it is kept as text",
-            "(5, 201) is on a layer group with too few values to infer a scale from, so it is "
-                + "kept as text",
+            "(5, 201) is on a layer group for which no scale was inferred, so it is kept as text",
         ]
         #expect(warnings.count == ends.count)
         for (warning, end) in zip(warnings, ends) {

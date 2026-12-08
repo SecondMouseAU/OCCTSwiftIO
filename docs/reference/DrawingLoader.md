@@ -268,10 +268,10 @@ result.inferredScale         // 50: every group with a scale agrees on it
   carry their reason, so the result does not say which of that layer's values has which. The
   warnings are in the order of the first value of each. SwiftDXF's own account of the second reason
   is "too few values in its layer group to infer a scale", and it gives it whenever it accepts no
-  scale for the group, also when there are many values that do not agree: a warning of one value
-  says it that way, and a warning of several says "on a layer group for which no scale was
-  inferred". Folding only changes how the warnings are said: which texts are values and why each is
-  unexplained are SwiftDXF's.
+  scale for the group, also when there are many values that do not agree, some of them on other
+  layers of a Jw_cad group. So the warnings say "on a layer group for which no scale was inferred",
+  of one value as of several. Folding only changes how the warnings are said: which texts are values
+  and why each is unexplained are SwiftDXF's.
 - **A diameter or radius symbol the geometry does not bear out** (or a radius symbol on a straight
   dimension) is a `dimensionSymbolDisagrees` warning. The dimension is the kind the geometry gives.
 - **A drawing with real `DIMENSION` entities and no loose pieces gains nothing and warns of
