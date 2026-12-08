@@ -54,7 +54,8 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
     `LoadError.scannedPDF`; a page with images beside its drawing has a `mixedPage` warning, a file
     with more pages a `pagesNotRead` one. A file that cannot be opened throws `PDF.Error`, and
-    `import OCCTSwiftIO` re-exports the `PDF` namespace. `ShapeLoader` does not read PDF.
+    `import OCCTSwiftIO` re-exports the `PDF` namespace. `ShapeLoader` does not read PDF. The
+    rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or
     later, which owns chaining, nesting, units and curve fitting; this repo only builds OCCT
