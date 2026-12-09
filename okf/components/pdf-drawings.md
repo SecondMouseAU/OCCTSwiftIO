@@ -17,8 +17,10 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.2.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.drawing()`, never `fittedDrawing()`: a circle is `.spline`s.
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
-an image, else page 1; the read is `PDF.read(contentsOf:maximumPages:)`, so `pdfPage: N` interprets
-N pages and the search for a first page doubles (1, 2, 4). Refused (`LoadError.scannedPDF`):
+an image, else page 1. `pdfPage: N` is one `PDF.read(contentsOf:pages: [N])`, which gives the page
+and `pageCount` and interprets no other page (a number outside the file gives no page, so
+`pageNotFound`). The search for a first page is `PDF.read(contentsOf:maximumPages:)` in doubling
+steps (1, 2, 4), which interprets the first pages again each time. Refused (`LoadError.scannedPDF`):
 `.raster`; `.mixed` with no entities but invisible text (an OCR layer); `.empty` with an image
 (`isScan`, a `switch` with no default over `PDF.Kind`). `.raster` is images over at least a quarter
 of the page with nothing drawn, or over at least half of it and under 200 painted segments, so it is

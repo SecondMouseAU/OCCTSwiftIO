@@ -230,8 +230,9 @@ and no linework is passed over. When the file has more than one page there is a 
 warning, `count` the pages not read. A number that is no page of the file throws
 `LoadError.pageNotFound`.
 
-Asking for page N interprets pages 1 to N, because the read asks OCCTSwiftPDF for its first N
-pages. Without `pdfPage` the search reads 1 page, then 2, 4 and so on until one is not empty.
+Asking for page N reads that page alone: one read of the file gives the page and the page count,
+and no other page is interpreted. Without `pdfPage` the search reads the first 1 page, then 2, 4
+and so on until one is not empty.
 
 ### The size is the sheet's
 

@@ -76,14 +76,10 @@ extension DrawingLoader {
     private static func pdfPage(
         at url: URL, requested: Int?
     ) throws -> (PDF.Document, PDF.Page?) {
-        // The read is of the first pages, so ask for no more than are needed. Asked for none, it
-        // gives the page count.
+        // One read gives the page and the page count, and interprets no other page. A number that
+        // is no page of the file (zero, negative or past the end) gives a document with no pages.
         if let requested {
-            var document = try PDF.read(contentsOf: url, maximumPages: 0)
-            guard (1...max(document.pageCount, 1)).contains(requested) else {
-                return (document, nil)
-            }
-            document = try PDF.read(contentsOf: url, maximumPages: requested)
+            let document = try PDF.read(contentsOf: url, pages: [requested])
             return (document, document.pages.first { $0.number == requested })
         }
         // Past empty pages in doubling steps, so a few of them do not cost the whole document.
