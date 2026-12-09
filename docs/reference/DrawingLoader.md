@@ -45,7 +45,7 @@ at; with `recoversDimensions` the dimensions they keep as loose pieces are recov
 |---|---|---|
 | `expandBlocks` | `true` | Flatten block references into the entities, hatches and leaders. Each expanded entity's identity records the references it came through. A PDF has no blocks: its Form XObjects are always flattened, and recorded in `via` too. |
 | `skipPaperSpace` | `false` | Leave paper-space entities out, as a model-space read does. A PDF has no paper space and ignores it. |
-| `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.02 to 2.0 times the read on 14 real DWGs where it recovered nothing (at most 62 ms more), 2.1 times on a DXF that SwiftJWW wrote from the 2120 (not Jw_cad's export) where it recovered 29 dimensions, and more on hand-made drawings of thousands (see [What it costs](#what-it-costs)). A JWW and a PDF ignore it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
+| `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.02 to 2.01 times the read on 14 real DWGs where it recovered nothing (at most 62 ms more), 2.13 times on a DXF that SwiftJWW wrote from the 2120 (not Jw_cad's export) where it recovered 29 dimensions, and more on hand-made drawings of thousands (see [What it costs](#what-it-costs)). A JWW and a PDF ignore it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
 | `dimensionNumbers` | `nil` | How the drawing writes numbers, which the recovery needs to read a comma in a value: `.commaSeparatesThousands` (Jw_cad: `10,439` is 10439), `.commaIsDecimalMark` (`0,125` is 0.125) or `.plain`. `nil` lets the geometry choose. Used only with `recoversDimensions`. |
 | `pdfPage` | `nil` | The page of a PDF to read, from 1. `nil` reads the first page that is not empty ([which page](#which-page)). The other formats ignore it. |
 
@@ -614,7 +614,7 @@ drawing is a SwiftDXF issue and not this package's.
 **Not timed.** Jw_cad's own export of the 2120, the file of the acceptance of
 [#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72), which does not exist yet; the DXF
 SwiftJWW wrote of the 2120 stands in for it above and is not the same file. No other real DXF, and
-no real drawing with more than 29 recovered dimensions, was timed. What the roles of SwiftDXF 0.7.0
+no real drawing with more than 29 recovered dimensions was timed. What the roles of SwiftDXF 0.7.0
 cost on their own was not separated from the rest of the rebuild (see above). The experiments that
 make parts of a drawing inert or moved, and the two profiles, in "What the cost depends on" were
 not repeated on this machine.
