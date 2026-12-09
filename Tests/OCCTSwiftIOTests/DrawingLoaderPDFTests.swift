@@ -402,7 +402,7 @@ struct DrawingLoaderPDFTests {
         #expect(third.drawing.entities.isEmpty)
     }
 
-    @Test("a page that is not there is an error", arguments: [-1, 0, 3])
+    @Test("a page that is not there is an error", arguments: [-1, 0, 3, Int.max])
     func missingPage(number: Int) throws {
         let url = try DrawingLoaderTests.temporaryFile(
             "two.pdf", PDFFixture(pages: [Self.line, Self.line]).data())
