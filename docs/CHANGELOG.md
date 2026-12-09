@@ -10,7 +10,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 - **A number that is no page still throws `LoadError.pageNotFound`**, with the file's own page count: zero, a negative number and one past the end each give a document with no page in it.
 - **`source.page`, `source.pageCount`, the `pagesNotRead` warning, the layers and the scanned-page refusal are as before.** The page is the `PDF.Page` a read of the whole document gives for that number.
-- **The search for the first page that is not empty is not changed.** It still reads the first 1, 2, 4 and so on pages, and interprets the earlier ones again each time; reading by number would need a read of the file for each page and is not simpler.
+- **The search for the first page that is not empty is not changed.** It still reads the first 1, 2, 4 and so on pages, and interprets the earlier ones again each time. Reading only the new pages of each step with `pages:` would stop that, but the pages would then have to be gathered across the steps for the fallback (the first page with an image, else the first), so it is a change of its own and not made here.
 
 No test was added: `missingPage` (-1, 0 and 3 of a file of 2 pages, with the page count in the error) and `chosenPage` (pages 2 and 3 of 3) already cover this path. With the number read as `max(requested, 1)` and the page taken as the first of the document, `missingPage` fails for -1 and 0. That no other page is interpreted is OCCTSwiftPDF's own guarantee, tested there; it cannot be seen from here. Run serially, `OCCTSwiftIOTests` is 255 tests in 27 suites (4 skipped for want of the files they name) and `MeshIOTests` 20 in 3, all passing with no known issue.
 
