@@ -45,7 +45,7 @@ at; with `recoversDimensions` the dimensions they keep as loose pieces are recov
 |---|---|---|
 | `expandBlocks` | `true` | Flatten block references into the entities, hatches and leaders. Each expanded entity's identity records the references it came through. A PDF has no blocks: its Form XObjects are always flattened, and recorded in `via` too. |
 | `skipPaperSpace` | `false` | Leave paper-space entities out, as a model-space read does. A PDF has no paper space and ignores it. |
-| `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.02 to 2.0 times the read on 14 real DWGs where it recovered nothing (at most 62 ms more), 2.1 times on a DXF of the 2120 where it recovered 29 dimensions, and more on hand-made drawings of thousands (see [What it costs](#what-it-costs)). A JWW and a PDF ignore it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
+| `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.02 to 2.0 times the read on 14 real DWGs where it recovered nothing (at most 62 ms more), 2.1 times on a DXF that SwiftJWW wrote from the 2120 (not Jw_cad's export) where it recovered 29 dimensions, and more on hand-made drawings of thousands (see [What it costs](#what-it-costs)). A JWW and a PDF ignore it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
 | `dimensionNumbers` | `nil` | How the drawing writes numbers, which the recovery needs to read a comma in a value: `.commaSeparatesThousands` (Jw_cad: `10,439` is 10439), `.commaIsDecimalMark` (`0,125` is 0.125) or `.plain`. `nil` lets the geometry choose. Used only with `recoversDimensions`. |
 | `pdfPage` | `nil` | The page of a PDF to read, from 1. `nil` reads the first page that is not empty ([which page](#which-page)). The other formats ignore it. |
 
@@ -441,21 +441,27 @@ ms, 1.2 to 26 ms, 178 ms and 1.8 s more).
   the format, the DWG decoding, the warnings and, with the option, the rebuild), taken with a
   monotonic clock on a thread at user-interactive priority. After those reads, "Rebuild alone"
   times `rebuildingDimensions(_:)` and `applied(to:)` on the drawing already read, 11 times. The set
-  was run in 6 batches, each in a fresh process and 1.5 to 4.5 minutes apart, so each
-  figure is the median of 66 reads, with their least and greatest in brackets. The 6
-  batches' medians agreed to within 1 to 7% (the largest minus the smallest, over the median; 10% on
-  the rebuild alone of `TS1.dwg`, which is 0.01 ms). The harness is a short executable in a scratch
-  package that depends on this one by path; it is not part of this repository.
+  was run in 6 batches, each in a fresh process and 1.5 to 4.5 minutes apart, so each figure is the
+  median of 66 reads, with their least and greatest in brackets. The 6 batches' medians agreed to
+  within 1.5 to 6.9% for the reads without and with the option, and 2.5 to 9.9% for the rebuild
+  alone (the largest minus the smallest, over the median). The harness is a short executable in a
+  scratch package that depends on this one by path; it is not part of this repository.
 - **Where.** Apple M4 (MacBook Air, 10 cores, 32 GB), macOS 27.2.1, Swift 6.4.2, `swift build -c
   release`, OCCTSwiftIO at `1977015` (`main` after v2.5.1), SwiftDXF 0.7.0 and SwiftDWG 0.3.0.
-  **The machine was close to idle, not idle.** `uptime` was read before and after each
-  batch, and a batch was started only when the 1-minute load average was under 6 and no build or
-  test process was using more than a tenth of a core. The 1-minute load average was 2.6 to 4.8 on
-  the 10 cores at those 12 readings, and 2.7 to 4.0 for the hand-made drawings' passes. The backup
-  and storage-management daemons were each using about one core (the figures include their effect),
-  and an unrelated app was open and idle. Load matters: a trial pass of the 15 files, run while an
-  unrelated build had the load average at 27 to 34 and discarded, read `carriage.dwg` in 70 ms
-  without the option and 172 ms with.
+  **The machine was close to idle, not idle.** `uptime` was read before and after each batch, and
+  a batch was started only when the 1-minute load average was under 6 and no compiler, linker or
+  build-tool process was using more than a tenth of a core (the check looked at nothing else). The
+  1-minute load average was 2.6 to 4.8 on the 10 cores at those 12 readings, and 2.7 to 4.0 for the
+  hand-made drawings' passes; the 15-minute average was still falling from an unrelated build
+  earlier (13 to 8.8 over the six batches). The four processes using most CPU were also listed at
+  each batch's start (`ps`'s decayed average, which overstates a burst). The storage-management
+  daemon was in the list at 60 to 100% in all but one, and a backup daemon at 5 to 80% in most, so
+  the figures include their effect. One batch of the real drawings started with a test helper and
+  three crash-reporting processes in the list at about 100%; its medians were within 7% of the
+  other batches' (1.6% above on average) and it is kept. One pass of the hand-made drawings
+  started with a Spotlight indexer at 184% and an unrelated app at 83%. Load matters: a trial pass
+  of the 15 files, run while an unrelated build had the load average at 27 to 34 and discarded,
+  read `carriage.dwg` in 70 ms without the option and 172 ms with.
 - **Against the first figures of this section**, which were taken on SwiftDXF 0.6.1 and SwiftDWG
   0.2.0 on a machine at a load average of 275 to 370: the same 14 DWGs have the same entity counts,
   the reads take about half as long (`carriage.dwg` 47 ms without the option there, 24 here) and
@@ -504,7 +510,8 @@ Times are in milliseconds: median, then least to greatest of the 66 reads in bra
 bytes of the file. Entities is what the read returns, with blocks expanded. Value texts is the
 number of `TEXT` and `MTEXT` whose string starts with a number (after an optional `+`, `-` or `±`,
 or one of the symbols `Ø`, `∅`, `⌀`, `ø`, `Φ`, `φ`, `R`, `r`, and an optional decimal point), which
-is the kind of text the recovery looks for; it was counted outside the library and is approximate.
+is the kind of text the recovery looks for; it was counted outside the library and is approximate
+(the first run counted 52 on `carriage.dwg`, and the rule was not kept exactly).
 Segments is the lines and all the edges of polylines; the rebuild indexes only the straight ones
 (71 of the 3,731 in each `example_20xx.dwg`). Dimensions stored is the `.dimension` entities the
 file holds; Dimensions recovered is what `rebuiltDimensions` lists with the option on. Added is the
@@ -526,13 +533,13 @@ version AC1009 is not supported`), with the option off as well, so there is noth
 **What the cost depends on.** It is not the size of the file, and it is not the number of entities
 alone: `TS1.dwg` (418 KB) adds 0.02 ms, `example_2000.dwg` (583 KB) adds 1.3 ms and
 `gh44-error.dwg` (576 KB) adds 62 ms; the 2120 (6,348 entities) adds 19 ms and `gh44-error.dwg`
-(5,657) 62. There are four parts. The first two were found in the first run of this section
-(SwiftDXF 0.6.1, the busy machine), by timing the rebuild alone on `example_2000.dwg`,
-`carriage.dwg` and `gh44-error.dwg` with parts of them made inert or moved (one run, 9 reads of
-each variant), and from a profile of the two costly cases; those experiments were **not repeated**
-on this machine, and their milliseconds there were about twice the ones here, so they are given as
-fractions of each variant's own baseline. The last two were timed on this machine, on the
-hand-made drawings below.
+(5,657) 62. There are four parts. Some of what follows is from the first run of this section
+(SwiftDXF 0.6.1, the busy machine) and **was not repeated**: the timing of the rebuild alone on
+`example_2000.dwg`, `carriage.dwg` and `gh44-error.dwg` with parts of them made inert or moved
+(one run, 9 reads of each variant), and two profiles, of `gh44-error.dwg` and of 30,720 recovered
+dimensions. The milliseconds there were about twice the ones here, so the experiments are given as
+fractions of each variant's own baseline. What is timed on this machine is the number texts with no
+line, the tiny lines and the chains of the hand-made drawings below.
 
 - **A pass over every line and polyline.** `example_2000.dwg`, with 3,731 polyline edges and no
   number text, takes 1.25 ms to rebuild here. With every other line and polyline left out the
@@ -549,22 +556,27 @@ hand-made drawings below.
   larger than twice the median height of the number texts, to find arrowheads, ticks and dots. In
   `gh44-error.dwg` 4,263 of the 5,657 entities are that small: its rebuild took 0.05 of its
   baseline with those left out, and still 0.98 with its 138 number texts moved away, and a profile
-  put 92% of it in that grouping. In the hand-made drawings below, tiny lines spread over the area
-  cost in proportion to their number (190 ms for 64,000), and packed into one corner they grow
-  faster than that (2.2 s for the same 64,000).
+  put 92% of it in that grouping. In the hand-made drawings below, tiny lines spread over
+  the area cost nearly in proportion to their number (net of the 3.3 ms that the 100 chains cost
+  alone, 1.7 microseconds a line at 1,000, 2.6 at 16,000 and 2.9 at 64,000: 190 ms in all), and
+  packed into one corner they grow much faster (3.4 microseconds a line at 1,000, 10 at 16,000 and
+  34 at 64,000: 2.2 s in all).
 - **Thousands of recovered dimensions grow faster than their number.** Choosing each text's
   dimension compares it with every dimension chosen so far, which a profile on the busy machine put
-  at 93% of the time once 30,720 are recovered. The option adds 10 to 11 microseconds for each
-  dimension recovered up to 480, 14 at 1,920, 23 at 7,680 and 59 at 30,720.
+  at 93% of the time once 30,720 are recovered. The option adds 10 to 12 microseconds for each
+  dimension recovered up to 480, 14 at 1,920, 23 at 7,680 and 60 at 30,720.
 
 The hand-made drawings are DXF text, not real drawings: chains of three loose dimensions at 1:50
 (1,000, 1,500 and 750), each with its dimension line, four extension lines and three value texts,
 one chain to a 100 by 60 cell of a square grid (the form of `Support/LooseDimensionDXF.swift`), read
 with the same harness, a warm-up read and then 5 reads of each in each of 3 passes (the 15 reads'
-median is given; the passes' medians differ by under 10%). In the second table the drawing is 100
+median is given; the passes' medians differ by under 10%), except the two drawings of number texts
+only, which were in the last 2 passes (10 reads). In the second table the drawing is 100
 of those chains (a 10 by 10 grid, 1,000 by 600) with unrelated lines of length 1 added at random,
 which is under the 5 that the rebuild counts as small here (twice the median number text height of
-2.5): over the whole area, or all inside the 100 by 60 corner that holds the first chain. Some
+2.5): over the whole area, or all inside the 100 by 60 corner that holds the first chain. Added
+includes the recovery of the 100 chains themselves, about 3.3 ms (from the first table, between 120
+and 480 dimensions). Some
 dimensions are not recovered once unrelated lines are among the chains (their values are reported
 as unexplained), so the dimensions recovered are in brackets (300 are there to recover).
 
@@ -586,24 +598,26 @@ as unexplained), so the dimensions recovered are in brackets (300 are there to r
 
 **What it means.** On these 14 real drawings, the largest of 5,657 entities, where it recovered
 nothing, turning the option on added at most 62 ms to a read and at most about doubled it. On the
-2120, where it recovered 29 dimensions, it doubled the read, from 17 ms to 36 ms. A caller who
-reads one drawing at a time for its dimensions can turn it on without budgeting for it. A caller
-who reads many drawings and does not want the dimensions should leave it off, as it is by default:
-the cost does not depend on a dimension being found, and where number texts sit among dense
-linework it is of the order of the read's own time. These figures do not call for more than this
-note. Nothing in them asks for a time budget, a way to cancel the recovery or a change of default. Where
-a drawing hits one of the two cases that grow faster than the entity count (thousands of small
-shapes close together, thousands of dimensions recovered), the grouping and the comparison are
-SwiftDXF's, so a slow drawing is a SwiftDXF issue and not this package's. Neither case was reached
-by a real drawing here: the hand-made drawings that show them are far larger than any real one
-timed, and none of these is a bound for a larger real drawing.
+2120, where it recovered 29 dimensions, it doubled the read, from 17 ms to 36 ms. For a drawing like
+these, a caller who reads one at a time for its dimensions pays at most about the read's own time
+again (at most 62 ms here). A caller who reads many drawings and does not want the dimensions
+should leave it off, as it is by default: the cost does not depend on a dimension being found, and
+where number texts sit among dense linework it is of the order of the read's own time. For a
+drawing much larger than these, time one read both ways before turning it on in a pipeline: none of
+these figures is a bound for it, and the hand-made drawings that reach the two cases that grow
+faster than the entity count (thousands of small shapes close together, thousands of dimensions
+recovered) cost 1.8 to 2.2 s. These figures do not call for more than this note. Nothing in them
+asks for a time budget, a way to cancel the recovery or a change of default, because no real
+drawing reached either case. If one does, the grouping and the comparison are SwiftDXF's, so a slow
+drawing is a SwiftDXF issue and not this package's.
 
 **Not timed.** Jw_cad's own export of the 2120, the file of the acceptance of
 [#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72), which does not exist yet; the DXF
 SwiftJWW wrote of the 2120 stands in for it above and is not the same file. No other real DXF, and
 no real drawing with more than 29 recovered dimensions, was timed. What the roles of SwiftDXF 0.7.0
-cost on their own was not separated from the rest of the rebuild (see above). The experiments of the
-first two parts of "What the cost depends on" were not repeated on this machine.
+cost on their own was not separated from the rest of the rebuild (see above). The experiments that
+make parts of a drawing inert or moved, and the two profiles, in "What the cost depends on" were
+not repeated on this machine.
 
 ## `DrawingWarning`
 
