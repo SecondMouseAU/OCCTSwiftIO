@@ -230,8 +230,8 @@ and no linework is passed over. When the file has more than one page there is a 
 warning, `count` the pages not read. A number that is no page of the file throws
 `LoadError.pageNotFound`.
 
-OCCTSwiftPDF has no read of one page alone: asking for page N interprets pages 1 to N. Without
-`pdfPage` the search reads 1 page, then 2, 4 and so on until one is not empty.
+Asking for page N interprets pages 1 to N, because the read asks OCCTSwiftPDF for its first N
+pages. Without `pdfPage` the search reads 1 page, then 2, 4 and so on until one is not empty.
 
 ### The size is the sheet's
 
@@ -248,11 +248,13 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   `fittedDrawing()`, which recovers whole circles, is not what `DrawingLoader` calls.
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
-- A layer is an optional content group's name, else `0`. A layer the PDF's default view turns off
-  (a watermark, often) has `isOff` set, and its entities are read like any other. Groups are told
-  apart by name only, so two of one name are off together; a group named `0` that is off leaves
-  layer `0` on when the page also draws something that is in no group (a filled-only path is not
-  drawn, so it does not count).
+- Each optional content group is a layer of its own, and content in no group is on layer `0`. A
+  group's layer is its name, unless that is in use (names are compared as a DXF compares them, not
+  by case): then it is numbered, `<name>_2`, `<name>_3`, so two groups of one name are two layers
+  and a group named `0` is `0_2`. A group with no name is `unnamed`. A layer the PDF's default view
+  turns off (a watermark, often) has `isOff` set, and its entities are read like any other. No
+  group is ever `0`, so layer `0` is never off, and a group named `0` that is off leaves content in
+  no group on. OCCTSwiftPDF's README ("Layers") has the whole of the naming.
 - Each identity names where the entity came from: `p1:op5:0` is page 1, operator 5, first piece;
   the Form XObjects it was reached through are in `via`.
 
@@ -271,11 +273,13 @@ A scan is a picture of a drawing, and nothing is read from a picture (no OCR). T
 (bitmap) image (and, in a file with more pages, that `Options.pdfPage` chooses another), when the
 page is:
 
-- `.raster` to OCCTSwiftPDF: images cover at least half of it and fewer than 200 segments are
-  painted. This holds even when a few lines or an OCR text layer are on it.
-- `.mixed` (images over a quarter of it or more) and giving no entities but invisible text, such as
-  an OCR layer, or none at all. Some real scans are this and not `.raster`: bitmap sheets printed as
-  71 strips of image with 284 painted segments.
+- `.raster` to OCCTSwiftPDF: images cover at least a quarter of the page and its drawing would have
+  no entity, or they cover at least half of it and fewer than 200 segments are painted. The second
+  holds even when a few lines or an OCR text layer are on it.
+- `.mixed` (images over a quarter of it or more, with something drawn) and giving no entities but
+  invisible text, such as an OCR layer. A `.mixed` page always has an entity to OCCTSwiftPDF, and
+  an OCR layer's text is one, so a scan with one is this and not `.raster` when its images cover
+  under half of the page, or 200 or more segments are painted.
 - `.empty` but holding an image: a picture and nothing else.
 
 Other `.mixed` pages, which have images **and** a drawing, are read, with a `mixedPage` warning that

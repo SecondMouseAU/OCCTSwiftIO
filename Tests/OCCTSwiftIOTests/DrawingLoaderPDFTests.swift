@@ -339,16 +339,28 @@ struct DrawingLoaderPDFTests {
 
     @Test("a group named 0 that is off leaves content in no group on")
     func offGroupNamedZero() throws {
+        // OCCTSwiftPDF 0.2.0 reads a group named `0` as layer `0_2`, and keeps `0` for content in
+        // no group, so only `0_2` is off.
         let grouped = ["/OC /oc0 BDC", PDFFixture.line((100, 100), (500, 100)), "EMC"]
         let layers = [(name: "0", isOff: true)]
+        func offByName(_ result: DrawingResult) -> [String: Bool] {
+            Dictionary(uniqueKeysWithValues: result.drawing.layers.map { ($0.name, $0.isOff) })
+        }
+        func lineLayers(_ result: DrawingResult) -> [String] {
+            result.drawing.entities.compactMap { entity in
+                if case .line(_, _, let layer, _) = entity { layer } else { nil }
+            }.sorted()
+        }
         let alone = try Self.read(
             PDFFixture(pages: [grouped.joined(separator: "\n")], layers: layers))
-        #expect(alone.drawing.layers.map(\.isOff) == [true])
+        #expect(offByName(alone) == ["0": false, "0_2": true])
+        #expect(lineLayers(alone) == ["0_2"])
         let both = grouped + [PDFFixture.line((100, 200), (500, 200))]
         let shared = try Self.read(
             PDFFixture(pages: [both.joined(separator: "\n")], layers: layers))
         #expect(Self.counts(shared.drawing) == ["LINE": 2])
-        #expect(shared.drawing.layers.map(\.isOff) == [false])
+        #expect(offByName(shared) == ["0": false, "0_2": true])
+        #expect(lineLayers(shared) == ["0", "0_2"])
     }
 
     // MARK: pages

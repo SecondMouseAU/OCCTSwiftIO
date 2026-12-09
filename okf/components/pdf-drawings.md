@@ -14,23 +14,26 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.1.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.2.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.drawing()`, never `fittedDrawing()`: a circle is `.spline`s.
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
-an image, else page 1; `PDF.read` reads from page 1 on and has no one-page read, so `pdfPage: N`
-interprets N pages and the search for a first page doubles (1, 2, 4). Refused
-(`LoadError.scannedPDF`): `.raster`; `.mixed` with no entities but invisible text (an OCR layer) or
-none; `.empty` with an image (`isScan`, a `switch` with no default over `PDF.Kind`). `.raster` is
-images over at least half the page and under 200 painted segments, so it is a heuristic that can
-refuse a small drawing over a background bitmap; do not override it here, that is OCCTSwiftPDF's to
-change. Other `.mixed` pages warn `.mixedPage`. Millimetres on the sheet, `insUnits` 4, **never
-scaled**: every PDF read warns `.scaleNotStated`, and `recoversDimensions` is not run on one (no
-scale inference for PDF; OCCTSwiftPDF's own rebuild is an unmerged PR). `source.version` is the
-header's (`1.7`); `drawing.version` is the word `PDF`. Layers in the document's `/D /OFF` are set
-`isOff`, by name, except `0` when the page draws something in no group (OCCTSwiftPDF puts that on
-`0` too). What is not drawn comes from `drawing.skipped` through the same warnings as a DXF's
-(`FILL`, `IMAGE`, `TEXT`, `PAGE BORDER`), plus `SHADING` here, which the drawing does not count. The
-format sniff tests for `%PDF-` and a digit **before** the DXF test, which a small PDF can pass; a
-header after byte 0 (within 1024) loses to the DXF test unless the file is named `.pdf`.
+an image, else page 1; the read is `PDF.read(contentsOf:maximumPages:)`, so `pdfPage: N` interprets
+N pages and the search for a first page doubles (1, 2, 4). Refused (`LoadError.scannedPDF`):
+`.raster`; `.mixed` with no entities but invisible text (an OCR layer); `.empty` with an image
+(`isScan`, a `switch` with no default over `PDF.Kind`). `.raster` is images over at least a quarter
+of the page with nothing drawn, or over at least half of it and under 200 painted segments, so it is
+a heuristic that can refuse a small drawing over a background bitmap; do not override it here, that
+is OCCTSwiftPDF's to change. A `.mixed` page always has an entity, so the `.mixed` branch of
+`isScan` is for an OCR layer's text. Other `.mixed` pages warn `.mixedPage`. Millimetres on the
+sheet, `insUnits` 4, **never scaled**: every PDF read warns `.scaleNotStated`, and
+`recoversDimensions` is not run on one (no scale inference for PDF; OCCTSwiftPDF's own rebuild is an
+unmerged PR). `source.version` is the header's (`1.7`); `drawing.version` is the word `PDF`. Layers
+in the document's `/D /OFF` are set `isOff` by name, from `PDF.Document.layersOff` as it is: each
+group is a layer of its own, `0` is content in no group and no group is ever `0` (a group named `0`
+is `0_2`), so nothing here decides which of two meanings a name has. What is not drawn comes from
+`drawing.skipped` through the same warnings as a DXF's (`FILL`, `IMAGE`, `TEXT`, `PAGE BORDER`),
+plus `SHADING` here, which the drawing does not count. The format sniff tests for `%PDF-` and a
+digit **before** the DXF test, which a small PDF can pass; a header after byte 0 (within 1024) loses
+to the DXF test unless the file is named `.pdf`.
 `ShapeLoader` has no PDF. Test fixtures: `Fixtures/Drawing/bracket.pdf` with `bracket.dxf` (one
 made-up part), and `Support/PDFFixture.swift`.
