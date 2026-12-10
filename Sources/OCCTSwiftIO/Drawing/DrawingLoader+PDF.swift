@@ -59,7 +59,9 @@ extension DrawingLoader {
             throw LoadError.scannedPDF(
                 fileName: url.lastPathComponent, page: page.number, pageCount: document.pageCount)
         }
-        let off = offLayers(document, page)
+        // OCCTSwiftPDF gives each group a layer of its own, and `0` only to content in no group, so
+        // the names `layersOff` holds are the drawing's layer names as they are.
+        let off = Set(document.layersOff)
         for index in drawing.layers.indices where off.contains(drawing.layers[index].name) {
             drawing.layers[index].isOff = true
         }
@@ -69,33 +71,15 @@ extension DrawingLoader {
             warnings: pdfWarnings(for: page, pageCount: document.pageCount))
     }
 
-    /// The layers of the drawing of `page` that the PDF's default view turns off.
-    ///
-    /// OCCTSwiftPDF puts content that is in no optional content group on layer `0`, which a group
-    /// can also be named, so `0` is not off when the page draws something that is in no group.
-    private static func offLayers(_ document: PDF.Document, _ page: PDF.Page) -> Set<String> {
-        var off = Set(document.layersOff)
-        if page.paths.contains(where: { $0.layer == nil && $0.paint != .fill })
-            || page.texts.contains(where: { $0.layer == nil })
-        {
-            off.remove("0")
-        }
-        return off
-    }
-
     /// The document, and the page to read from it: `requested`, else the first page that is not
     /// empty, else the first with an image, else the first. `nil` when there is no such page.
     private static func pdfPage(
         at url: URL, requested: Int?
     ) throws -> (PDF.Document, PDF.Page?) {
-        // `PDF.read` reads from page 1 on and has no read of one page alone, so ask for no more
-        // pages than are needed. Asked for none, it gives the page count.
+        // One read gives the page and the page count, and interprets no other page. A number that
+        // is no page of the file (zero, negative or past the end) gives a document with no pages.
         if let requested {
-            var document = try PDF.read(contentsOf: url, maximumPages: 0)
-            guard (1...max(document.pageCount, 1)).contains(requested) else {
-                return (document, nil)
-            }
-            document = try PDF.read(contentsOf: url, maximumPages: requested)
+            let document = try PDF.read(contentsOf: url, pages: [requested])
             return (document, document.pages.first { $0.number == requested })
         }
         // Past empty pages in doubling steps, so a few of them do not cost the whole document.

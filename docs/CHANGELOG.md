@@ -4,7 +4,30 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.6.0 (2026-12-10)
+
+`DrawingLoader` reads vector PDF, a DWG's source record says which SwiftDWG read it, and tvOS is no longer
+declared. Because cases were added to public enums, a `switch` with no `default` over `DrawingFormat`,
+`DrawingLoader.LoadError` or `DrawingWarning.Kind` stops compiling. The entries are newest first, and this release
+ships with OCCTSwiftPDF 0.2.0: where a lower entry says 0.1.0, or says a `.raster` page needs images over half of it,
+the entries above it are the ones that hold.
+
+**`Options.pdfPage` reads the file once, and interprets only the page it names ([#123](https://github.com/SecondMouseAU/OCCTSwiftIO/pull/123) review).** A read of page N was two reads of the file, one with `maximumPages: 0` for the page count and one of the first N pages, so pages 1 to N-1 were interpreted to be thrown away. OCCTSwiftPDF 0.2.0 adds `PDF.read(contentsOf:pages:)` ([OCCTSwiftPDF#15](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/15), [#16](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/16)), which gives the page and the page count in one read and interprets no other page, so `DrawingLoader` uses it for the page asked for. What a caller sees is the same, but for the time and memory of the pages that are no longer interpreted:
+
+- **A number that is no page still throws `LoadError.pageNotFound`**, with the file's own page count: zero, a negative number and one past the end each give a document with no page in it.
+- **`source.page`, `source.pageCount`, the `pagesNotRead` warning, the layers and the scanned-page refusal are as before.** The page is the `PDF.Page` a read of the whole document gives for that number.
+- **The search for the first page that is not empty is not changed.** It still reads the first 1, 2, 4 and so on pages, and interprets the earlier ones again each time. Reading only the new pages of each step with `pages:` would stop that, but the pages would then have to be gathered across the steps for the fallback (the first page with an image, else the first), so it is a change of its own and not made here.
+
+No test was added: `missingPage` (-1, 0 and 3 of a file of 2 pages, with the page count in the error) and `chosenPage` (pages 2 and 3 of 3) already cover this path. With the number read as `max(requested, 1)` and the page taken as the first of the document, `missingPage` fails for -1 and 0. That no other page is interpreted is OCCTSwiftPDF's own guarantee, tested there; it cannot be seen from here. Run serially, `OCCTSwiftIOTests` is 255 tests in 27 suites (4 skipped for want of the files they name) and `MeshIOTests` 20 in 3, all passing with no known issue.
+
+**OCCTSwiftPDF moves from 0.1.0 to 0.2.0, and `DrawingLoader` no longer works out which layer of a PDF is `0`.** `Package.swift` asks `from: "0.2.0"`. There is no `Package.resolved` in the repository, so a fresh resolve took 0.2.0 already, and with the requirement unchanged one test failed on it (`offGroupNamedZero`; the other 23 of `DrawingLoaderPDFTests` passed). What a caller of a PDF read sees:
+
+- **Each optional content group is a layer of its own, and content in no group is layer `0`.** OCCTSwiftPDF 0.2.0 ([OCCTSwiftPDF#18](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/18)) never gives a group the name `0`: a group named `0` is `0_2`, a second group with a name already in use is `<name>_2`, and a group with no name is `unnamed`. So the layer names in `drawing.layers`, and on each entity, of a PDF with groups can differ from those of 0.1.0, which read two groups of one name as one layer. OCCTSwiftPDF's README ("Layers") has the whole of the naming.
+- **`isOff` is set from `PDF.Document.layersOff` as it is.** The private special case that kept layer `0` on when the page also drew something in no group is gone, because no group is `0` any more. A file with a group named `0` that is off has layers `0` (on, with the content in no group) and `0_2` (off); it was one layer, `0`, off or on by that guess.
+- **A page of images over at least a quarter of it with nothing drawn is `.raster` to OCCTSwiftPDF** ([OCCTSwiftPDF#17](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/17)); it was `.mixed` unless the images covered half of it. `isScan` is unchanged and is not expected to refuse or read a page differently: the `.mixed` branch already refused a page with no entities, and such a page is now `.raster`, which is refused. That follows from reading the two rules and was not run over the real PDFs again. `docs/reference/DrawingLoader.md` and `okf/components/pdf-drawings.md` now give OCCTSwiftPDF's rule for `.raster` and the layer naming, which they had out of date.
+- **The floor is 0.2.0, not 0.1.0,** because on 0.1.0 the loader would take a group named `0` for the layer of content in no group, and the special case that told them apart is gone. The comment in `Package.swift` says so.
+
+`offGroupNamedZero` now expects what 0.2.0 gives: layers `0` and `0_2` with only `0_2` off, and the one line of each layer on its own. With the `0_2` left out of the off layers it fails on both of its expectations. Run serially, `OCCTSwiftIOTests` is 255 tests in 27 suites, 4 of them skipped for want of the files they name (`DWG_CORPUS`, `OCCTSWIFTIO_RECOVERY_DRAWING`), and `MeshIOTests` 20 in 3; all pass, with no known issue.
 
 **What `recoversDimensions` costs, re-timed in a release build on a near-idle machine ([#112](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/112)).** The figures v2.4.0 published were taken on a machine at a load average of 275 to 370 on 10 cores, on SwiftDXF 0.6.1 and SwiftDWG 0.2.0, over 14 DWGs none of which recovered a dimension. `docs/reference/DrawingLoader.md` ("What it costs", and the `recoversDimensions` row of its options table) now has the figures of a re-run, with the 2120 added. Docs only: no library source, no public API and no tests changed. What a reader should know:
 
