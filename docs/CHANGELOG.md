@@ -4,7 +4,13 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.6.0 (2026-12-10)
+
+`DrawingLoader` reads vector PDF, a DWG's source record says which SwiftDWG read it, and tvOS is no longer
+declared. Because cases were added to public enums, a `switch` with no `default` over `DrawingFormat`,
+`DrawingLoader.LoadError` or `DrawingWarning.Kind` stops compiling. The entries are newest first, and this release
+ships with OCCTSwiftPDF 0.2.0: where a lower entry says 0.1.0, or says a `.raster` page needs images over half of it,
+the entries above it are the ones that hold.
 
 **`Options.pdfPage` reads the file once, and interprets only the page it names ([#123](https://github.com/SecondMouseAU/OCCTSwiftIO/pull/123) review).** A read of page N was two reads of the file, one with `maximumPages: 0` for the page count and one of the first N pages, so pages 1 to N-1 were interpreted to be thrown away. OCCTSwiftPDF 0.2.0 adds `PDF.read(contentsOf:pages:)` ([OCCTSwiftPDF#15](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/15), [#16](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/16)), which gives the page and the page count in one read and interprets no other page, so `DrawingLoader` uses it for the page asked for. What a caller sees is the same, but for the time and memory of the pages that are no longer interpreted:
 
