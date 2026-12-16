@@ -55,8 +55,8 @@ extension DrawingLoader {
     /// not explain; the pieces' positions are read from the `JWW.Drawing`.
     ///
     /// Its DXF text declares `$INSUNITS` 4 (millimetres), so the drawing has a length unit, and
-    /// `$ACADVER`, which is the DXF's version and not the JWW's (`AC1015` from SwiftJWW 2.1.0,
-    /// `AC1009` in 2.0.0): the version recorded here is the JWW's own (`jww.version`).
+    /// `$ACADVER`, which is the DXF's version and not the JWW's (`AC1021`, in UTF-8): the version
+    /// recorded here is the JWW's own (`jww.version`).
     static func readJWW(_ data: Data, options: DXF.ReadOptions) throws -> JWWRead {
         let jww = try JWW.read(data: data)
         let output = DXFWriter.output(jww, options: jwwWriterOptions)
@@ -85,10 +85,20 @@ extension DrawingLoader {
         if let solids = skippedSolidWarning(jww: jww, expandedBlocks: options.expandBlocks) {
             warnings.append(solids)
         }
+        if let undecoded = undecodedTextWarning(jww: jww) { warnings.append(undecoded) }
 
         return JWWRead(
             drawing: drawing, version: String(jww.version), rebuiltDimensions: rebuilt,
             unexplainedDimensionValues: unexplained, layerGroupScales: scales, warnings: warnings)
+    }
+
+    /// The warning for the strings SwiftJWW could not decode whole.
+    static func undecodedTextWarning(jww: JWW.Drawing) -> DrawingWarning? {
+        let count = jww.undecodedStrings.count
+        guard count > 0 else { return nil }
+        return DrawingWarning(
+            kind: .undecodedText, count: count,
+            message: "\(count) strings hold bytes that are not CP932, each read as U+FFFD")
     }
 
     /// The warning for the solid fills SwiftJWW skipped, counted as the `unreadable` warning

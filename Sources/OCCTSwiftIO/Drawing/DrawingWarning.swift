@@ -11,7 +11,8 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
     ///
     /// A case is added in a minor release, so switch over it with a `default`: a `switch` without
     /// one stops compiling when a case is added. The first added since v2.0.0 is
-    /// ``dimensionSymbolDisagrees``, in v2.3.0; ``mixedPage`` and ``pagesNotRead`` came with PDF.
+    /// ``dimensionSymbolDisagrees``, in v2.3.0; ``mixedPage`` and ``pagesNotRead`` came with PDF,
+    /// and ``undecodedText`` in v2.7.0.
     public enum Kind: String, Sendable, Equatable {
         /// Entities of a type with no entity form were not read, by type and layer.
         case skippedEntities
@@ -82,6 +83,9 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         case mixedPage
         /// A PDF has more pages than the one read; ``count`` is how many were not read.
         case pagesNotRead
+        /// Strings of a JWW hold bytes that are not CP932, so a name or a text has `U+FFFD` where
+        /// such a byte stood; ``count`` is how many strings.
+        case undecodedText
     }
 
     public var kind: Kind

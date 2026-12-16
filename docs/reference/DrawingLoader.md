@@ -111,8 +111,8 @@ extension DrawingResult {
 its `format` (`.dxf`, `.dwg`, `.jww`, `.pdf`) and the format's own `version`: `$ACADVER` for a DXF
 and the version code for a DWG (both like `AC1032`), the file version for a JWW (`700`), the
 header's version for a PDF (`1.7`). For a JWW that is the JWW's own version, not the `$ACADVER` of
-the DXF text it is read through: `drawing.version` is the release SwiftJWW declares there (`AC1015`
-from SwiftJWW 2.1.0, `AC1009` in 2.0.0), and `source.version` is the one to record. For a PDF
+the DXF text it is read through: `drawing.version` is the release SwiftJWW declares there (`AC1021`),
+and `source.version` is the one to record. For a PDF
 `drawing.version` is only the word `PDF`. A PDF also has `page`, the page that was read, and
 `pageCount`; both are `nil` for the other formats. A case is added to `DrawingFormat` in a minor
 release, so switch over it with a `default`.
@@ -631,7 +631,7 @@ a `layer` and a `count`, and a `message`.
 
 A kind is added in a minor release, so switch over `kind` with a `default`: a `switch` without one
 stops compiling when a kind is added. The first added since v2.0.0 is `dimensionSymbolDisagrees`,
-in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF.
+in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, and `undecodedText` in v2.7.0.
 
 | Kind | Meaning |
 |---|---|
@@ -651,6 +651,7 @@ in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF.
 | `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. A JWW has one per value. A DXF or a DWG has one per `layer` and reason, `count` the number of values ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)). Every value and its position are in `unexplainedDimensionValues`. |
 | `mixedPage` | A PDF page has images and a drawing together; the images are not read. `count` is the number of images, and the message says how much of the page they cover. |
 | `pagesNotRead` | A PDF has more pages than the one read; `count` is the number not read. |
+| `undecodedText` | Strings of a JWW hold bytes that are not CP932, so a name or a text has `U+FFFD` where such a byte stood and its other characters are kept. `count` is the number of strings. |
 | `dimensionSymbolDisagrees` | A DXF or a DWG read with `recoversDimensions`: a diameter or radius symbol in a recovered dimension's value that its geometry does not bear out, or a radius symbol on a straight dimension. The dimension is the kind the geometry gives. One per value, with its `layer`. |
 
 A DWG's skipped records are classified with SwiftDWG's own `DWG.SkippedKind` (`Sources/OCCTSwiftIO/Drawing/DrawingLoader+Skipped.swift`),
