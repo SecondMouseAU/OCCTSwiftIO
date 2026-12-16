@@ -27,11 +27,9 @@ enum JWWFixture {
         /// group's scale denominator, which is `scales[group]` or 1, as Jw_cad writes an unscaled
         /// group.
         ///
-        /// `layerName` is the CP932 name of layer 0-0. `lineTypeNames` are CP932 names of SXF line
-        /// type slots (slot `n` is line type number `30 + n`), written from version 420.
+        /// `lineTypeNames` are CP932 names of SXF line type slots (slot `n` is line type number `30 + n`), written from version 420.
         mutating func header(
-            version: Int = 700, scales: [Int: Double] = [:], layerName: [UInt8] = [],
-            lineTypeNames: [Int: [UInt8]] = [:]
+            version: Int = 700, scales: [Int: Double] = [:], lineTypeNames: [Int: [UInt8]] = [:]
         ) {
             d.append(contentsOf: Array("JwwData.".utf8))
             u32(version)
@@ -56,8 +54,7 @@ enum JWWFixture {
             zeros(8)
             zeros(8 * 2)
             zeros(8 * 2)
-            rawStr(layerName)
-            for _ in 1..<(16 * 16) { emptyStr() }
+            for _ in 0..<(16 * 16) { emptyStr() }
             for _ in 0..<16 { emptyStr() }  // names
             zeros(8)
             zeros(8)

@@ -152,12 +152,24 @@ struct DrawingLoaderTests {
     @Test("a JWW string with a byte that is not CP932 is warned of, and keeps its other characters")
     func jwwUndecodedText() throws {
         var b = JWWFixture.Builder()
+        b.header()
+        b.u16(1)
+        b.objectTag("CDataMoji")
+        b.base(layer: 0)
+        for value in [0.0, 0.0, 0.0, 0.0] { b.f64(value) }
+        b.u32(0)
+        for value in [2.0, 2.0, 0.0, 0.0] { b.f64(value) }
+        b.emptyStr()
         // `寸法` in CP932, then a lead byte with nothing after it.
-        b.header(layerName: [0x90, 0xA1, 0x96, 0x40, 0x90])
-        b.u16(0)
-        let result = try DrawingLoader.read(from: try Self.temporaryFile("cut-name.jww", b.d))
+        b.rawStr([0x90, 0xA1, 0x96, 0x40, 0x90])
+        let result = try DrawingLoader.read(from: try Self.temporaryFile("cut-text.jww", b.d))
         let warning = try #require(result.warnings.first { $0.kind == .undecodedText })
         #expect(warning.count == 1)
+        let texts = result.drawing.entities.compactMap { entity -> String? in
+            if case .text(_, _, _, let string, _, _) = entity { return string }
+            return nil
+        }
+        #expect(texts == ["寸法\u{FFFD}"])
     }
 
     @Test("a JWW's source version is the JWW's, not the $ACADVER of the DXF text it was read as")

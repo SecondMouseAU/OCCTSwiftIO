@@ -14,6 +14,8 @@ not be decoded is warned of. A case is added to `DrawingWarning.Kind`, so a `swi
   and `drawing.lineTypes` holds a record with its pattern for each one used. Before, every entity read
   as solid, so a centre line could not be told from an outline. The names of Jw_cad's own types are
   those of its DXF export (`CENTER1`); a type the file's header names keeps that name (`1点鎖線A`).
+  A JWW's layer and group names still do not reach the drawing: SwiftDXF does not read the extended
+  data SwiftJWW writes them as.
 - **The DXF text a JWW is read through is R2007 (`AC1021`) and UTF-8**, so `drawing.version` is
   `AC1021`. Handles of a drawing with broken lines differ from those of a read with 2.2.0, so an
   entity handle stored from an earlier read may not name the same entity.

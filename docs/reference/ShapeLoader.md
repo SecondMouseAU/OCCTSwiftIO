@@ -64,7 +64,7 @@ public struct ShapeLoadResult: @unchecked Sendable {
   `.notBuilt` (OCCT would not build it). `DrawingLoader` gives none of the three; it returns the
   entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
   the JWW warnings (a layer group with no scale, groups at different scales, dimension values no
-  rebuilt dimension explains; see [DrawingLoader](DrawingLoader.md#jww),
+  rebuilt dimension explains, strings that are not all CP932; see [DrawingLoader](DrawingLoader.md#jww),
   [#67](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/67)).
 - `shapes`: convenience accessor returning just the shapes.
 

@@ -83,8 +83,11 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         case mixedPage
         /// A PDF has more pages than the one read; ``count`` is how many were not read.
         case pagesNotRead
-        /// Strings of a JWW hold bytes that are not CP932, so a name or a text has `U+FFFD` where
-        /// such a byte stood; ``count`` is how many strings.
+        /// Strings of a JWW hold bytes that are not CP932, and were read with `U+FFFD` where such a
+        /// byte stood; ``count`` is how many strings.
+        ///
+        /// Every string SwiftJWW decodes counts, a layer or group name among them, which does not
+        /// reach the drawing.
         case undecodedText
     }
 
