@@ -18,11 +18,19 @@ enum JWWFixture {
         }
         mutating func emptyStr() { u8(0) }
         mutating func zeros(_ n: Int) { d.append(Data(count: n)) }
+        mutating func rawStr(_ bytes: [UInt8]) {
+            u8(bytes.count)
+            d.append(contentsOf: bytes)
+        }
 
         /// Emit a minimal but byte-exact v700 header: every field zero or empty, except each layer
         /// group's scale denominator, which is `scales[group]` or 1, as Jw_cad writes an unscaled
         /// group.
-        mutating func header(version: Int = 700, scales: [Int: Double] = [:]) {
+        ///
+        /// `lineTypeNames` are CP932 names of SXF line type slots (slot `n` is line type number `30 + n`), written from version 420.
+        mutating func header(
+            version: Int = 700, scales: [Int: Double] = [:], lineTypeNames: [Int: [UInt8]] = [:]
+        ) {
             d.append(contentsOf: Array("JwwData.".utf8))
             u32(version)
             emptyStr()  // memo
@@ -85,8 +93,8 @@ enum JWWFixture {
                     zeros(16)
                 }  // SXF color print
                 for _ in 0..<33 { zeros(16) }  // SXF ltype pattern
-                for _ in 0..<33 {
-                    emptyStr()
+                for slot in 0..<33 {
+                    rawStr(lineTypeNames[slot] ?? [])
                     zeros(4 + 80)
                 }  // SXF ltype param
             }

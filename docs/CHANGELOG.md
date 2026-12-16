@@ -4,6 +4,25 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## v2.7.0 (2026-12-16)
+
+A JWW's line types reach the drawing, with their Japanese names as Unicode, and a string that could
+not be decoded is warned of. A case is added to `DrawingWarning.Kind`, so a `switch` over it with no
+`default` stops compiling. `Package.swift` asks SwiftJWW `from: "2.3.0"`.
+
+- **Each entity of a JWW names its line type** ([SwiftJWW#56](https://github.com/SecondMouseAU/SwiftJWW/issues/56)),
+  and `drawing.lineTypes` holds a record with its pattern for each one used. Before, every entity read
+  as solid, so a centre line could not be told from an outline. The names of Jw_cad's own types are
+  those of its DXF export (`CENTER1`); a type the file's header names keeps that name (`1点鎖線A`).
+  A JWW's layer and group names still do not reach the drawing: SwiftDXF does not read the extended
+  data SwiftJWW writes them as.
+- **The DXF text a JWW is read through is R2007 (`AC1021`) and UTF-8**, so `drawing.version` is
+  `AC1021`. Handles of a drawing with broken lines differ from those of a read with 2.2.0, so an
+  entity handle stored from an earlier read may not name the same entity.
+- **`DrawingWarning.Kind.undecodedText` is new** ([SwiftJWW#58](https://github.com/SecondMouseAU/SwiftJWW/issues/58)):
+  strings of the file hold bytes that are not CP932. SwiftJWW now keeps every other character of such a
+  string, where it lost all its Japanese, and reads a block's name as CP932, where it read it as UTF-8.
+
 ## v2.6.0 (2026-12-10)
 
 `DrawingLoader` reads vector PDF, a DWG's source record says which SwiftDWG read it, and tvOS is no longer

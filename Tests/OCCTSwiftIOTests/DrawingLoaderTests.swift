@@ -133,6 +133,45 @@ struct DrawingLoaderTests {
         #expect(!result.warnings.contains { $0.kind == .unitsNotDeclared })
     }
 
+    @Test("a JWW's Japanese line type name arrives as Unicode, on the table and on its entity")
+    func jwwJapaneseLineTypeName() throws {
+        var b = JWWFixture.Builder()
+        // `1点鎖線A` in CP932, the name of SXF slot 17, which is line type number 47.
+        b.header(lineTypeNames: [17: [0x31, 0x93, 0x5F, 0x8D, 0xBD, 0x90, 0xFC, 0x41]])
+        b.u16(1)
+        b.objectTag("CDataSen")
+        b.base(penStyle: 47, layer: 0)
+        for value in [0.0, 0.0, 10.0, 0.0] { b.f64(value) }
+        let result = try DrawingLoader.read(
+            from: try Self.temporaryFile("chain-line.jww", b.d))
+        #expect(result.drawing.lineTypes.contains { $0.name == "1点鎖線A" })
+        #expect(result.drawing.lineTypeName(ofEntityAt: 0) == "1点鎖線A")
+        #expect(!result.warnings.contains { $0.kind == .undecodedText })
+    }
+
+    @Test("a JWW string with a byte that is not CP932 is warned of, and keeps its other characters")
+    func jwwUndecodedText() throws {
+        var b = JWWFixture.Builder()
+        b.header()
+        b.u16(1)
+        b.objectTag("CDataMoji")
+        b.base(layer: 0)
+        for value in [0.0, 0.0, 0.0, 0.0] { b.f64(value) }
+        b.u32(0)
+        for value in [2.0, 2.0, 0.0, 0.0] { b.f64(value) }
+        b.emptyStr()
+        // `寸法` in CP932, then a lead byte with nothing after it.
+        b.rawStr([0x90, 0xA1, 0x96, 0x40, 0x90])
+        let result = try DrawingLoader.read(from: try Self.temporaryFile("cut-text.jww", b.d))
+        let warning = try #require(result.warnings.first { $0.kind == .undecodedText })
+        #expect(warning.count == 1)
+        let texts = result.drawing.entities.compactMap { entity -> String? in
+            if case .text(_, _, _, let string, _, _) = entity { return string }
+            return nil
+        }
+        #expect(texts == ["寸法\u{FFFD}"])
+    }
+
     @Test("a JWW's source version is the JWW's, not the $ACADVER of the DXF text it was read as")
     func jwwSourceVersion() throws {
         for version in [351, 700] {
@@ -141,10 +180,9 @@ struct DrawingLoaderTests {
             let result = try DrawingLoader.read(from: url)
             #expect(result.source.format == .jww)
             #expect(result.source.version == String(version))
-            // SwiftJWW's writer declares a DXF release in its header (`AC1009` in 2.0.0, `AC1015`
-            // from 2.1.0, and Package.swift takes both): the version of the DXF text, which says
-            // nothing of the JWW's.
-            #expect(result.drawing.version.hasPrefix("AC"))
+            // SwiftJWW's writer declares a DXF release in its header: the version of the DXF
+            // text, which says nothing of the JWW's.
+            #expect(result.drawing.version == "AC1021")
         }
     }
 
