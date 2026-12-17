@@ -253,7 +253,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   group's layer is its name, unless that is in use (names are compared as a DXF compares them, not
   by case): then it is numbered, `<name>_2`, `<name>_3`, so two groups of one name are two layers
   and a group named `0` is `0_2`. A group with no name is `unnamed`. A layer the PDF's default view
-  turns off (a watermark, often) has `isOff` set, and its entities are read like any other. No
+  turns off (a watermark, often) has `isOff` set, and its entities are read like any other. A
+  default view that says `/BaseState /OFF` turns off every group its `/ON` list leaves out
+  (OCCTSwiftPDF 0.3.0; 0.2.0 read the `/OFF` list alone). No
   group is ever `0`, so layer `0` is never off, and a group named `0` that is off leaves content in
   no group on. OCCTSwiftPDF's README ("Layers") has the whole of the naming.
 - Each identity names where the entity came from: `p1:op5:0` is page 1, operator 5, first piece;

@@ -28,9 +28,11 @@ a heuristic that can refuse a small drawing over a background bitmap; do not ove
 is OCCTSwiftPDF's to change. A `.mixed` page always has an entity, so the `.mixed` branch of
 `isScan` is for an OCR layer's text. Other `.mixed` pages warn `.mixedPage`. Millimetres on the
 sheet, `insUnits` 4, **never scaled**: every PDF read warns `.scaleNotStated`, and
-`recoversDimensions` is not run on one (no scale inference for PDF; OCCTSwiftPDF's own rebuild is an
-unmerged PR). `source.version` is the header's (`1.7`); `drawing.version` is the word `PDF`. Layers
-in the document's `/D /OFF` are set `isOff` by name, from `PDF.Document.layersOff` as it is: each
+`recoversDimensions` is not run on one (OCCTSwiftPDF 0.3.0 has its own rebuild and scale inference,
+`PDF.Page.recoveringDimensions(_:)`, which this package does not call). `source.version` is the
+header's (`1.7`); `drawing.version` is the word `PDF`. Layers in the document's `/D /OFF`, or left
+out of its `/ON` when it says `/BaseState /OFF` (0.3.0; 0.2.0 read `/OFF` alone), are set `isOff`
+by name, from `PDF.Document.layersOff` as it is: each
 group is a layer of its own, `0` is content in no group and no group is ever `0` (a group named `0`
 is `0_2`), so nothing here decides which of two meanings a name has. What is not drawn comes from
 `drawing.skipped` through the same warnings as a DXF's (`FILL`, `IMAGE`, `TEXT`, `PAGE BORDER`),
