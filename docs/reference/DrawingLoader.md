@@ -330,6 +330,13 @@ result.inferredScale         // 50: every group with a scale agrees on it
   pieces it was built from stay in the drawing as they were, and `pieceIdentities` names them: the
   value text first, then copies of it, then the dimension line pieces, extension lines and end
   marks in the order of the drawing, or the line and the circle or arc of a diameter or radius.
+- **A rebuilt linear dimension's `defPoint2` and `defPoint3` are out along its extension lines**
+  (SwiftDXF 0.7.1, [SwiftDXF#59](https://github.com/SecondMouseAU/SwiftDXF/issues/59)), as far as
+  each line's far end, where 0.7.0 gave its arrow points on the dimension line. An end keeps its
+  arrow point where its extension line is not clear (SwiftDXF's README lists the conditions).
+  `measurement`, `defPoint`, `textPosition`, `rotation` and `kind` are as before, so take the
+  dimension line through `defPoint`, along `rotation` (`.linear`) or parallel to that pair
+  (`.aligned`), and not from `defPoint2` to `defPoint3`. The arrow points are the pieces of kind `arrowPoint`.
 - **Each of a DXF's pieces has a kind, and it is SwiftDXF's role**
   ([#111](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/111), SwiftDXF 0.7.0).
   `pieceKinds[i]` is the kind of `pieceIdentities[i]`, mapped one to one from SwiftDXF's

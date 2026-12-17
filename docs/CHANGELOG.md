@@ -4,6 +4,38 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## v2.7.1 (2026-12-17)
+
+`Package.swift` asks SwiftDXF `from: "0.7.1"`, OCCTSwiftPDF `from: "0.3.0"` and OCCTSwift
+`from: "4.0.2"`. No source changes, no enum gains a case, and no test changed. A fresh resolve of
+2.7.0 already took the newest of each, because `from:` admits later releases; the floors are raised
+so that a consumer whose `Package.resolved` is older takes them with an update of this package, and
+so that what the docs describe is what the declared versions give.
+
+- **SwiftDXF 0.7.1: a rebuilt linear dimension's `defPoint2` and `defPoint3` are out along its
+  extension lines** ([SwiftDXF#59](https://github.com/SecondMouseAU/SwiftDXF/issues/59)), as far as
+  each line's far end, where 0.7.0 gave its arrow points on the dimension line. An end keeps its
+  arrow point where its extension line is not clear. This is a change in what
+  `Options.recoversDimensions` gives for a DXF or a DWG. `measurement`, `defPoint`, `textPosition`,
+  `rotation`, `kind` and `pieces` are as before, so a caller that took the dimension line to run
+  from `defPoint2` to `defPoint3` should take it through `defPoint`, along `rotation` (`.linear`)
+  or parallel to that pair (`.aligned`). A JWW's dimensions are SwiftJWW's and are not changed.
+- **OCCTSwiftPDF 0.3.0: a PDF reads as before.** `DrawingLoader` reads a page with
+  `page.drawing()`, which 0.3.0 does not change. What 0.3.0 adds (`PDF.Page.recoveringDimensions(_:)`,
+  and the reading of text drawn as shapes with Apple Vision, which is opt-in) is not called, so
+  `recoversDimensions` still does nothing to a PDF.
+- **OCCTSwift 4.0.2 is fixes only**, with the same kernel as 4.0.1: calls that ended the process now
+  return, and a fillet or chamfer builder builds again after `reset()`. Nothing here calls them.
+  `OCCT.xcframework` still holds `ios-arm64`, `ios-arm64-simulator` and `macos-arm64` and no other
+  library, so what builds where is as before (`okf/references/platforms.md`).
+
+**What was checked.** Run serially, `OCCTSwiftIOTests` is 257 tests in 27 suites and `MeshIOTests`
+20 in 3, all passing with the three newer releases resolved. Four tests were skipped for want of
+the files they name (three need `DWG_CORPUS`, one `OCCTSWIFTIO_RECOVERY_DRAWING`), so no real DXF or
+DWG was rebuilt with SwiftDXF 0.7.1 here: no test asserts a rebuilt dimension's definition points
+beyond the stored dimension of `dimassoc-perpendicular.dwg`, which is not a rebuilt one.
+swift-format, SwiftLint and `okf validate --strict` pass.
+
 ## v2.7.0 (2026-12-16)
 
 A JWW's line types reach the drawing, with their Japanese names as Unicode, and a string that could

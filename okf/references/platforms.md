@@ -21,7 +21,7 @@ consumer set lives at the Tools floor.
 `OCCTSwiftIO` builds for macOS, iOS and the iOS Simulator (arm64). The tests run on macOS only.
 
 **visionOS is declared and `OCCTSwiftIO` does not build for it.** `OCCT.xcframework`, as OCCTSwift
-4.0.1 ships it, holds `ios-arm64`, `ios-arm64-simulator` and `macos-arm64` and no other library.
+4.0.2 ships it (4.0.1 too: the same kernel), holds `ios-arm64`, `ios-arm64-simulator` and `macos-arm64` and no other library.
 
 ## tvOS is not supported
 
