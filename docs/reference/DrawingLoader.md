@@ -244,9 +244,14 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
 ### What comes out
 
 - A stroked path is `.line` and `.polyline` entities for its straight runs and a degree-3 `.spline`
-  for each Bezier curve. **A PDF has no circle**: one is usually four splines.
-  `entity.fitted(tolerance:)` turns a spline into lines and arcs; OCCTSwiftPDF's
-  `fittedDrawing()`, which recovers whole circles, is not what `DrawingLoader` calls.
+  for each Bezier curve, except where a run of curves, or of short lines, is one circle or arc.
+  **A PDF has no circle**: one is drawn as four Bezier curves (or as chords), and `DrawingLoader`
+  reads the page with OCCTSwiftPDF's `fittedDrawing()` and its default fitting, which puts a `.circle`
+  or an `.arc` in place of the run it fits to within its tolerances. That entity's identity locator
+  ends in `:FITTED`, so a caller can tell a circle the page drew from one recovered. A curve that
+  fits no circle stays a `.spline`, and the fitting is OCCTSwiftPDF's to change (its options are
+  not exposed here). `ShapeLoader` has no PDF, so a PDF's circle and arc reach OCCT only through
+  the entities.
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
 - Each optional content group is a layer of its own, and content in no group is on layer `0`. A

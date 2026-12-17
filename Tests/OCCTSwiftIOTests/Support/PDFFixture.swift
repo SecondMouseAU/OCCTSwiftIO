@@ -34,6 +34,36 @@ struct PDFFixture {
         "\(a.0) \(a.1) m \(b.0) \(b.1) l S"
     }
 
+    /// A circle of four Bezier curves, one for each quarter, as PDF writers draw one: a PDF has
+    /// no circle operator.
+    static func circle(center c: (Double, Double), radius r: Double) -> String {
+        let k = 0.5522847498307936 * r
+        return """
+            \(c.0 + r) \(c.1) m
+            \(c.0 + r) \(c.1 + k) \(c.0 + k) \(c.1 + r) \(c.0) \(c.1 + r) c
+            \(c.0 - k) \(c.1 + r) \(c.0 - r) \(c.1 + k) \(c.0 - r) \(c.1) c
+            \(c.0 - r) \(c.1 - k) \(c.0 - k) \(c.1 - r) \(c.0) \(c.1 - r) c
+            \(c.0 + k) \(c.1 - r) \(c.0 + r) \(c.1 - k) \(c.0 + r) \(c.1) c S
+            """
+    }
+
+    /// The upper half of that circle, in two Bezier curves.
+    static func halfCircle(center c: (Double, Double), radius r: Double) -> String {
+        let k = 0.5522847498307936 * r
+        return """
+            \(c.0 + r) \(c.1) m
+            \(c.0 + r) \(c.1 + k) \(c.0 + k) \(c.1 + r) \(c.0) \(c.1 + r) c
+            \(c.0 - k) \(c.1 + r) \(c.0 - r) \(c.1 + k) \(c.0 - r) \(c.1) c S
+            """
+    }
+
+    /// An S-shaped curve in one Bezier curve, which is no part of a circle.
+    static func sCurve(from a: (Double, Double), to b: (Double, Double)) -> String {
+        let dx = b.0 - a.0
+        return "\(a.0) \(a.1) m \(a.0 + dx / 3) \(a.1 + 60) \(a.0 + 2 * dx / 3) \(a.1 - 60) "
+            + "\(b.0) \(b.1) c S"
+    }
+
     static func text(
         _ string: String, _ x: Double, _ y: Double, height: Double = 12, invisible: Bool = false
     ) -> String {

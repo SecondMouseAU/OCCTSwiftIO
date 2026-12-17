@@ -2,8 +2,9 @@
 // OCCTSwiftIO
 //
 // A vector PDF read as one drawing (#83): which page, the refusal of a scanned sheet, and the
-// warnings of what a PDF page leaves out. The reading of the page is OCCTSwiftPDF's. The rules are
-// in `docs/reference/DrawingLoader.md`.
+// warnings of what a PDF page leaves out. The reading of the page, and the recovery of its circles
+// and arcs from the curves they were drawn with, are OCCTSwiftPDF's. The rules are in
+// `docs/reference/DrawingLoader.md`.
 
 import Foundation
 // Re-export so `import OCCTSwiftIO` brings the `PDF` namespace into scope: `DrawingLoader` throws
@@ -54,7 +55,10 @@ extension DrawingLoader {
                 fileName: url.lastPathComponent, page: requested ?? 1,
                 pageCount: document.pageCount)
         }
-        var drawing = page.drawing()
+        // The page as OCCTSwiftPDF recovers it: a circle or arc it finds in a run of curves, or of
+        // short lines, is a `.circle` or an `.arc` (its identity's locator ends in `:FITTED`), and
+        // the rest is `drawing()`'s. Default options, so a change to them there is taken here.
+        var drawing = page.fittedDrawing().drawing
         guard !isScan(page, drawing: drawing) else {
             throw LoadError.scannedPDF(
                 fileName: url.lastPathComponent, page: page.number, pageCount: document.pageCount)
