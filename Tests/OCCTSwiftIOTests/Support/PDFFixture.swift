@@ -10,6 +10,9 @@ struct PDFFixture {
     var pages: [String]
     /// The optional content groups: page content names the n-th `/oc<n>`, from 0.
     var layers: [(name: String, isOff: Bool)] = []
+    /// Whether the default configuration says `/BaseState /OFF` and names the groups that are on
+    /// in `/ON`, with no `/OFF` list, where it lists the groups that are off in `/OFF`.
+    var baseStateOff = false
 
     static let width = 842.0
     static let height = 595.0
@@ -44,13 +47,18 @@ struct PDFFixture {
         let firstGroup = firstPage + 2 * pages.count
         let groups = layers.indices.map { "\(firstGroup + $0) 0 R" }
         let off = layers.indices.filter { layers[$0].isOff }.map { groups[$0] }
+        let on = layers.indices.filter { !layers[$0].isOff }.map { groups[$0] }
+        let configuration =
+            baseStateOff
+            ? "/BaseState /OFF /ON [\(on.joined(separator: " "))]"
+            : "/OFF [\(off.joined(separator: " "))]"
         let properties = layers.indices.map { "/oc\($0) \(groups[$0])" }.joined(separator: " ")
         let kids = pages.indices.map { "\(firstPage + 2 * $0) 0 R" }.joined(separator: " ")
         let content = groups.joined(separator: " ")
         let optionalContent =
             layers.isEmpty
             ? ""
-            : "/OCProperties << /OCGs [\(content)] /D << /OFF [\(off.joined(separator: " "))] >> >>"
+            : "/OCProperties << /OCGs [\(content)] /D << \(configuration) >> >>"
         var bodies = [
             "<< /Type /Catalog /Pages 2 0 R \(optionalContent) >>",
             "<< /Type /Pages /Kids [\(kids)] /Count \(pages.count) >>",

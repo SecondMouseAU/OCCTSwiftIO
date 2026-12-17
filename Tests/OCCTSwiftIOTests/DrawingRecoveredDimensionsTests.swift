@@ -105,6 +105,29 @@ struct DrawingRecoveredDimensionsTests {
         #expect(result.layerGroupScales.isEmpty)
     }
 
+    @Test("a rebuilt linear dimension's definition points are out along its extension lines")
+    func definitionPointsFollowTheExtensionLines() throws {
+        // The chain's dimension line is at y = -10, and its extension lines run from y = 0 to
+        // y = -12 at x = 0, 20, 50 and 65. SwiftDXF 0.7.0 put `defPoint2` and `defPoint3` at the
+        // arrow points, on the dimension line (y = -10); 0.7.1 puts them at the end of each
+        // extension line that is on the feature's side of it (SwiftDXF#59).
+        let result = try Self.read(Self.chain())
+        let found = Self.dimensions(result.drawing)
+        #expect(found.count == 3)
+        for ((_, dimension), expected) in zip(found, [[0.0, 20.0], [20.0, 50.0], [50.0, 65.0]]) {
+            if let second = dimension.defPoint2, let third = dimension.defPoint3 {
+                let points = [second, third]
+                let xs = points.map(\.x).sorted()
+                #expect(
+                    xs.count == 2 && abs(xs[0] - expected[0]) < 1e-9
+                        && abs(xs[1] - expected[1]) < 1e-9)
+                #expect(points.allSatisfy { abs($0.y) < 1e-9 })
+            } else {
+                Issue.record("the rebuilt dimension lacks a second or a third definition point")
+            }
+        }
+    }
+
     @Test("the scale is inferred, with what supports it, and not applied")
     func offersTheScale() throws {
         let records = Self.chain()

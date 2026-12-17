@@ -253,7 +253,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   group's layer is its name, unless that is in use (names are compared as a DXF compares them, not
   by case): then it is numbered, `<name>_2`, `<name>_3`, so two groups of one name are two layers
   and a group named `0` is `0_2`. A group with no name is `unnamed`. A layer the PDF's default view
-  turns off (a watermark, often) has `isOff` set, and its entities are read like any other. No
+  turns off (a watermark, often) has `isOff` set, and its entities are read like any other. A
+  default view that says `/BaseState /OFF` turns off every group its `/ON` list leaves out
+  (OCCTSwiftPDF 0.3.0; 0.2.0 read the `/OFF` list alone). No
   group is ever `0`, so layer `0` is never off, and a group named `0` that is off leaves content in
   no group on. OCCTSwiftPDF's README ("Layers") has the whole of the naming.
 - Each identity names where the entity came from: `p1:op5:0` is page 1, operator 5, first piece;
@@ -330,6 +332,14 @@ result.inferredScale         // 50: every group with a scale agrees on it
   pieces it was built from stay in the drawing as they were, and `pieceIdentities` names them: the
   value text first, then copies of it, then the dimension line pieces, extension lines and end
   marks in the order of the drawing, or the line and the circle or arc of a diameter or radius.
+- **A rebuilt linear dimension's `defPoint2` and `defPoint3` are out along its extension lines**
+  (SwiftDXF 0.7.1, [SwiftDXF#59](https://github.com/SecondMouseAU/SwiftDXF/issues/59)), as far as
+  each line's far end, where 0.7.0 gave its arrow points on the dimension line. An end keeps its
+  arrow point where its extension line is not clear (SwiftDXF's README lists the conditions).
+  `measurement`, `defPoint`, `textPosition`, `rotation` and `kind` are as before. SwiftDXF's advice
+  is to take the dimension line through `defPoint`, along `rotation` (`.linear`) or parallel to
+  that pair (`.aligned`), and not from `defPoint2` to `defPoint3`; this package does not work out
+  the line itself. The arrow points are the pieces of kind `arrowPoint`.
 - **Each of a DXF's pieces has a kind, and it is SwiftDXF's role**
   ([#111](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/111), SwiftDXF 0.7.0).
   `pieceKinds[i]` is the kind of `pieceIdentities[i]`, mapped one to one from SwiftDXF's

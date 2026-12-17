@@ -337,6 +337,24 @@ struct DrawingLoaderPDFTests {
         #expect(off == ["0": false, "SHOWN": false, "WATERMARK": true])
     }
 
+    @Test("a default configuration with BaseState OFF turns off every group its ON list leaves out")
+    func baseStateOff() throws {
+        // OCCTSwiftPDF 0.3.0 reads `/BaseState /OFF`; 0.2.0 read only the `/OFF` list, which this
+        // configuration does not have, so it gave no layer off.
+        let content = [
+            "/OC /oc0 BDC", PDFFixture.line((100, 100), (500, 100)), "EMC",
+            "/OC /oc1 BDC", PDFFixture.line((100, 200), (500, 200)), "EMC",
+        ].joined(separator: "\n")
+        let result = try Self.read(
+            PDFFixture(
+                pages: [content], layers: [("SHOWN", false), ("HIDDEN", true)],
+                baseStateOff: true))
+        #expect(Self.counts(result.drawing) == ["LINE": 2])
+        let off = Dictionary(
+            uniqueKeysWithValues: result.drawing.layers.map { ($0.name, $0.isOff) })
+        #expect(off == ["0": false, "SHOWN": false, "HIDDEN": true])
+    }
+
     @Test("a group named 0 that is off leaves content in no group on")
     func offGroupNamedZero() throws {
         // OCCTSwiftPDF 0.2.0 reads a group named `0` as layer `0_2`, and keeps `0` for content in
