@@ -4,7 +4,8 @@
 // Where a drawing's x and y become an OCCT vertex, line or circular arc in the Z = 0 plane. The
 // shapes path (`DXFLoader.shapes(of:)`, for DXF, DWG and JWW) and the contour path
 // (`DXFLoader.edge(for:)`) both build their edges here; each keeps its own rules for which
-// segments to keep and how to bring an arc's angles into range.
+// segments to keep and how to bring an arc's angles into range. The ellipse and B-spline edges
+// only the shapes path makes are in `PlanarEdge+Curves.swift`.
 
 import OCCTSwift
 import SwiftDXF
@@ -22,7 +23,7 @@ extension DXF.Point2: PlanarPoint {}
 enum PlanarEdge {
 
     /// The point of the drawing in the Z = 0 plane.
-    private static func lifted(_ p: some PlanarPoint) -> SIMD3<Double> { SIMD3(p.x, p.y, 0) }
+    static func lifted(_ p: some PlanarPoint) -> SIMD3<Double> { SIMD3(p.x, p.y, 0) }
 
     /// A vertex at `p`.
     static func vertex(at p: some PlanarPoint) -> Shape? {

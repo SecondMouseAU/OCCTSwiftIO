@@ -49,8 +49,8 @@ The MeshIO rows are the mesh-only path, with no OCCT. OCCTSwiftIO also reads STL
   edges** at **full size**: each element is multiplied by its layer group's scale, so a part drawn
   at 1:80 comes in at its real size. It is read as `DrawingLoader` reads it, through SwiftJWW's DXF
   writer, and shares the DXF edge step: lines → line edges, arcs/circles → circular-arc edges (the
-  JWW *tilt* axis is honoured), ellipses → line and circular-arc edges fitted within a tolerance,
-  as for a DXF, points → vertices, in the `Z = 0` plane. Block inserts are expanded. **Text** has no edges, nor does a dimension written as
+  JWW *tilt* axis is honoured), ellipses and elliptical arcs → ellipse edges with the major axis
+  and parameter range the DXF gives them, as for a DXF, points → vertices, in the `Z = 0` plane. Block inserts are expanded. **Text** has no edges, nor does a dimension written as
   a `DIMENSION`; the lines of one that is not (a value nothing explains, or a record from a file
   older than version 4.20) stay lines. A dimension that is a `DIMENSION` is counted in a `.noEdges`
   warning, as text is.
@@ -59,7 +59,9 @@ The MeshIO rows are the mesh-only path, with no OCCT. OCCTSwiftIO also reads STL
   was left out (the same `DrawingWarning`s `DrawingLoader` gives) and, in a `.noEdges` warning for
   each type and layer, what was read and has no edges: text, dimensions, hatches, leaders, tolerance
   frames, solid fills, wipeouts and 3D faces. Geometry with no size (a zero-length line, a
-  zero-radius circle) is `.degenerate`, and geometry OCCT will not build is `.notBuilt`. A DWG's
+  zero-radius circle) is `.degenerate`, and geometry OCCT will not build is `.notBuilt`, which
+  also counts an ellipse or a spline OCCT would not build as its own curve, so that it is in the
+  compound as fitted lines and arcs. A DWG's
   limits are in
   [DWGLoader](reference/DWGLoader.md#limits-that-matter-to-a-caller).
 - **PDF** is read by `DrawingLoader` only (`ShapeLoader` and `CADFileFormat` do not have it). It

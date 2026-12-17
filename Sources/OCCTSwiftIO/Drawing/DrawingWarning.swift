@@ -70,13 +70,15 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         /// `ShapeLoader` only: `DrawingLoader` returns the entities themselves.
         case noEdges
         /// Geometry with no size makes no edge: a line with equal end points, a circle or arc with
-        /// no positive radius, a polyline with no vertices or a segment between equal points, a
-        /// spline or ellipse that fits to no lines or arcs, by type and layer. `ShapeLoader` only;
-        /// ``count`` is entities, or segments for a polyline.
+        /// no positive radius, a polyline with no vertices or a segment between equal points, an
+        /// ellipse with no major axis or sweep, a spline that is one point, by type and layer.
+        /// `ShapeLoader` only; ``count`` is entities, or segments for a polyline.
         case degenerate
         /// Geometry with a size made no edge, because OCCT would not make one (a line with an
         /// infinite coordinate), by type and layer. Without a type, edges were made and OCCT could
-        /// not join them into a compound. `ShapeLoader` only.
+        /// not join them into a compound. An ellipse or a spline that OCCT would not build as the
+        /// curve itself is counted here too, though it is in the compound, as lines and arcs fitted
+        /// to it; its message says so. `ShapeLoader` only.
         case notBuilt
         /// A PDF page has images and vector content together; ``count`` is how many images, which
         /// are not read. The share of the page they cover is in the message.
@@ -104,7 +106,8 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
     /// the shapes path's kinds were read, so each has its layer.
     public var layer: String?
     /// How many, in the unit the kind counts: entities, except that the shapes path's
-    /// ``Kind/degenerate`` and ``Kind/notBuilt`` count a polyline's segments and a fit's pieces.
+    /// ``Kind/degenerate`` and ``Kind/notBuilt`` count a polyline's segments and a fit's pieces, and
+    /// an ellipse or spline built as a fit is one entity.
     public var count: Int
     public var message: String
 

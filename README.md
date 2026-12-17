@@ -79,7 +79,7 @@ let result = try await ShapeLoader.load(from: stepURL, format: .step)
 // JWW (Jw_cad 2D drawing) → a compound of OCCT edges (lines, arcs/circles, points), at full size.
 let drawing = try await ShapeLoader.load(from: jwwURL, format: .jww)
 
-// DXF → the same: one compound of curve edges (lines, arcs, circles, ellipses, splines).
+// DXF → the same: one compound of curve edges (lines, arcs, circles, ellipse edges, B-spline edges).
 let dxf = try await ShapeLoader.load(from: dxfURL, format: .dxf)
 
 // DWG → the same compound of edges, read in process (no tool to install).
@@ -177,10 +177,14 @@ result.unbuilt       // contour shapes OCCT could not build (normally empty)
 ```
 
 `load(from:)` and `ShapeLoader` keep returning a single compound of edges, with block references
-expanded and what was left out in `ShapeLoadResult.warnings`. Within it, `SPLINE` and `ELLIPSE` are
-fitted to lines and circular arcs, within one ten-thousandth of the drawing diagonal in the drawing's
-own units, so a spline that is really a line or an arc comes back as that one edge; use
-`loadContours` when you want planar faces, with the fit held to a tolerance in millimetres.
+expanded and what was left out in `ShapeLoadResult.warnings`. Within it, an `ELLIPSE` (and an
+elliptical arc, which a JWW writes as one) is an ellipse edge and a `SPLINE` is a B-spline edge of
+its own control points, knots, degree and weights (or an interpolating B-spline, for a spline of fit
+points alone), and a spline that is really a line or a circle comes back as that one edge. Where
+OCCT will not build the curve, it is lines and circular arcs fitted within one ten-thousandth of the
+drawing diagonal in the drawing's own units, and a `.notBuilt` warning counts it. `loadContours`
+still fits ellipses and splines to lines and arcs, because a face is bounded by those; use it when
+you want planar faces, with the fit held to a tolerance in millimetres.
 
 For body-producing loaders (CPU mesh + pick data for AIS), use
 [OCCTSwiftTools](https://github.com/SecondMouseAU/OCCTSwiftTools), which wraps this package.

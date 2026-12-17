@@ -7,17 +7,19 @@ import simd
 
 /// What the shapes path (DXF, DWG, JWW) and the contour path build, held edge for edge (#30).
 ///
-/// Each case pins how many edges, in what order, of what kind (line, circle or other), with three
-/// points on each (start, middle and end, at its parameter bounds) and its length. Those fix an
-/// arc's centre, radius, sweep and direction. Written against the loaders before their planar
-/// edge construction moved to `PlanarEdge`, and run unchanged after. A JWW is read through
-/// SwiftJWW's DXF writer and then takes the DXF path.
+/// Each case pins how many edges, in what order, of what kind (line, circle, ellipse or other),
+/// with three points on each (start, middle and end, at its parameter bounds) and its length.
+/// Those fix an arc's centre, radius, sweep and direction. Written against the loaders before
+/// their planar edge construction moved to `PlanarEdge`, and run unchanged after, until the typed
+/// edges: an ellipse is now one ellipse edge, where it was a run of arcs fitted to it, so those
+/// cases are held by the ellipse's own formula and not by a table of what the fit made. A JWW is
+/// read through SwiftJWW's DXF writer and then takes the DXF path.
 @Suite("Planar edges, pinned edge for edge")
 struct PlanarEdgeCharacterizationTests {
 
     // MARK: What is held
 
-    enum Kind: String { case line, circle, other }
+    enum Kind: String { case line, circle, ellipse, other }
 
     struct Facts {
         var kind: Kind
@@ -43,7 +45,16 @@ struct PlanarEdgeCharacterizationTests {
             let mid = edge.point(at: (range.first + range.last) / 2),
             let end = edge.point(at: range.last)
         else { return nil }
-        let kind: Kind = edge.isLine ? .line : edge.isCircle ? .circle : .other
+        let kind: Kind
+        if edge.isLine {
+            kind = .line
+        } else if edge.isCircle {
+            kind = .circle
+        } else if edge.curveType == .ellipse {
+            kind = .ellipse
+        } else {
+            kind = .other
+        }
         return Facts(kind: kind, start: start, mid: mid, end: end, length: edge.length)
     }
 
@@ -208,6 +219,57 @@ struct PlanarEdgeCharacterizationTests {
         return edges(of: try JWWLoader.load(from: url))
     }
 
+    /// The shapes path's edges for a JWW, and what its own DXF says they are: for each ELLIPSE
+    /// of the drawing, the ellipse edge the DXF's centre, major axis, ratio and parameters define.
+    static func jwwEllipses(_ data: Data) throws -> (got: [Facts], want: [Facts]) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "ellipses-\(UUID().uuidString).jww")
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let got = edges(of: try JWWLoader.load(from: url))
+        var want: [Facts] = []
+        let entities = try DrawingLoader.read(from: url).drawing.entities
+        for case .ellipse(let c, let m, let ratio, let start, let end, _, _) in entities {
+            want.append(
+                ellipseFact(
+                    center: SIMD2(c.x, c.y), major: SIMD2(m.x, m.y), ratio: ratio, from: start,
+                    sweep: sweep(from: start, to: end)))
+        }
+        return (got, want)
+    }
+
+    /// How far an ellipse runs counter-clockwise from parameter `start` to `end`: a whole turn when
+    /// they are equal or a turn or more apart, as a DXF `ELLIPSE` is read.
+    static func sweep(from start: Double, to end: Double) -> Double {
+        let turn = 2 * Double.pi
+        let raw = end - start
+        if raw >= turn - 1e-9 { return turn }
+        let sweep = raw.truncatingRemainder(dividingBy: turn)
+        return sweep > 0 ? sweep : (raw < 0 ? sweep + turn : turn)
+    }
+
+    /// The facts of an ellipse edge from the ellipse's own formula, `center + major cos t + minor
+    /// sin t` with `minor` the major axis a quarter turn counter-clockwise times `ratio`, for `t`
+    /// from `start` through `sweep`: its end points, its middle, and its length by Simpson's rule.
+    static func ellipseFact(
+        center: SIMD2<Double>, major: SIMD2<Double>, ratio: Double, from start: Double,
+        sweep: Double
+    ) -> Facts {
+        let minor = SIMD2(-major.y, major.x) * ratio
+        func point(_ t: Double) -> SIMD3<Double> {
+            let p = center + major * cos(t) + minor * sin(t)
+            return SIMD3(p.x, p.y, 0)
+        }
+        func speed(_ t: Double) -> Double { simd_length(-major * sin(t) + minor * cos(t)) }
+        let n = 20_000
+        let h = sweep / Double(n)
+        var length = speed(start) + speed(start + sweep)
+        for i in 1..<n { length += speed(start + h * Double(i)) * (i % 2 == 1 ? 4 : 2) }
+        return Facts(
+            kind: .ellipse, start: point(start), mid: point(start + sweep / 2),
+            end: point(start + sweep), length: length * h / 3)
+    }
+
     // MARK: Contours
 
     static func contourEdges(_ result: DXFContourResult) -> [[Facts]] {
@@ -293,67 +355,35 @@ struct PlanarEdgeCharacterizationTests {
         }
     }
 
-    /// A circle drawn as an ellipse is two half-turn arcs.
+    /// A circle drawn as an ellipse is one circle.
     @Test func t_dxfEllipseAsCircle() throws {
         Self.check(
             try Self.dxfEllipseCircle(),
-            [
-                Self.fact(.circle, 70.0, 30.0, 20.0, 80.0, -30.0, 30.0, 157.079632679),
-                Self.fact(.circle, -30.0, 30.0, 20.0, -20.0, 70.0, 30.0, 157.079632679),
-            ])
+            [Self.fact(.circle, 70.0, 30.0, -30.0, 30.0, 70.0, 30.0, 314.159265359)])
     }
 
-    /// A tilted full ellipse, fitted to arcs.
+    /// A tilted full ellipse is one ellipse edge, from the end of its major axis round to it.
     @Test func t_dxfEllipseFull() throws {
-        Self.checkRun(
-            try Self.dxfEllipseFull(), count: 27, lengthSum: 304.654990787,
-            pointSum: SIMD3(312.68548221, -1015.40622005, 0.0),
-            samples: [
-                (
-                    0,
-                    Self.fact(
-                        .circle, -55.0, -47.0, -53.8832857311, -48.4136351853, -52.4407997565,
-                        -49.492824422, 3.6131674512)
-                ),
-                (
-                    13,
-                    Self.fact(
-                        .circle, 65.5166504987, 21.8721993097, 64.5686390615, 23.6446525346,
-                        63.125170285, 25.0434784748, 4.0362457165)
-                ),
-                (
-                    26,
-                    Self.fact(
-                        .circle, -55.8207340555, -44.6254212839, -55.5229061475, -45.8516079367,
-                        -55.0, -47.0, 2.52743645725)
-                ),
+        Self.check(
+            try Self.dxfEllipseFull(),
+            [
+                Self.ellipseFact(
+                    center: SIMD2(5, -12), major: SIMD2(-60, -35), ratio: 0.3, from: 0,
+                    sweep: 2 * .pi)
             ])
     }
 
-    /// Elliptical arcs, one through its parameter 0, fitted to arcs.
+    /// Elliptical arcs, one through its parameter 0, are one ellipse edge each.
     @Test func t_dxfEllipseArcs() throws {
-        Self.checkRun(
-            try Self.dxfEllipseArcs(), count: 12, lengthSum: 93.0527387602,
-            pointSum: SIMD3(3059.6890102, 352.473034192, 0.0),
-            samples: [
-                (
-                    0,
-                    Self.fact(
-                        .circle, 23.9303491637, 15.967208698, 21.1567035014, 16.9574924732,
-                        18.2793428557, 17.5856388978, 5.89427624023)
-                ),
-                (
-                    6,
-                    Self.fact(
-                        .circle, 126.844641275, -1.19759369859, 128.427870447, 1.06968501862,
-                        129.649806819, 3.55041855851, 5.53602284582)
-                ),
-                (
-                    11,
-                    Self.fact(
-                        .circle, 118.895246358, 17.4783648732, 115.461694387, 17.9183403506,
-                        112.001714252, 18.0250878308, 6.92594564401)
-                ),
+        Self.check(
+            try Self.dxfEllipseArcs(),
+            [
+                Self.ellipseFact(
+                    center: SIMD2(0, 0), major: SIMD2(30, 10), ratio: 0.5, from: 0.5, sweep: 1.5),
+                // From 5 to 1 counter-clockwise: 2 pi - 4 of parameter.
+                Self.ellipseFact(
+                    center: SIMD2(100, 0), major: SIMD2(30, 10), ratio: 0.5, from: 5.0,
+                    sweep: 2 * .pi - 4),
             ])
     }
 
@@ -384,58 +414,19 @@ struct PlanarEdgeCharacterizationTests {
             ])
     }
 
-    /// A full ellipse, fitted to arcs.
+    /// A full ellipse is one ellipse edge, where the DXF SwiftJWW writes puts it.
     @Test func t_jwwEllipseFull() throws {
-        Self.checkRun(
-            try Self.jwwEllipseFull(), count: 25, lengthSum: 276.158750095,
-            pointSum: SIMD3(493.087923289, -851.56338088, 0.0),
-            samples: [
-                (
-                    0,
-                    Self.fact(
-                        .circle, 62.320189, 5.731212, 61.3645294367, 7.86776551117, 59.9548608104,
-                        9.73618207896, 4.6910436556)
-                ),
-                (
-                    12,
-                    Self.fact(
-                        .circle, -52.7295516175, -26.001442797, -52.3200686347, -29.7311706681,
-                        -50.5520693262, -33.0406607725, 7.54993082919)
-                ),
-                (
-                    24,
-                    Self.fact(
-                        .circle, 62.7042672735, 1.6996020079, 62.7132037513, 3.73454959175,
-                        62.3201911787, 5.73120495696, 4.07664032051)
-                ),
-            ])
+        let (got, want) = try Self.jwwEllipses(Self.jwwEllipseFull())
+        #expect(want.count == 1)
+        Self.check(got, want)
     }
 
-    /// Elliptical arcs: an ordinary one, one through parameter 0, and a clockwise one.
+    /// Elliptical arcs, an ordinary one, one through parameter 0, and a clockwise one, are one
+    /// ellipse edge each, running between the points the DXF's parameters give.
     @Test func t_jwwEllipseArcs() throws {
-        Self.checkRun(
-            try Self.jwwEllipseArcs(), count: 16, lengthSum: 120.678004318,
-            pointSum: SIMD3(6976.02188198, 482.663485479, 0.0),
-            samples: [
-                (
-                    0,
-                    Self.fact(
-                        .circle, 23.0264006283, 14.6504919671, 19.5832078631, 15.8838918132,
-                        15.9903406192, 16.5681114903, 7.32227812768)
-                ),
-                (
-                    8,
-                    Self.fact(
-                        .circle, 115.78456817, 16.5935834433, 110.778261065, 16.8509645937,
-                        105.776632028, 16.5147163758, 10.0317055517)
-                ),
-                (
-                    15,
-                    Self.fact(
-                        .circle, 215.990340619, 16.5681114903, 213.876737006, 16.769408509,
-                        211.755040309, 16.8484265469, 4.2469248878)
-                ),
-            ])
+        let (got, want) = try Self.jwwEllipses(Self.jwwEllipseArcs())
+        #expect(want.count == 3)
+        Self.check(got, want)
     }
 
     /// Four lines and four true arcs, in the chain's order.
@@ -658,28 +649,26 @@ extension PlanarEdgeCharacterizationTests {
             })
     }
 
-    static func jwwEllipseFull() throws -> [Facts] {
-        try jwwEdges(
-            jww(objects: 1) { b in
-                jwwEnko(&b, center: (5, -12), radius: 60, tilt: 0.3, ratio: 0.4, full: true)
-            })
+    static func jwwEllipseFull() -> Data {
+        jww(objects: 1) { b in
+            jwwEnko(&b, center: (5, -12), radius: 60, tilt: 0.3, ratio: 0.4, full: true)
+        }
     }
 
     /// Elliptical arcs: an ordinary one, one that passes through parameter 0, and one with a
     /// negative sweep.
-    static func jwwEllipseArcs() throws -> [Facts] {
-        try jwwEdges(
-            jww(objects: 3) { b in
-                jwwEnko(
-                    &b, center: (0, 0), radius: 30, start: 0.5, sweep: 1.5, tilt: 0.3, ratio: 0.5,
-                    full: false)
-                jwwEnko(
-                    &b, center: (100, 0), radius: 30, start: 5.5, sweep: 2.0, tilt: 0.3, ratio: 0.5,
-                    full: false)
-                jwwEnko(
-                    &b, center: (200, 0), radius: 30, start: 1.0, sweep: -2.0, tilt: 0.3,
-                    ratio: 0.5, full: false)
-            })
+    static func jwwEllipseArcs() -> Data {
+        jww(objects: 3) { b in
+            jwwEnko(
+                &b, center: (0, 0), radius: 30, start: 0.5, sweep: 1.5, tilt: 0.3, ratio: 0.5,
+                full: false)
+            jwwEnko(
+                &b, center: (100, 0), radius: 30, start: 5.5, sweep: 2.0, tilt: 0.3, ratio: 0.5,
+                full: false)
+            jwwEnko(
+                &b, center: (200, 0), radius: 30, start: 1.0, sweep: -2.0, tilt: 0.3,
+                ratio: 0.5, full: false)
+        }
     }
 
     // The contour path.

@@ -4,12 +4,14 @@
 // Loads DXF (AutoCAD Drawing Interchange Format), a 2D vector drawing, into OCCT geometry. Like JWW,
 // DXF is not a B-Rep solid or a mesh; it's lines, arcs/circles, ellipses, points and text in a plane.
 // We map the drawable curve entities to OCCT edges (in the Z=0 plane) and return them as one compound
-// `Shape`. Splines and ellipses are fitted to lines and circular arcs within a tolerance. Text is not
-// converted to geometry (it would need font outlines), and nor are dimensions, hatches, leaders,
-// tolerance frames, solid fills, wipeouts or 3D faces: each is counted in a `.noEdges` warning.
-// Geometry with no size, and geometry OCCT or the curve fit makes no edge of, is counted in a
-// `.degenerate` or `.notBuilt` warning. Block references are expanded, and what the read left out
-// is returned as `DrawingWarning`s.
+// `Shape`. A spline is a B-spline edge and an ellipse an ellipse edge (`DXFLoader+Curves.swift`); a
+// spline that is exactly a line or a circle is that, and one OCCT will not build as its own curve
+// is fitted to lines and circular arcs within a tolerance and counted. Text is not converted to
+// geometry (it would need font outlines), and nor are dimensions, hatches, leaders, tolerance
+// frames, solid fills, wipeouts or 3D faces: each is counted in a `.noEdges` warning. Geometry with
+// no size, and geometry OCCT makes no edge of, is counted in a `.degenerate` or `.notBuilt`
+// warning. Block references are expanded, and what the read left out is returned as
+// `DrawingWarning`s.
 // Reading is delegated to SwiftDXF, which is validated bit-exact against the ezdxf reference reader.
 
 import Foundation
@@ -51,8 +53,13 @@ public enum DXFLoader {
     /// `drawing` is expected to have been read with ``shapeReadOptions``; the warnings are
     /// `DrawingLoader`'s for such a read, and then a `.noEdges` warning for each type and layer of
     /// entity that was read and has no edges here, and a `.degenerate` or `.notBuilt` one for
-    /// each drawable entity, segment or piece that made none.
-    static func shapes(of drawing: DXF.Drawing) -> ShapeLoadResult {
+    /// each drawable entity, segment or piece that made none, and for each ellipse or spline built
+    /// as fitted lines and arcs because OCCT would not build its curve.
+    ///
+    /// `curves` makes the edges of an ellipse or a spline; a test gives it one that fails.
+    static func shapes(
+        of drawing: DXF.Drawing, curves: CurveMaker = DXFLoader.trueEdges
+    ) -> ShapeLoadResult {
         var shapes: [Shape] = []
         var noEdges = NoEdgeTally()
         var dropped = DroppedTally()
@@ -71,18 +78,27 @@ public enum DXFLoader {
             }
         }
 
-        /// Keeps the lines and arcs an ellipse or a spline is fitted to.
-        func keepFit(of entity: DXF.Entity, type: String, layer: String) {
-            // Lines and circular arcs within `tolerance`, the fit SwiftDXF's contour layer makes,
-            // so a spline that is really a line or an arc is one edge of that kind and an
-            // ellipse has a stated tolerance in place of a fixed number of chords (#75). A JWW's
-            // elliptical arcs come here too, as SwiftJWW writes them as ELLIPSE.
-            let pieces = entity.fitted(tolerance: tolerance)?.pieces ?? []
-            if pieces.isEmpty {
-                dropped.add(.noFit, type: type, layer: layer)
-            }
-            for piece in pieces {
-                keep(edge(for: piece.segment), type: type, layer: layer, unit: .pieces)
+        /// Keeps the edges of an ellipse or a spline: its own curve, or where OCCT will not build
+        /// that, the lines and arcs it is fitted to, counted so that the approximation is told.
+        func keepCurve(of entity: DXF.Entity, type: String, layer: String) {
+            switch curves(entity, tolerance) {
+            case .edges(let edges):
+                shapes.append(contentsOf: edges)
+            case .noSize:
+                dropped.add(.noSize, type: type, layer: layer)
+            case .notBuilt:
+                // Lines and circular arcs within `tolerance`, the fit SwiftDXF's contour layer
+                // makes (#75). A JWW's elliptical arcs come here too, as SwiftJWW writes them as
+                // ELLIPSE.
+                let pieces = entity.fitted(tolerance: tolerance)?.pieces ?? []
+                if pieces.isEmpty {
+                    dropped.add(.noFit, type: type, layer: layer)
+                    return
+                }
+                dropped.add(.fitted, type: type, layer: layer)
+                for piece in pieces {
+                    keep(edge(for: piece.segment), type: type, layer: layer, unit: .pieces)
+                }
             }
         }
 
@@ -150,10 +166,10 @@ public enum DXFLoader {
                 }
 
             case .ellipse(_, _, _, _, _, let layer, _):
-                keepFit(of: entity, type: "ELLIPSE", layer: layer)
+                keepCurve(of: entity, type: "ELLIPSE", layer: layer)
 
             case .spline(let spline):
-                keepFit(of: entity, type: "SPLINE", layer: spline.layer)
+                keepCurve(of: entity, type: "SPLINE", layer: spline.layer)
 
             case .text, .dimension, .hatch, .leader, .tolerance, .solid, .wipeout, .face3D:
                 // Annotation (text, dimension, leader, tolerance frame), fill (hatch, solid), mask
