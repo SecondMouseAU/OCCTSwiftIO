@@ -19,9 +19,9 @@ alters a result, so that a lower version no longer passes.
   each line's far end, where 0.7.0 gave its arrow points on the dimension line. An end keeps its
   arrow point where its extension line is not clear. This is a change in what
   `Options.recoversDimensions` gives for a DXF or a DWG. `measurement`, `defPoint`, `textPosition`,
-  `rotation`, `kind` and `pieces` are as before, so a caller that took the dimension line to run
-  from `defPoint2` to `defPoint3` should take it through `defPoint`, along `rotation` (`.linear`)
-  or parallel to that pair (`.aligned`). A JWW's dimensions are SwiftJWW's and are not changed.
+  `rotation`, `kind` and `pieces` are as before. SwiftDXF advises a caller that took the dimension
+  line to run from `defPoint2` to `defPoint3` to take it through `defPoint`, along `rotation`
+  (`.linear`) or parallel to that pair (`.aligned`). A JWW's dimensions are SwiftJWW's and are not changed.
 - **OCCTSwiftPDF 0.3.0: a PDF reads as before, but for which layers are off.** `DrawingLoader` reads
   a page with `page.drawing()`, which 0.3.0 does not change. One change that its release notes do
   not list is in the source: a default configuration that says `/BaseState /OFF`, which OCCTSwiftPDF

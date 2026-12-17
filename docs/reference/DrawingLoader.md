@@ -336,9 +336,10 @@ result.inferredScale         // 50: every group with a scale agrees on it
   (SwiftDXF 0.7.1, [SwiftDXF#59](https://github.com/SecondMouseAU/SwiftDXF/issues/59)), as far as
   each line's far end, where 0.7.0 gave its arrow points on the dimension line. An end keeps its
   arrow point where its extension line is not clear (SwiftDXF's README lists the conditions).
-  `measurement`, `defPoint`, `textPosition`, `rotation` and `kind` are as before, so take the
-  dimension line through `defPoint`, along `rotation` (`.linear`) or parallel to that pair
-  (`.aligned`), and not from `defPoint2` to `defPoint3`. The arrow points are the pieces of kind `arrowPoint`.
+  `measurement`, `defPoint`, `textPosition`, `rotation` and `kind` are as before. SwiftDXF's advice
+  is to take the dimension line through `defPoint`, along `rotation` (`.linear`) or parallel to
+  that pair (`.aligned`), and not from `defPoint2` to `defPoint3`; this package does not work out
+  the line itself. The arrow points are the pieces of kind `arrowPoint`.
 - **Each of a DXF's pieces has a kind, and it is SwiftDXF's role**
   ([#111](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/111), SwiftDXF 0.7.0).
   `pieceKinds[i]` is the kind of `pieceIdentities[i]`, mapped one to one from SwiftDXF's

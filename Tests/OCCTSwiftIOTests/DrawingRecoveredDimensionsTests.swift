@@ -117,7 +117,10 @@ struct DrawingRecoveredDimensionsTests {
         for ((_, dimension), expected) in zip(found, [[0.0, 20.0], [20.0, 50.0], [50.0, 65.0]]) {
             if let second = dimension.defPoint2, let third = dimension.defPoint3 {
                 let points = [second, third]
-                #expect(points.map(\.x).sorted() == expected)
+                let xs = points.map(\.x).sorted()
+                #expect(
+                    xs.count == 2 && abs(xs[0] - expected[0]) < 1e-9
+                        && abs(xs[1] - expected[1]) < 1e-9)
                 #expect(points.allSatisfy { abs($0.y) < 1e-9 })
             } else {
                 Issue.record("the rebuilt dimension lacks a second or a third definition point")
