@@ -229,6 +229,7 @@ struct DrawingLoaderPDFTests {
         #expect(abs(center.y - 300 * Self.mm) < 0.001)
         #expect(abs(radius - 40 * Self.mm) < Self.bezierCircle * 40 * Self.mm)
         // OCCTSwiftPDF marks what it recovered: a fit, not a circle the page drew.
+        #expect(!result.drawing.identities.isEmpty)
         #expect(result.drawing.identities.allSatisfy { $0.id.hasSuffix(":FITTED") })
         #expect(result.warnings.map(\.kind) == [.scaleNotStated])
     }
@@ -258,6 +259,7 @@ struct DrawingLoaderPDFTests {
         let result = try Self.read(
             PDFFixture(pages: [PDFFixture.sCurve(from: (100, 300), to: (400, 300))]))
         #expect(Self.counts(result.drawing) == ["SPLINE": 1])
+        #expect(!result.drawing.identities.isEmpty)
         #expect(result.drawing.identities.allSatisfy { !$0.id.hasSuffix(":FITTED") })
     }
 

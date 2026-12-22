@@ -132,7 +132,11 @@ extension DXFLoader {
         else { return nil }
         guard spline.isClosed else { return [edge] }
         let (start, end) = (curve.startPoint, curve.endPoint)
-        // OCCT treats points nearer than 1e-7 as one, and makes no edge between them.
+        // OCCT treats points nearer than 1e-7 (its Precision::Confusion) as one, and makes no edge
+        // between them. The bound is OCCT's own and stays absolute, not the drawing's fit
+        // tolerance: a closing line over a smaller gap is what makes the ends meet exactly, and
+        // the shapes path only collects its edges in a compound, without joining their ends, so a
+        // larger bound would leave a closed spline open by up to that much.
         guard hypot(end.x - start.x, end.y - start.y) > 1e-7 else { return [edge] }
         guard
             let closing = PlanarEdge.line(
@@ -149,7 +153,7 @@ extension DXFLoader {
     private static func interpolatedEdges(_ spline: DXF.Spline) -> [Shape]? {
         var points: [DXF.Point] = []
         for point in spline.fitPoints where point.x.isFinite && point.y.isFinite {
-            // OCCT asks for points more than 1e-6 apart.
+            // OCCT asks for points more than 1e-6 apart, an absolute limit of its own.
             if let last = points.last, hypot(point.x - last.x, point.y - last.y) <= 1e-6 {
                 continue
             }
