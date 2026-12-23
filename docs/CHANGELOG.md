@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased (v2.8.0)
+## v2.8.0 (2026-12-23)
 
 What a drawing holds now reaches OCCT as the geometry it is. An ellipse is an ellipse edge, a
 spline is a B-spline edge, and a circle, arc, ellipse or smooth curve a PDF drew as Bezier curves
