@@ -22,18 +22,17 @@ struct PairFixture: Sendable, CustomTestStringConvertible {
     var dxf: URL { folder.appendingPathComponent("drawing.dxf") }
     var pdf: URL { folder.appendingPathComponent("\(producer).pdf") }
 
-    /// The part of the generator's manifest kept with a PDF.
+    /// The part of the generator's manifest the registration needs.
     private struct Manifest: Decodable {
-        struct Paper: Decodable {
-            let widthMM: Double
-            let heightMM: Double
-            let pdfPageSizePt: [Double]
-        }
         struct Producer: Decodable {
             let pointsPerMillimetre: Double
         }
-        let paper: Paper
         let producer: Producer
+    }
+
+    /// A manifest whose points to the millimetre cannot register a page.
+    struct UnusableScale: Error {
+        let pointsPerMillimetre: Double
     }
 
     /// What multiplies a position `DrawingLoader` gives for the PDF to put it on the DXF's sheet.
@@ -46,7 +45,9 @@ struct PairFixture: Sendable, CustomTestStringConvertible {
     func sheetScale() throws -> Double {
         let url = folder.appendingPathComponent("\(producer).json")
         let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url))
-        return (72 / 25.4) / manifest.producer.pointsPerMillimetre
+        let points = manifest.producer.pointsPerMillimetre
+        guard points.isFinite, points > 0 else { throw UnusableScale(pointsPerMillimetre: points) }
+        return (72 / 25.4) / points
     }
 
     /// The edges of the DXF, as the shapes path builds them.
@@ -63,14 +64,63 @@ struct PairFixture: Sendable, CustomTestStringConvertible {
 /// The edges of one drawing's compound.
 struct PairEdges {
     let edges: [PairEdge]
-    /// The edges OCCT gave no curve for, which a test expects to be none.
+    /// The edges of the compound that are not in `edges`, because OCCT gave no edge or no curve
+    /// for them, which a test expects to be none.
     let untyped: Int
+    /// What the shapes path says it read and could not build as it is: the entities, segments and
+    /// pieces of its `.degenerate` and `.notBuilt` warnings, which a test expects to be none.
+    let unbuilt: Int
+    /// The messages of those warnings.
+    let unbuiltNotes: [String]
 
     init(of drawing: DXF.Drawing, scale: Double = 1) {
         let result = DXFLoader.shapes(of: drawing)
-        let all = result.shapes.first?.subShapes(ofType: .edge).compactMap { Edge($0) } ?? []
-        edges = all.compactMap { PairEdge($0, scale: scale) }
-        untyped = all.count - edges.count
+        let shapes = result.shapes.first?.subShapes(ofType: .edge) ?? []
+        edges = shapes.compactMap { Edge($0) }.compactMap { PairEdge($0, scale: scale) }
+        untyped = shapes.count - edges.count
+        let told = result.warnings.filter { $0.kind == .degenerate || $0.kind == .notBuilt }
+        unbuilt = told.reduce(0) { $0 + $1.count }
+        unbuiltNotes = told.map(\.message)
+    }
+
+    /// An edge of this drawing that the other does not hold along its whole length.
+    struct Unheld: CustomStringConvertible {
+        let kind: PairEdge.Kind
+        let length: Double
+        let middle: SIMD2<Double>
+        /// How far its worst place is from the other drawing; infinity where it is more than
+        /// 10 mm, or where the edge gives no points.
+        let gap: Double
+
+        var description: String {
+            String(
+                format: "%@ of %.3f mm about (%.2f, %.2f), %.3f mm off", kind.rawValue, length,
+                middle.x, middle.y, gap)
+        }
+    }
+
+    /// The edges of this drawing with a place farther than `tolerance` from every edge of
+    /// `other`: both ends of each edge and 16 points between them are asked.
+    ///
+    /// An edge that gives no points is one of them.
+    func unheld(by other: PairEdges, within tolerance: Double) -> [Unheld] {
+        edges.compactMap { edge in
+            let middle = (edge.start + edge.end) / 2
+            guard let points = edge.probes(16) else {
+                return Unheld(kind: edge.kind, length: edge.length, middle: middle, gap: .infinity)
+            }
+            func gap(_ point: SIMD2<Double>, limit: Double) -> Double {
+                other.edges.reduce(Double.infinity) {
+                    $0 <= tolerance ? $0 : min($0, $1.distance(to: point, limit: limit))
+                }
+            }
+            guard points.contains(where: { gap($0, limit: tolerance) > tolerance }) else {
+                return nil
+            }
+            // Measured again with a wide limit, to say how far off the edge is.
+            let worst = points.map { gap($0, limit: 10) }.max() ?? .infinity
+            return Unheld(kind: edge.kind, length: edge.length, middle: middle, gap: worst)
+        }
     }
 
     func all(_ kinds: PairEdge.Kind...) -> [PairEdge] {
@@ -101,8 +151,8 @@ struct PairEdges {
     /// `other` that is what `holding` asks and passes within `tolerance` of the place.
     ///
     /// Each edge is sampled at 16 points evenly spaced in its parameter, and counts for its length
-    /// times the share of its points that are held. `nil` where this drawing has no edge of
-    /// `kinds`, so that a test cannot pass on nothing.
+    /// times the share of its points that are held; a point OCCT does not give is not held.
+    /// `nil` where this drawing has no edge of `kinds`, so that a test cannot pass on nothing.
     func share(
         of kinds: [PairEdge.Kind], heldBy other: PairEdges, as holding: Holding = .sameCurve,
         within tolerance: Double
@@ -119,13 +169,12 @@ struct PairEdges {
             case .anything:
                 candidates = other.edges
             }
-            let points = edge.samples(16)
-            guard !points.isEmpty else { continue }
-            let hits = points.count { point in
+            let asked = 16
+            let hits = edge.samples(asked).count { point in
                 candidates.contains { $0.distance(to: point, limit: tolerance) <= tolerance }
             }
             total += edge.length
-            found += edge.length * Double(hits) / Double(points.count)
+            found += edge.length * Double(hits) / Double(asked)
         }
         return total > 0 ? found / total : nil
     }

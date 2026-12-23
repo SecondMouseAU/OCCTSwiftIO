@@ -112,9 +112,11 @@ struct PairEdge {
         }
     }
 
-    /// The point half way along the edge's parameter.
-    var middle: SIMD2<Double>? {
-        edge.point(at: (first + last) / 2).map { SIMD2($0.x, $0.y) * scale }
+    /// The two ends of the edge and `count` points between them, or `nil` where OCCT gives no
+    /// point for one of them: the places a check of the whole edge asks about.
+    func probes(_ count: Int) -> [SIMD2<Double>]? {
+        let inner = samples(count)
+        return inner.count == count ? [start] + inner + [end] : nil
     }
 
     /// The distance from `point` to the edge, or infinity where it is farther than `limit` from the

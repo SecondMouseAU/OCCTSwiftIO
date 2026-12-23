@@ -11,7 +11,7 @@ a lofted shape, a cylinder with a cross hole), so no file here is a third party'
 ```
 <solid>-<sheet>/drawing.dxf       the drawing, A3, in millimetres on the sheet
 <solid>-<sheet>/<producer>.pdf    the same sheet, written by that producer
-<solid>-<sheet>/<producer>.json   the part of the pair's manifest the test reads
+<solid>-<sheet>/<producer>.json   part of the pair's manifest; the test reads pointsPerMillimetre
 ```
 
 A sheet named `first-std-plain` is the three standard views in first angle with no dimensions;
@@ -60,7 +60,7 @@ The PDF's edges, as measured with OCCTSwiftPDF 0.4.0, the floor of this package:
 The share of the DXF's length, by kind, that the PDF holds as the same curve within 0.05 mm (a
 circle or an ellipse with the same centre and size, a spline as a spline), and in the last column
 the share of all its curves that is a curve of any kind in the PDF and not chords. The test's
-floors are two to three hundredths under these.
+floors are under these by 0.01 where the share is 1.000 and by 0.02 to 0.035 elsewhere.
 
 | Pair | Arcs | Elliptical arcs | Splines | Curves that stay curves |
 | --- | --- | --- | --- | --- |
@@ -76,14 +76,29 @@ floors are two to three hundredths under these.
 
 Lines, whole circles and whole ellipses are exact on every pair: each line of the DXF is a line,
 and each whole circle or ellipse is one such edge with its centre within 0.0004 mm and its radius
-or semi-axes within 0.02 %. Every edge of either drawing lies within 0.05 mm of an edge of the
-other on every pair, so nothing is missing and nothing is added; what the shares measure is the
-type.
+or semi-axes within 0.02 %. The match is one to one: no edge of the PDF answers for two of the
+DXF.
+
+On every pair each edge of either drawing lies within 0.05 mm of an edge of the other at its two
+ends and at 16 points between them, and the test asks that of every edge, both ways. So no edge is
+missing or added, and none is cut short or run long by more than 0.05 mm; a difference between
+two of those 18 places on one edge is not seen, and neither is an edge that lies wholly within
+0.05 mm of other edges (one shorter than that, or one drawn over another): with the shortest edge
+taken out of each PDF the test failed on four pairs, for an edge of 0.57 mm and more, and passed
+on five. What the shares measure is the type.
+
+One PDF draws something that is no edge: `lofted-freeform` / `occtswift-0.01` repeats a point 19
+times, so it has 19 chords of no length. The shapes path leaves them out and says so in a
+`.degenerate` warning, and the test expects that count for that pair and none of `.degenerate` or
+`.notBuilt` for any other file.
 
 A low spline share does not always mean chords. The DXF of `revolved-spline` holds the outlines of
 its top view as splines, and they are circles: the PDF gives four more whole circles there than the
-DXF has, at the same centre, and those count against the spline share. On `lofted-freeform` four
-arcs of the DXF that make one circle of radius 22 are one whole circle in the PDF.
+DXF has from `coregraphics` and three more from `occtswift-0.01`, at the same centre, and those
+count against the spline share. On `lofted-freeform` four arcs of the DXF that make one circle of
+radius 22 are one whole circle in the PDF from `coregraphics`. Those eight are all the whole
+circles a PDF has beyond its DXF's, and the test holds each pair to its number; no PDF has a whole
+ellipse its DXF has not.
 
 ## What fails without the typed recovery
 

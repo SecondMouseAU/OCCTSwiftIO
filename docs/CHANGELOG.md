@@ -112,8 +112,10 @@ exposed. It now only decides which splines are exactly a line or an arc, and siz
 
 **What was checked.** Run serially against OCCTSwiftPDF 0.4.0, `OCCTSwiftIOTests` is 286 tests in
 28 suites and `MeshIOTests` 20 in 3, all passing (259 and 20 before; 279 in 27 suites before
-`SyntheticPairEdgeTests`, whose seven tests are the ones that need 0.4.0: the other 279 pass on
-0.4.0 with no change to them). Real drawings (26 files under `dwg-samples`,
+`SyntheticPairEdgeTests`; the other 279 pass on 0.4.0 with no change to them. Of its seven tests,
+four need 0.4.0 and failed on 0.3.0: whole circles and ellipses, the same-curve shares, curves
+that stay curves, and the spline limit. The test of the DXF alone and the test of lines passed on
+0.3.0, as did the test of places in the form it then had, a share of length). Real drawings (26 files under `dwg-samples`,
 `external-dxf-library`, `McMaster`, `librecad-parts`, `railway`, `curated` and `simple`, and 211 JWW
 and DXF files) were read by the old fit and the new edges and compared: no entity fell back, the
 `.degenerate` counts are identical, and over the files in `dwg-samples`, `McMaster`, `tecs-pairs`
@@ -143,7 +145,10 @@ entities and the PDF of the same sheet from a producer of Bezier curves (CoreGra
 of chords, through `DrawingLoader` and the shapes path, and compares the edges by OCCT's curve
 type and by centre, radius, semi-axes and place on the sheet. Every line is a line, every whole
 circle and whole ellipse of the DXF is one such edge of the PDF with its centre within 0.002 mm
-and its size within 0.03 %, and every edge of either drawing lies within 0.05 mm of the other.
+and its size within 0.03 %, one to one, and each edge of either drawing lies within 0.05 mm of
+an edge of the other at its two ends and at 16 points between them (asked of every edge, both
+ways, so none is missing, added, cut short or run long by more than that; one PDF's 19 chords of
+no length, where the file repeats a point, are counted and expected).
 Arcs, elliptical arcs and splines are held to floors a little under what was measured, which
 `Fixtures/Pairs/README.md` lists (arcs 0.58 to 1.00 of the DXF's length, elliptical arcs 0.85 to
 0.96, splines 0.16 to 0.66). The ellipse and spline floors are what OCCTSwiftPDF 0.4.0 recovers,

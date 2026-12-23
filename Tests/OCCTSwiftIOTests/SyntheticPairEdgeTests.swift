@@ -35,6 +35,12 @@ struct SyntheticPairEdgeTests {
         let curved: Double
         /// The most B-spline edges the PDF may have, for a producer that draws Bezier curves.
         let splines: Int?
+        /// The whole circles the PDF has and the DXF has not: outlines the DXF holds as splines
+        /// or as several arcs, which are one circle.
+        var extraCircles = 0
+        /// The chords of no length the PDF draws, which the shapes path says it did not build:
+        /// the file repeats a point.
+        var zeroLength = 0
 
         var testDescription: String { pair.testDescription }
     }
@@ -60,8 +66,8 @@ struct SyntheticPairEdgeTests {
 
     /// The pairs, with their floors and limits.
     ///
-    /// The measured shares and counts are in `Fixtures/Pairs/README.md`. Each floor here is two to
-    /// three hundredths under its share. A spline limit is a quarter over the count measured, and
+    /// The measured shares and counts are in `Fixtures/Pairs/README.md`. Each floor here is under
+    /// its share by 0.01 where the share is 1.000 and by 0.02 to 0.035 elsewhere. A spline limit is a quarter over the count measured, and
     /// under a third of what the same page gives with one spline for each Bezier curve (13, 26,
     /// 281, 94 and 116, in the order of the cases).
     static let cases: [Case] = [
@@ -86,21 +92,21 @@ struct SyntheticPairEdgeTests {
         Case(
             pair: PairFixture(drawing: "revolved-spline-first-std-plain", producer: "coregraphics"),
             chords: false, dxf: [.line: 30, .circle: 4, .ellipse: 2, .spline: 16],
-            floors: [.spline: 0.37], curved: 0.99, splines: 55),
+            floors: [.spline: 0.37], curved: 0.99, splines: 55, extraCircles: 4),
         Case(
             pair: PairFixture(
                 drawing: "revolved-spline-first-std-plain", producer: "occtswift-0.01"),
             chords: true, dxf: [.line: 30, .circle: 4, .ellipse: 2, .spline: 16],
-            floors: [.spline: 0.13], curved: 0.65, splines: nil),
+            floors: [.spline: 0.13], curved: 0.65, splines: nil, extraCircles: 3),
         Case(
             pair: PairFixture(drawing: "lofted-freeform-first-std-plain", producer: "coregraphics"),
             chords: false, dxf: [.line: 34, .circle: 2, .arc: 4, .spline: 18],
-            floors: [.arc: 0.97, .spline: 0.52], curved: 0.99, splines: 21),
+            floors: [.arc: 0.97, .spline: 0.52], curved: 0.99, splines: 21, extraCircles: 1),
         Case(
             pair: PairFixture(
                 drawing: "lofted-freeform-first-std-plain", producer: "occtswift-0.01"),
             chords: true, dxf: [.line: 34, .circle: 2, .arc: 4, .spline: 18],
-            floors: [.arc: 0.55, .spline: 0.24], curved: 0.66, splines: nil),
+            floors: [.arc: 0.55, .spline: 0.24], curved: 0.66, splines: nil, zeroLength: 19),
         Case(
             pair: PairFixture(drawing: "cylinder-cross-hole-oblique-plain", producer: "cairo"),
             chords: false, dxf: [.line: 28, .circle: 2, .ellipticalArc: 12, .spline: 12],
@@ -114,6 +120,7 @@ struct SyntheticPairEdgeTests {
         let dxf = try item.pair.dxfEdges()
         #expect(dxf.counts == item.dxf)
         #expect(dxf.untyped == 0)
+        #expect(dxf.unbuilt == 0, "\(dxf.unbuiltNotes)")
         // Every curve a consumer can be given is forced by one pair or another.
         let forced = Set(Self.cases.flatMap { $0.dxf.keys })
         #expect(forced == Set(Self.curves + [.line]))
@@ -126,16 +133,15 @@ struct SyntheticPairEdgeTests {
         let dxf = try item.pair.dxfEdges()
         let pdf = try item.pair.pdfEdges()
         #expect(pdf.untyped == 0)
+        #expect(pdf.unbuilt == item.zeroLength, "\(pdf.unbuiltNotes)")
         #expect(pdf.count(.other) == 0)
-        let all = PairEdge.Kind.allCases
-        let missing = dxf.share(of: all, heldBy: pdf, as: .anything, within: Self.tolerance)
-        let stray = pdf.share(of: all, heldBy: dxf, as: .anything, within: Self.tolerance)
-        if let missing, let stray {
-            #expect(missing >= 0.999, "the share of the DXF's edges that the PDF has")
-            #expect(stray >= 0.999, "the share of the PDF's edges that the DXF has")
-        } else {
-            Issue.record("a drawing with no edges")
-        }
+        #expect(dxf.edges.count >= 28)
+        #expect(pdf.edges.count >= 28)
+        // Each edge whole: its two ends and 16 points between them.
+        let missing = dxf.unheld(by: pdf, within: Self.tolerance)
+        let stray = pdf.unheld(by: dxf, within: Self.tolerance)
+        #expect(missing.isEmpty, "edges of the DXF the PDF does not have: \(missing)")
+        #expect(stray.isEmpty, "edges of the PDF the DXF does not have: \(stray)")
     }
 
     @Test(
@@ -167,19 +173,29 @@ struct SyntheticPairEdgeTests {
         let wholes = dxf.all(.circle, .ellipse)
         #expect(wholes.count == item.dxf[.circle, default: 0] + item.dxf[.ellipse, default: 0])
         #expect(wholes.count >= 2)
+        // One to one: an edge of the PDF answers for one edge of the DXF only.
+        var taken = Set<Int>()
         for whole in wholes {
             guard let size = whole.size, let centre = whole.centre else {
                 Issue.record("a whole \(whole.kind) of the DXF has no centre or size")
                 continue
             }
-            let same = pdf.all(whole.kind).filter {
-                whole.hasCarrier(
-                    of: $0, centre: Self.centreTolerance, size: Self.sizeTolerance * size)
+            let same = pdf.edges.indices.filter {
+                pdf.edges[$0].kind == whole.kind
+                    && whole.hasCarrier(
+                        of: pdf.edges[$0], centre: Self.centreTolerance,
+                        size: Self.sizeTolerance * size)
             }
             #expect(
                 same.count == 1,
                 "the \(whole.kind) at \(centre) of size \(size) is \(same.count) edges of the PDF")
+            if let index = same.first {
+                #expect(taken.insert(index).inserted, "one edge of the PDF for two of the DXF")
+            }
         }
+        // What the PDF has whole beyond those: no ellipse, and the circles the case names.
+        #expect(pdf.count(.ellipse) == dxf.count(.ellipse))
+        #expect(pdf.count(.circle) == dxf.count(.circle) + item.extraCircles)
     }
 
     @Test(
