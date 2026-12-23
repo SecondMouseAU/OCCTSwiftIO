@@ -115,10 +115,14 @@ struct DXFContourTests {
         #expect(shape.subShapes(ofType: .edge).count == 7)
     }
 
-    @Test func legacyLoadFlattensSplines() throws {
+    /// The fixture is one spline and the line that closes it: two edges, the spline one B-spline
+    /// (it was flattened to chords, and then fitted to arcs, before the typed edges).
+    @Test func legacyLoadKeepsSplines() throws {
         let result = try DXFLoader.load(from: Self.fixture("spline"))
         let shape = try #require(result.shapes.first)
         #expect(shape.subShapes(ofType: .face).isEmpty)
-        #expect(shape.subShapes(ofType: .edge).count > 2)
+        let edges = shape.subShapes(ofType: .edge).compactMap { Edge($0) }
+        #expect(edges.count == 2)
+        #expect(edges.filter { $0.curveType == .bsplineCurve }.count == 1)
     }
 }

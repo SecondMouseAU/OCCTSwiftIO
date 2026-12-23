@@ -4,7 +4,7 @@ title: PDF drawings in DrawingLoader
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO/blob/main/Sources/OCCTSwiftIO/Drawing/DrawingLoader%2BPDF.swift
 tags: [pdf, drawing, import]
 description: How DrawingLoader reads a page of a vector PDF, what it refuses, and what to keep in mind when changing it.
-timestamp: 2026-12-08
+timestamp: 2026-12-18
 ---
 
 # PDF drawings
@@ -15,7 +15,10 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 
 `DrawingLoader+PDF.swift` reads it with
 [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.3.0"`; `@_exported`, so
-`PDF.Error` can be named) and `page.drawing()`, never `fittedDrawing()`: a circle is `.spline`s.
+`PDF.Error` can be named) and `page.fittedDrawing().drawing` with its default fitting, so that a
+circle or arc drawn as Bezier curves or short lines is a `.circle` or an `.arc` (its identity's
+locator ends in `:FITTED`) and not `.spline`s or chords. What fits no circle is `page.drawing()`'s
+splines and lines. The options are OCCTSwiftPDF's to change, not passed on from here.
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
 an image, else page 1. `pdfPage: N` is one `PDF.read(contentsOf:pages: [N])`, which gives the page
 and `pageCount` and interprets no other page (a number outside the file gives no page, so

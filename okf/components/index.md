@@ -72,7 +72,9 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     `DrawingWarning`s `DrawingLoader` gives, and a `.noEdges` warning for each type and layer of
     entity it read and made no edge of (text, dimensions, hatches, leaders, tolerance frames, solid
     fills, wipeouts, 3D faces), and `.degenerate` and `.notBuilt` warnings for geometry that made
-    none (no size; OCCT would not build it); use `DrawingLoader` for the entities.
+    none (no size; OCCT would not build it) or that is in the compound only as fitted lines and
+    arcs (an ellipse or spline OCCT would not build as its own curve). An ellipse is an ellipse
+    edge and a spline a B-spline edge; use `DrawingLoader` for the entities.
   - `DirectoryWatcher`: kqueue-backed file/directory create/modify notifications, on macOS and iOS
     (`#if canImport(Darwin)`, #98; compiled for iOS, not run there; see
     [platforms](../references/platforms.md)). Ignores dotfile writes; starts cleanly on a

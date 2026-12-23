@@ -4,6 +4,109 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased (v2.8.0)
+
+What a drawing holds now reaches OCCT as the geometry it is. An ellipse is an ellipse edge, a
+spline is a B-spline edge, and a circle or arc a PDF drew as Bezier curves is a `.circle` or an
+`.arc` in `DrawingLoader`'s entities, where each was lines and circular arcs fitted to the curve,
+or splines. No signature changes and no enum gains a case. What a caller of `ShapeLoader`, of
+`DXFLoader.load`, of `DWGLoader`, of `JWWLoader` or of `DrawingLoader` on a PDF gets does change,
+and what changes is listed first.
+
+**Callers of the shapes path (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`) will
+notice:**
+
+- **An `ELLIPSE` is one ellipse edge** (`Edge.curveType == .ellipse`), with the major axis and
+  parameter range the drawing gives it, where it was lines and circular arcs fitted within a
+  tolerance. A JWW writes an elliptical arc as an `ELLIPSE`, and it is one ellipse arc edge, with
+  its end points where the DXF says. A ratio of 1 is a circle edge, and a circle drawn as an
+  ellipse is one circle edge where it was two half-turn arcs.
+- **A `SPLINE` with control points is one B-spline edge** (`.bsplineCurve`) of its control points,
+  knots, degree and weights, where it was lines and arcs within a tolerance, so a drawing with
+  many splines has fewer edges: 7021N13, the drawing #75 was measured on, has 465 splines and went
+  from 4,767 edges to 4,376, each spline one edge (435 B-spline edges, 30 that are exactly a line or
+  an arc). Over 26 DXF and DWG files with 1,841 splines and 349 ellipses the compound went from
+  57,202 edges to 56,194, and over 211 JWW and DXF files with 3,066 ellipses from 1,130,878 to
+  1,127,846. The edge is within SwiftDXF's own evaluation of the spline, `DXF.Spline.point(at:)`,
+  to a billionth of the control polygon: the build is checked against it, at the ends and in the
+  middle of each span, and a spline that disagrees is a fallback (below). A spline with an
+  unclamped knot vector, such as AutoCAD writes a periodic spline with, has the range of its
+  knots from `knots[degree]` to `knots[n]`, as SwiftDXF gives it, and a closed periodic spline is
+  one closed edge.
+- **A spline that is exactly a line, one circle or one arc is still that edge** (what #75 kept),
+  and now a whole circle is one circle edge and an arc of more than a half turn is one arc edge,
+  where the fit gave pieces of at most a half turn.
+- **A spline of fit points alone** (a DWG of R2013 or later can hold one, with no control points)
+  is a B-spline through all of its fit points, which is OCCT's interpolation, a cubic that is
+  closed on itself when the spline is closed. SwiftDXF flattens such a spline as a Catmull-Rom
+  curve, so this differs from it between the fit points: by up to 49 of the old fit's tolerances
+  on `TS1.dwg` and 13 on `carriage.dwg`, the two sample drawings that have them (both pass through
+  every fit point). The file's end tangents are not read. `TS1.dwg` went from 45 edges to 17. Two
+  fit points are a line.
+- **A spline flagged closed whose curve does not end where it began** gets a line that closes it,
+  as SwiftDXF's fit and flattening already closed it, so the compound is one closed loop of edges.
+- **Where OCCT will not build the curve, or builds one that is not what SwiftDXF evaluates, the
+  entity is the #75 fit and a `.notBuilt` warning counts it:** `N SPLINE entities on layer L could
+  not be built by OCCT as the curve itself, so they are in the compound as lines and arcs fitted
+  to them` (and `ELLIPSE`). The count is of entities and the geometry is in the compound, which
+  `.notBuilt` did not say before, so its message and its documentation now do. No `Kind` was
+  added, because a new case breaks a consumer's exhaustive `switch`. OCCT 8.0.2 does refuse one
+  spline in a realistic form, a degree-2 spline whose interior knot repeats more than its degree
+  (knots `0 0 0 1 1 1 2 2 2`), and a test holds it. None of the 2,961 splines and
+  3,415 ellipses of the real drawings below fell back.
+- **`.degenerate` now means no size for an ellipse or a spline too:** an ellipse with no major
+  axis or no sweep, and a spline of one point or whose points are all the same, `have no size`,
+  where it was "a fit with no pieces". The counts did not change on those drawings.
+- **The contour layer is unchanged.** `DXFLoader.loadContours` chains and bounds faces with
+  SwiftDXF's lines and bulge arcs, so an ellipse or spline that bounds a face is still a fit of
+  lines and arcs there, within the tolerance in millimetres. A face bounded by a B-spline needs
+  a different path, which this does not add. The DXF, DWG and JWW loaders share
+  `DXFLoader.shapes(of:)` and agree: a JWW's ellipses are checked against the `ELLIPSE` entities
+  of the same drawing as `DrawingLoader` reads it.
+- **Speed.** The fit that decides whether a spline is exactly a line or a circle is still run for
+  every spline, as it was, and the build and its check are added: in a debug build 7021N13 reads
+  in 0.76 s where it read in 0.62 s, and the 211 JWW and DXF files in 3.1 s where they read in
+  3.0 s. A release build is not measured.
+
+The tolerance (one ten-thousandth of the drawing's diagonal, in the drawing's units) is still not
+exposed. It now only decides which splines are exactly a line or an arc, and sizes the fallback.
+
+**Callers of `DrawingLoader` on a PDF will notice:**
+
+- **A circle or arc drawn as Bezier curves, or as short lines, is a `.circle` or an `.arc`**, where
+  it was `.spline`s, usually four to a circle. `DrawingLoader` reads the page with OCCTSwiftPDF's
+  `fittedDrawing()` and its default fitting, where it read `drawing()`. The `bracket.pdf` fixture
+  is now `["LINE": 6, "POLYLINE": 2, "CIRCLE": 1, "TEXT": 1]`, the same entities as
+  `bracket.dxf`, where it was four splines for the circle. Each such entity's identity locator
+  ends in `:FITTED`, so what the page drew can be told from what was recovered; a curve that fits
+  no circle stays a `.spline`. The fitting options are OCCTSwiftPDF's and are not passed on, so a
+  change to its defaults is taken here.
+
+**What was checked.** Run serially, `OCCTSwiftIOTests` is 279 tests in 27 suites and `MeshIOTests`
+20 in 3, all passing (259 and 20 before). Real drawings (26 files under `dwg-samples`,
+`external-dxf-library`, `McMaster`, `librecad-parts`, `railway`, `curated` and `simple`, and 211 JWW
+and DXF files) were read by the old fit and the new edges and compared: no entity fell back, the
+`.degenerate` counts are identical, and over the files in `dwg-samples`, `McMaster`, `tecs-pairs`
+and the JWW folder the old fit lies within 0.6 of a tolerance of the new edge for every ellipse and
+every spline that has control points, as #75 measured. Existing tests that
+changed, and why:
+
+- `ShapeFitTests` asserted lines and arcs for an ellipse and a spline; it now asserts the curve
+  (25 tests: ellipse and ellipse arc edges, the swapped axes of a ratio above 1, a rational, a
+  clamped, an unclamped, a closed and a fit-point spline, a spline that is a line, an arc or a
+  circle, the fallback and its count, and the one spline OCCT refuses).
+- `PlanarEdgeCharacterizationTests` pinned an ellipse as the lines and arcs of the #75 fit (a
+  circle-ratio ellipse as two half arcs); it pins the ellipse edge, from the formula and, for a JWW, from the
+  `ELLIPSE` entities of the same drawing.
+- `ShapeDroppedWarningTests`: the `.degenerate` wording is "have no size", and the tally has the
+  new fallback entry.
+- `DXFContourTests.legacyLoadFlattensSplines` is `legacyLoadKeepsSplines`: the fixture's spline is one
+  B-spline edge, and with the line that closes it the legacy load has two edges, where it had more
+  than two, chords then arcs.
+- `DrawingLoaderPDFTests`: the paired DXF and the CoreGraphics writer expect a circle where they
+  expected four splines, and three tests are new (a circle of four Bezier curves, half of one, and
+  an S-shaped curve that stays a spline).
+
 ## v2.7.1 (2026-12-17)
 
 `Package.swift` asks SwiftDXF `from: "0.7.1"`, OCCTSwiftPDF `from: "0.3.0"` and OCCTSwift

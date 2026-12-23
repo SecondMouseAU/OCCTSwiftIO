@@ -244,9 +244,14 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
 ### What comes out
 
 - A stroked path is `.line` and `.polyline` entities for its straight runs and a degree-3 `.spline`
-  for each Bezier curve. **A PDF has no circle**: one is usually four splines.
-  `entity.fitted(tolerance:)` turns a spline into lines and arcs; OCCTSwiftPDF's
-  `fittedDrawing()`, which recovers whole circles, is not what `DrawingLoader` calls.
+  for each Bezier curve, except where a run of curves, or of short lines, is one circle or arc.
+  **A PDF has no circle**: one is drawn as four Bezier curves (or as chords), and `DrawingLoader`
+  reads the page with OCCTSwiftPDF's `fittedDrawing()` and its default fitting, which puts a `.circle`
+  or an `.arc` in place of the run it fits to within its tolerances. That entity's identity locator
+  ends in `:FITTED`, so a caller can tell a circle the page drew from one recovered. A curve that
+  fits no circle stays a `.spline`, and the fitting is OCCTSwiftPDF's to change (its options are
+  not exposed here). `ShapeLoader` has no PDF, so a PDF's circle and arc reach OCCT only through
+  the entities.
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
 - Each optional content group is a layer of its own, and content in no group is on layer `0`. A
@@ -656,8 +661,8 @@ in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, and `undecodedText` in 
 | `scaleNotStated` | A JWW layer group that holds part of the drawing states no usable scale, so it was read at drawn size. `layer` is the group's layer-name prefix (`0-`). Every PDF read has one, with no `layer`: no scale is read from a PDF, so it is at the size of the sheet. |
 | `mixedScales` | The layer groups have different scales. For a JWW, each is at its own full size. For a DXF or a DWG read with `recoversDimensions`, their inferred scales disagree: each keeps its own, none is averaged and the drawing is not scaled. `count` is the number of different scales. |
 | `noEdges` | Entities were read but no edge comes of them, so `ShapeLoader` does not have them: `TEXT` (also `MTEXT` and an attribute's value), `DIMENSION`, `HATCH`, `LEADER`, `TOLERANCE`, `SOLID`, `WIPEOUT`, `3DFACE`, by `type` and `layer`. The shapes path only (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`): `DrawingLoader` gives the entities, so it never has one. An entity in an expanded block counts once for each reference. |
-| `degenerate` | Drawable geometry with no size made no edge, so `ShapeLoader` does not have it: a `LINE` with equal end points in x and y (z is not used), a `CIRCLE` or `ARC` with no positive radius, a polyline with no vertices (`POLYLINE`) or a segment between equal points (a closed polyline that repeats its first vertex is not counted), an `ELLIPSE` or `SPLINE` that SwiftDXF's fit gives no pieces for. By `type` and `layer`; `count` is entities, but segments of a polyline. The shapes path only. |
-| `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate); `count` is entities, segments of a polyline or pieces of a fit. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
+| `degenerate` | Drawable geometry with no size made no edge, so `ShapeLoader` does not have it: a `LINE` with equal end points in x and y (z is not used), a `CIRCLE` or `ARC` with no positive radius, a polyline with no vertices (`POLYLINE`) or a segment between equal points (a closed polyline that repeats its first vertex is not counted), an `ELLIPSE` with no major axis or no sweep, a `SPLINE` with no size (one point, or every point the same). By `type` and `layer`; `count` is entities, but segments of a polyline. The shapes path only. |
+| `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate); `count` is entities, segments of a polyline or pieces of a fit. An `ELLIPSE` or `SPLINE` whose own curve OCCT would not build (or built as something other than SwiftDXF evaluates) is **in the compound** as lines and circular arcs fitted to it, and counted here, `count` the entities, with a message that says so; a spline OCCT's B-spline refuses, such as one whose interior knot repeats more than its degree, is one. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
 | `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. A JWW has one per value. A DXF or a DWG has one per `layer` and reason, `count` the number of values ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)). Every value and its position are in `unexplainedDimensionValues`. |
 | `mixedPage` | A PDF page has images and a drawing together; the images are not read. `count` is the number of images, and the message says how much of the page they cover. |
 | `pagesNotRead` | A PDF has more pages than the one read; `count` is the number not read. |

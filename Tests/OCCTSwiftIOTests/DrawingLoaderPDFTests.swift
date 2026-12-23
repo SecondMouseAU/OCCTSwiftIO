@@ -142,29 +142,28 @@ struct DrawingLoaderPDFTests {
         let pdf = try DrawingLoader.read(from: Self.bracketPDF).drawing
         let dxf = try DrawingLoader.read(from: Self.bracketDXF).drawing
         #expect(Self.counts(dxf) == ["LINE": 6, "POLYLINE": 2, "CIRCLE": 1, "TEXT": 1])
-        // A PDF has no circle: the hole is the four Bezier curves it was drawn with, each a spline.
-        #expect(Self.counts(pdf) == ["LINE": 6, "POLYLINE": 2, "SPLINE": 4, "TEXT": 1])
-        for type in ["LINE", "POLYLINE", "TEXT"] {
-            #expect(Self.counts(pdf)[type] == Self.counts(dxf)[type], "\(type)")
-        }
+        // A PDF has no circle: the hole is the four Bezier curves it was drawn with, and
+        // OCCTSwiftPDF's recovery gives them back as the circle they are, so the two drawings
+        // hold the same entities.
+        #expect(Self.counts(pdf) == Self.counts(dxf))
         // The same places, to 0.001 mm, on the same layers.
         #expect(Self.straight(pdf) == Self.straight(dxf))
 
-        let hole = dxf.entities.compactMap {
-            if case .circle(let center, let radius, let layer, _) = $0 {
-                return (center, radius, layer)
-            }
-            return nil
-        }
-        let (center, radius, layer) = try #require(hole.first)
-        let curves = Self.splines(pdf)
-        #expect(curves.allSatisfy { $0.layer == layer })
-        for curve in curves {
-            for end in [curve.controlPoints.first, curve.controlPoints.last] {
-                let point = try #require(end)
-                #expect(abs(hypot(point.x - center.x, point.y - center.y) - radius) < 0.001)
+        func holes(_ drawing: DXF.Drawing) -> [(center: DXF.Point, radius: Double, layer: String)] {
+            drawing.entities.compactMap {
+                if case .circle(let center, let radius, let layer, _) = $0 {
+                    return (center, radius, layer)
+                }
+                return nil
             }
         }
+        let hole = try #require(holes(dxf).first)
+        let found = try #require(holes(pdf).first)
+        #expect(found.layer == hole.layer)
+        #expect(hypot(found.center.x - hole.center.x, found.center.y - hole.center.y) < 0.001)
+        // Four Bezier curves are a circle to 0.027% of its radius, and the fit takes the mean.
+        #expect(abs(found.radius - hole.radius) < Self.bezierCircle * hole.radius)
+        #expect(Self.splines(pdf).isEmpty)
     }
 
     @Test("a PDF that CoreGraphics writes of the same part has the same entities")
@@ -199,13 +198,69 @@ struct DrawingLoaderPDFTests {
         context.closePDF()
 
         let result = try DrawingLoader.read(from: url)
-        #expect(Self.counts(result.drawing) == ["LINE": 6, "POLYLINE": 2, "SPLINE": 4, "TEXT": 1])
+        #expect(Self.counts(result.drawing) == ["LINE": 6, "POLYLINE": 2, "CIRCLE": 1, "TEXT": 1])
         // CoreGraphics' PDF has no layers, so the layer names are left out of the comparison.
         func withoutLayers(_ drawing: DXF.Drawing) -> [String] {
             Self.straight(drawing).map { String($0.drop { $0 != " " }) }.sorted()
         }
         let dxf = try DrawingLoader.read(from: Self.bracketDXF).drawing
         #expect(withoutLayers(result.drawing) == withoutLayers(dxf))
+    }
+
+    // MARK: circles and arcs of curves
+
+    /// One point is this many millimetres.
+    private static let mm = 25.4 / 72
+
+    /// How far, as a fraction of its radius, a circle of Bezier curves lies from the circle: the
+    /// curves of a quarter turn are out by 0.027% at most.
+    private static let bezierCircle = 3e-4
+
+    @Test("a circle drawn as four Bezier curves is one CIRCLE, not four splines")
+    func circleOfCurves() throws {
+        let result = try Self.read(
+            PDFFixture(pages: [PDFFixture.circle(center: (300, 300), radius: 40)]))
+        #expect(Self.counts(result.drawing) == ["CIRCLE": 1])
+        guard case .circle(let center, let radius, _, _)? = result.drawing.entities.first else {
+            Issue.record("no circle")
+            return
+        }
+        #expect(abs(center.x - 300 * Self.mm) < 0.001)
+        #expect(abs(center.y - 300 * Self.mm) < 0.001)
+        #expect(abs(radius - 40 * Self.mm) < Self.bezierCircle * 40 * Self.mm)
+        // OCCTSwiftPDF marks what it recovered: a fit, not a circle the page drew.
+        #expect(!result.drawing.identities.isEmpty)
+        #expect(result.drawing.identities.allSatisfy { $0.id.hasSuffix(":FITTED") })
+        #expect(result.warnings.map(\.kind) == [.scaleNotStated])
+    }
+
+    @Test("half a circle of two Bezier curves is one ARC")
+    func arcOfCurves() throws {
+        let result = try Self.read(
+            PDFFixture(pages: [PDFFixture.halfCircle(center: (300, 300), radius: 40)]))
+        #expect(Self.counts(result.drawing) == ["ARC": 1])
+        guard
+            case .arc(let center, let radius, let start, let end, _, _)? =
+                result.drawing.entities.first
+        else {
+            Issue.record("no arc")
+            return
+        }
+        #expect(abs(center.x - 300 * Self.mm) < 0.001)
+        #expect(abs(center.y - 300 * Self.mm) < 0.001)
+        #expect(abs(radius - 40 * Self.mm) < Self.bezierCircle * 40 * Self.mm)
+        // The upper half, counter-clockwise from 0 to 180 degrees.
+        #expect(abs(start) < 0.01 || abs(start - 360) < 0.01)
+        #expect(abs(end - 180) < 0.01)
+    }
+
+    @Test("a curve that is no part of a circle stays a spline")
+    func curveStaysSpline() throws {
+        let result = try Self.read(
+            PDFFixture(pages: [PDFFixture.sCurve(from: (100, 300), to: (400, 300))]))
+        #expect(Self.counts(result.drawing) == ["SPLINE": 1])
+        #expect(!result.drawing.identities.isEmpty)
+        #expect(result.drawing.identities.allSatisfy { !$0.id.hasSuffix(":FITTED") })
     }
 
     // MARK: scans

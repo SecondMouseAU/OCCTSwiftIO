@@ -60,13 +60,54 @@ public struct ShapeLoadResult: @unchecked Sendable {
   format. It also carries one `.noEdges` warning for each type and layer of entity that was read and
   gives no edge, so is not in the compound: text, dimensions, hatches, leaders, tolerance frames,
   solid fills, wipeouts and 3D faces. Drawable geometry that makes none is `.degenerate` (no size:
-  a zero-length line, a zero-radius circle, a polyline with no vertices, a fit with no pieces) or
-  `.notBuilt` (OCCT would not build it). `DrawingLoader` gives none of the three; it returns the
-  entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
+  a zero-length line, a zero-radius circle, a polyline with no vertices, an ellipse with no axis or
+  sweep, a spline of one point) or `.notBuilt` (OCCT would not build it). `.notBuilt` also counts an
+  ellipse or a spline whose own curve OCCT would not build, which is in the compound as lines and
+  arcs fitted to it (see [Ellipses and splines](#ellipses-and-splines)). `DrawingLoader` gives none
+  of the three; it returns the entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
   the JWW warnings (a layer group with no scale, groups at different scales, dimension values no
   rebuilt dimension explains, strings that are not all CP932; see [DrawingLoader](DrawingLoader.md#jww),
   [#67](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/67)).
 - `shapes`: convenience accessor returning just the shapes.
+
+---
+
+### Ellipses and splines
+
+A DXF, DWG or JWW ellipse or spline is the curve it is in the compound, not lines and arcs
+fitted to it. The edges lie in the `Z = 0` plane, as every edge of this path does (z is not used).
+
+- **An `ELLIPSE`**, and the elliptical arc a JWW writes as one, is an ellipse edge with the major
+  axis it has: `center + major cos t + minor sin t`, counter-clockwise from the start parameter to
+  the end, through parameter 0 when the end is the smaller, and the whole ellipse when they are
+  equal or a turn apart. A ratio of 1 is a circle edge; a ratio above 1, which some writers emit,
+  is read with its axes turned, as SwiftDXF's reader does.
+- **A `SPLINE` with control points** is one B-spline edge of its control points, knots, degree and
+  weights (rational where the weights differ), over the parameter range `knots[degree]` to
+  `knots[n]`, which is the whole curve of a clamped knot vector and the middle of an unclamped one
+  such as AutoCAD writes a periodic spline with. Its data is repaired as `DXF.Spline.point(at:)`
+  repairs it (degree held to `1...n - 1`, an invalid knot vector or weights replaced), and the
+  edge is checked against `point(at:)` at the ends and in the middle of its knot spans, to a
+  billionth of the control polygon's extent. A closed periodic spline whose control points wrap is
+  one closed edge. A spline flagged closed whose curve does not end where it began gets a line
+  that closes it, as SwiftDXF closes it when it fits or flattens it.
+- **A `SPLINE` of fit points alone** is a B-spline through all of them (OCCT's interpolation: a
+  cubic through the points, closed on itself when the spline is closed). The file's end tangents
+  are not read, so a curve between the points can differ from the one a CAD program draws; two
+  fit points are a line. SwiftDXF flattens such a spline as a Catmull-Rom curve, which this does
+  not follow.
+- **A spline that is exactly a line or one circle** (SwiftDXF's `CurveFit.isExact`) is that edge,
+  as before: a line, a circular arc, or a whole circle (not the two half-turn arcs the fit
+  gives).
+- **Where OCCT will not build the curve** (or builds one that is not what SwiftDXF evaluates), the
+  entity is lines and circular arcs fitted within one ten-thousandth of the drawing's diagonal, in
+  the drawing's own units, as it was from #75 to this change, and a `.notBuilt` warning counts it:
+  `N SPLINE entities on layer L could not be built by OCCT as the curve itself, so they are in the
+  compound as lines and arcs fitted to them`. The count is of entities; nothing is approximated
+  without one. An ellipse or a spline with no size is `.degenerate`, as before.
+
+`loadContours` is unchanged: a face is bounded by lines and circular arcs, so its ellipses and
+splines are still fitted to them.
 
 ---
 

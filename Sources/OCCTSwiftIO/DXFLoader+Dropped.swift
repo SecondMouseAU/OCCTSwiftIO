@@ -2,8 +2,10 @@
 // OCCTSwiftIO
 //
 // What the shapes path could not make an edge of, though it is a drawable entity: geometry with no
-// size, and geometry OCCT or the curve fit would not turn into an edge. Counted as the loader goes,
-// so that nothing it drops is dropped without a word.
+// size, and geometry OCCT or the curve fit would not turn into an edge, and the ellipses and
+// splines built as fitted lines and arcs because OCCT would not build the curve itself. Counted as
+// the loader goes, so that nothing it drops or approximates is dropped or approximated without a
+// word.
 
 import SwiftDXF
 
@@ -12,17 +14,18 @@ extension DXFLoader {
     /// The drawable geometry the shapes path made no edge of, counted by cause, type and layer.
     struct DroppedTally {
 
-        /// Why no edge was made.
+        /// Why no edge was made, or why the edges are not the curve's own.
         enum Cause: String {
-            case noLength, noRadius, noVertices, notBuilt, noFit
+            case noLength, noRadius, noVertices, noSize, notBuilt, noFit, fitted
 
             /// `.degenerate` when the drawing's own numbers give it no size, which includes a fit
             /// that gives no pieces (SwiftDXF returns none for degenerate input); `.notBuilt` when
-            /// they have a size and OCCT would not make an edge of them.
+            /// they have a size and OCCT would not make an edge of them, or would not build an
+            /// ellipse's or a spline's curve, so that it is fitted lines and arcs.
             var kind: DrawingWarning.Kind {
                 switch self {
-                case .noLength, .noRadius, .noVertices, .noFit: return .degenerate
-                case .notBuilt: return .notBuilt
+                case .noLength, .noRadius, .noVertices, .noSize, .noFit: return .degenerate
+                case .notBuilt, .fitted: return .notBuilt
                 }
             }
 
@@ -31,8 +34,19 @@ extension DXFLoader {
                 case .noLength: return "have no length"
                 case .noRadius: return "have no positive radius"
                 case .noVertices: return "have no vertices"
+                case .noSize: return "have no size"
                 case .notBuilt: return "gave no edge, as OCCT would not make one"
                 case .noFit: return "gave no pieces when fitted to lines and arcs"
+                case .fitted: return "could not be built by OCCT as the curve itself"
+                }
+            }
+
+            /// What the count says became of them.
+            var outcome: String {
+                switch self {
+                case .fitted: return "so they are in the compound as lines and arcs fitted to them"
+                case .noLength, .noRadius, .noVertices, .noSize, .notBuilt, .noFit:
+                    return "so they are not in the compound"
                 }
             }
         }
@@ -74,7 +88,7 @@ extension DXFLoader {
                     kind: key.cause.kind, type: key.type, layer: key.layer, count: entry.value,
                     message:
                         "\(entry.value) \(key.type) \(key.unit.rawValue) on layer \(key.layer) "
-                        + "\(key.cause.reason), so they are not in the compound")
+                        + "\(key.cause.reason), \(key.cause.outcome)")
             }
             if unjoined > 0 {
                 out.append(

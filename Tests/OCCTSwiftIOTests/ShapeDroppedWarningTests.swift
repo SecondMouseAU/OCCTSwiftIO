@@ -100,8 +100,8 @@ struct ShapeDroppedWarningTests {
         #expect(result.shapes.first?.subShapes(ofType: .vertex).isEmpty == false)
     }
 
-    @Test("an ellipse and a spline that fit to no lines or arcs")
-    func fits() throws {
+    @Test("an ellipse and a spline with no size")
+    func noSize() throws {
         let result = try Self.read(
             Self.line
                 + [
@@ -117,7 +117,10 @@ struct ShapeDroppedWarningTests {
         #expect(Self.edgeCount(result) == 1)
         let found = Self.found(result, .degenerate)
         #expect(found == ["ELLIPSE@Ex1", "SPLINE@Sx1"], "\(found)")
-        #expect(result.warnings.contains { $0.message.contains("fitted to lines and arcs") })
+        #expect(
+            result.warnings.filter { $0.kind == .degenerate }.allSatisfy {
+                $0.message.hasSuffix("have no size, so they are not in the compound")
+            })
     }
 
     // MARK: Not built
@@ -205,21 +208,28 @@ struct ShapeDroppedWarningTests {
         tally.add(.noLength, type: "LINE", layer: "A")
         tally.add(.noLength, type: "POLYLINE", layer: "A", unit: .segments)
         tally.add(.notBuilt, type: "SPLINE", layer: "A", unit: .pieces)
+        tally.add(.fitted, type: "ELLIPSE", layer: "A")
         tally.addUnjoined(3)
         let warnings = tally.warnings
         #expect(
             warnings.map { "\($0.kind.rawValue):\($0.type ?? "-"):\($0.layer ?? "-"):\($0.count)" }
                 == [
-                    "degenerate:LINE:A:2", "degenerate:LINE:B:1", "notBuilt:LINE:B:1",
-                    "degenerate:POLYLINE:A:1", "notBuilt:SPLINE:A:1", "notBuilt:-:-:3",
+                    "notBuilt:ELLIPSE:A:1", "degenerate:LINE:A:2", "degenerate:LINE:B:1",
+                    "notBuilt:LINE:B:1", "degenerate:POLYLINE:A:1", "notBuilt:SPLINE:A:1",
+                    "notBuilt:-:-:3",
                 ])
         #expect(
-            warnings[4].message
+            warnings[5].message
                 == "1 SPLINE pieces on layer A gave no edge, as OCCT would not make one, "
                 + "so they are not in the compound")
         #expect(
-            warnings[0].message
+            warnings[1].message
                 == "2 LINE entities on layer A have no length, so they are not in the compound")
+        // A curve built as lines and arcs is in the compound, and the count says so.
+        #expect(
+            warnings[0].message
+                == "1 ELLIPSE entities on layer A could not be built by OCCT as the curve itself, "
+                + "so they are in the compound as lines and arcs fitted to them")
         #expect(
             warnings.last?.message
                 == "3 edges were made but OCCT could not join them into a compound, so none is returned"
