@@ -1,0 +1,34 @@
+{
+  "dxf": {
+    "countsByKind": {
+      "CIRCLE": 2,
+      "ELLIPSE": 14,
+      "LINE": 36,
+      "LWPOLYLINE": 2,
+      "TEXT": 16
+    }
+  },
+  "pair": "elliptic-boss/first-std-plain/coregraphics",
+  "paper": {
+    "heightMM": 297,
+    "pdfPageSizePt": [
+      1190.5511811023623,
+      841.8897637795277
+    ],
+    "registration": "sheet_mm = pdf_pt / producer.pointsPerMillimetre, origin at the lower left of the page, y up, no rotation",
+    "widthMM": 420
+  },
+  "producer": {
+    "curveRendering": {
+      "arc": "Bezier, CGContext addArc",
+      "arrowhead": "filled triangle",
+      "circle": "Bezier, CGContext addArc (CoreGraphics' own)",
+      "ellipse": "Bezier, addArc under an affine transform",
+      "spline": "Bezier, one per knot span (exact to degree 3, else fitted to 0.0005 mm)",
+      "text": "CoreText Arial Unicode MS, embedded subset"
+    },
+    "id": "coregraphics",
+    "pointsPerMillimetre": 2.834645669291339
+  },
+  "schema": "synthetic-pair/2"
+}

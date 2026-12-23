@@ -7,9 +7,10 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 ## Unreleased (v2.8.0)
 
 What a drawing holds now reaches OCCT as the geometry it is. An ellipse is an ellipse edge, a
-spline is a B-spline edge, and a circle or arc a PDF drew as Bezier curves is a `.circle` or an
-`.arc` in `DrawingLoader`'s entities, where each was lines and circular arcs fitted to the curve,
-or splines. No signature changes and no enum gains a case. What a caller of `ShapeLoader`, of
+spline is a B-spline edge, and a circle, arc, ellipse or smooth curve a PDF drew as Bezier curves
+or chords is a `.circle`, an `.arc`, an `.ellipse` or one `.spline` in `DrawingLoader`'s entities,
+where each was lines and circular arcs fitted to the curve, or a spline for each Bezier curve, or
+chords. OCCTSwiftPDF's floor is 0.4.0. No signature changes and no enum gains a case. What a caller of `ShapeLoader`, of
 `DXFLoader.load`, of `DWGLoader`, of `JWWLoader` or of `DrawingLoader` on a PDF gets does change,
 and what changes is listed first.
 
@@ -78,12 +79,43 @@ exposed. It now only decides which splines are exactly a line or an arc, and siz
   `fittedDrawing()` and its default fitting, where it read `drawing()`. The `bracket.pdf` fixture
   is now `["LINE": 6, "POLYLINE": 2, "CIRCLE": 1, "TEXT": 1]`, the same entities as
   `bracket.dxf`, where it was four splines for the circle. Each such entity's identity locator
-  ends in `:FITTED`, so what the page drew can be told from what was recovered; a curve that fits
-  no circle stays a `.spline`. The fitting options are OCCTSwiftPDF's and are not passed on, so a
-  change to its defaults is taken here.
+  ends in `:FITTED`, so what the page drew can be told from what was recovered. The fitting
+  options are OCCTSwiftPDF's and are not passed on, so a change to its defaults is taken here.
+- **An ellipse or an elliptical arc is an `.ellipse`, and a smooth curve is one `.spline`**
+  (OCCTSwiftPDF 0.4.0, which `Package.swift` now asks for, `from: "0.4.0"`). Its release notes:
+  `fittedDrawing()`'s default output changes, so that an ellipse or elliptical arc is `ELLIPSE`, a
+  chain of smooth Bezier curves is one `SPLINE` where it was one for each curve, and a flattened
+  curve that no conic fits is one spline where it was its chords; more arcs are taken from chords
+  (chords a writer rounded to a coarse grid, and the odd chord at the end of a flattened arc). The
+  API is source compatible, and `drawing()` is unchanged. Each of these entities is tagged
+  `:FITTED` too, so **a `.spline` can now be a recovered one**; a `.spline` with no tag is one
+  Bezier curve of the page. Through the shapes path (`DXFLoader.shapes(of:)` on the drawing; there
+  is still no PDF in `ShapeLoader`) these are ellipse and B-spline edges, so a PDF's curves reach
+  OCCT typed. A caller that counted a PDF's splines, or took every `.spline` for a curve the page
+  drew, sees fewer and different ones.
+- **The recovery is partial, and this is what was measured** on nine pairs of a synthetic drawing
+  and its typed DXF (`SyntheticPairEdgeTests`, below; the tables are in
+  `Tests/OCCTSwiftIOTests/Fixtures/Pairs/README.md`). Lines, whole circles and whole ellipses came
+  back as themselves on every pair, and within 0.05 mm nothing was missing and nothing added. As
+  the same curve, by length: arcs 0.58 to 1.00, elliptical arcs 0.85 to 0.96, splines 0.16 to
+  0.66. A writer of Bezier curves (CoreGraphics, cairo) kept every curve a curve but in pieces,
+  because a short Bezier curve of an ellipse or a spline can pass for an arc: 16 splines of one
+  drawing were 44 splines, 31 arcs and 3 elliptical arcs, and the 12 elliptical arcs and 12
+  splines of another were 8 elliptical arcs, 21 splines and 20 arcs. A writer of chords left
+  chords: 0.68 to 0.99 of the curves' length was a curve, and the rest lines. Where the DXF holds a circle as a spline, the PDF gives
+  the circle. OCCTSwiftPDF's own limits are in its 0.4.0 release notes: on synthetic drawings
+  from cairo, CoreGraphics, Inkscape and LibreOffice 26 to 46 % of the length read as arc is
+  truly arc, elliptical arcs are read as such for 67 % of their length and splines for 64 %;
+  smoothing chords into a spline rounded a real corner in 6 of 2,847 runs over 326 paired
+  drawings; two arcs of different radii that meet smoothly can be read as one elliptical arc; and
+  recovery takes about 1.7 times as long over its corpus.
 
-**What was checked.** Run serially, `OCCTSwiftIOTests` is 279 tests in 27 suites and `MeshIOTests`
-20 in 3, all passing (259 and 20 before). Real drawings (26 files under `dwg-samples`,
+**What was checked.** Run serially against OCCTSwiftPDF 0.4.0, `OCCTSwiftIOTests` is 286 tests in
+28 suites and `MeshIOTests` 20 in 3, all passing (259 and 20 before; 279 in 27 suites before
+`SyntheticPairEdgeTests`; the other 279 pass on 0.4.0 with no change to them. Of its seven tests,
+four need 0.4.0 and failed on 0.3.0: whole circles and ellipses, the same-curve shares, curves
+that stay curves, and the spline limit. The test of the DXF alone and the test of lines passed on
+0.3.0, as did the test of places in the form it then had, a share of length). Real drawings (26 files under `dwg-samples`,
 `external-dxf-library`, `McMaster`, `librecad-parts`, `railway`, `curated` and `simple`, and 211 JWW
 and DXF files) were read by the old fit and the new edges and compared: no entity fell back, the
 `.degenerate` counts are identical, and over the files in `dwg-samples`, `McMaster`, `tecs-pairs`
@@ -106,6 +138,23 @@ changed, and why:
 - `DrawingLoaderPDFTests`: the paired DXF and the CoreGraphics writer expect a circle where they
   expected four splines, and three tests are new (a circle of four Bezier curves, half of one, and
   an S-shaped curve that stays a spline).
+
+**A PDF's edges against the DXF of the same drawing.** `SyntheticPairEdgeTests` (7 tests, 59
+cases) reads nine pairs of five made-up drawings in `Fixtures/Pairs`, each a DXF with typed
+entities and the PDF of the same sheet from a producer of Bezier curves (CoreGraphics, cairo) or
+of chords, through `DrawingLoader` and the shapes path, and compares the edges by OCCT's curve
+type and by centre, radius, semi-axes and place on the sheet. Every line is a line, every whole
+circle and whole ellipse of the DXF is one such edge of the PDF with its centre within 0.002 mm
+and its size within 0.03 %, one to one, and each edge of either drawing lies within 0.05 mm of
+an edge of the other at its two ends and at 16 points between them (asked of every edge, both
+ways, so none is missing, added, cut short or run long by more than that; one PDF's 19 chords of
+no length, where the file repeats a point, are counted and expected).
+Arcs, elliptical arcs and splines are held to floors a little under what was measured, which
+`Fixtures/Pairs/README.md` lists (arcs 0.58 to 1.00 of the DXF's length, elliptical arcs 0.85 to
+0.96, splines 0.16 to 0.66). The ellipse and spline floors are what OCCTSwiftPDF 0.4.0 recovers,
+and the floor is 0.4.0 for it: on 0.3.0 the suite failed with 24 issues (no ellipse edge, no
+elliptical arc, one B-spline edge for each Bezier curve), which is kept as the record of what the
+suite catches.
 
 ## v2.7.1 (2026-12-17)
 

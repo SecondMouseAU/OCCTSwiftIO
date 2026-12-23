@@ -4,7 +4,7 @@ title: PDF drawings in DrawingLoader
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO/blob/main/Sources/OCCTSwiftIO/Drawing/DrawingLoader%2BPDF.swift
 tags: [pdf, drawing, import]
 description: How DrawingLoader reads a page of a vector PDF, what it refuses, and what to keep in mind when changing it.
-timestamp: 2026-12-18
+timestamp: 2026-12-23
 ---
 
 # PDF drawings
@@ -14,11 +14,18 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.3.0"`; `@_exported`, so
-`PDF.Error` can be named) and `page.fittedDrawing().drawing` with its default fitting, so that a
-circle or arc drawn as Bezier curves or short lines is a `.circle` or an `.arc` (its identity's
-locator ends in `:FITTED`) and not `.spline`s or chords. What fits no circle is `page.drawing()`'s
-splines and lines. The options are OCCTSwiftPDF's to change, not passed on from here.
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.4.0"`; `@_exported`, so
+`PDF.Error` can be named) and `page.fittedDrawing().drawing` with its default fitting, which types
+what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
+`.arc`, an ellipse or an elliptical arc is an `.ellipse`, a chain of smooth Bezier curves is one
+`.spline` (0.3.0 gave one for each curve), and a flattened curve that no conic fits is one
+`.spline` (0.3.0 gave its chords). Each such entity's identity locator ends in `:FITTED`, so a
+`.spline` can be a recovered one too. What it does not recognise is `page.drawing()`'s: a single
+Bezier curve is a `.spline` with no tag, and a real polyline stays lines. The recovery is partial
+and its limits are OCCTSwiftPDF's (its 0.4.0 release notes, and the shares measured here in
+`Fixtures/Pairs/README.md`): a short Bezier curve of an ellipse or a spline can pass for an arc, a
+run can come back in several pieces, and a chord writer's curves are in part still chords. The
+options are OCCTSwiftPDF's to change, not passed on from here.
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
 an image, else page 1. `pdfPage: N` is one `PDF.read(contentsOf:pages: [N])`, which gives the page
 and `pageCount` and interprets no other page (a number outside the file gives no page, so
@@ -44,3 +51,13 @@ digit **before** the DXF test, which a small PDF can pass; a header after byte 0
 to the DXF test unless the file is named `.pdf`.
 `ShapeLoader` has no PDF. Test fixtures: `Fixtures/Drawing/bracket.pdf` with `bracket.dxf` (one
 made-up part), and `Support/PDFFixture.swift`.
+
+`DXFLoader.shapes(of:)` does take the drawing `DrawingLoader` read from a PDF, and
+`SyntheticPairEdgeTests` holds the edges that come out to the edges of the DXF of the same sheet:
+nine pairs of five made-up drawings in `Fixtures/Pairs`, from two producers of Bezier curves and
+one of chords, compared by OCCT's curve type and by centre, radius, semi-axes and place on the
+sheet (`Support/PairEdge.swift`, `Support/PairFixture.swift`). What each pair holds, the
+registration and the measured shares are in `Fixtures/Pairs/README.md`. Its floors are what
+OCCTSwiftPDF 0.4.0's recovery of ellipses and of one spline for each smooth run reaches, which
+is why the floor in `Package.swift` is 0.4.0 (on 0.3.0 the suite failed with 24 issues): change a
+floor of the suite only with a measurement, and write the new share in that README.

@@ -1,0 +1,35 @@
+{
+  "dxf": {
+    "countsByKind": {
+      "CIRCLE": 2,
+      "ELLIPSE": 12,
+      "LINE": 20,
+      "LWPOLYLINE": 2,
+      "SPLINE": 12,
+      "TEXT": 16
+    }
+  },
+  "pair": "cylinder-cross-hole/oblique-plain/cairo",
+  "paper": {
+    "heightMM": 297,
+    "pdfPageSizePt": [
+      1190.5511811023623,
+      841.8897637795277
+    ],
+    "registration": "sheet_mm = pdf_pt / producer.pointsPerMillimetre, origin at the lower left of the page, y up, no rotation",
+    "widthMM": 420
+  },
+  "producer": {
+    "curveRendering": {
+      "arc": "Bezier (from an SVG arc command)",
+      "arrowhead": "filled polygon",
+      "circle": "Bezier (librsvg and cairo from an SVG circle)",
+      "ellipse": "Bezier (from an SVG ellipse or arc)",
+      "spline": "Bezier, as written in the SVG (one per knot span)",
+      "text": "cairo, embedded subsets of Arial Unicode MS; the diameter sign is in a second subset, so a separate text run"
+    },
+    "id": "cairo",
+    "pointsPerMillimetre": 2.834645669291339
+  },
+  "schema": "synthetic-pair/2"
+}

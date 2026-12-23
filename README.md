@@ -136,9 +136,11 @@ result.source.page, result.source.pageCount
 ```
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
-or inferred, and a `scaleNotStated` warning says so. A circle in a PDF is Bezier curves, which
-OCCTSwiftPDF's circle recovery gives back as a `.circle` (or an `.arc`), tagged `FITTED` in its
-identity, where the curves make one; any other curve is `.spline` entities. A **scanned page is refused**
+or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.4.0 or later) gives back as a
+`.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
+identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
+chords stay lines. The recovery is partial (see the reference). A **scanned page is refused**
 (`DrawingLoader.LoadError.scannedPDF`), not read as an empty drawing. The page rule, what is not
 drawn and the errors are in the [DrawingLoader reference](docs/reference/DrawingLoader.md#pdf).
 
