@@ -43,7 +43,7 @@ two whole circles every sheet has are the projection symbol of the title block.
 | `lofted-freeform-first-std-plain` | 34 | 2 | 4 | 0 | 0 | 18 |
 | `cylinder-cross-hole-oblique-plain` | 28 | 2 | 0 | 0 | 12 | 12 |
 
-The PDF's edges, as measured with OCCTSwiftPDF's typed recovery (the work released as 0.4.0):
+The PDF's edges, as measured with OCCTSwiftPDF 0.4.0, the floor of this package:
 
 | Pair | Lines | Circles | Arcs | Ellipses | Elliptical arcs | Splines |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -87,7 +87,9 @@ arcs of the DXF that make one circle of radius 22 are one whole circle in the PD
 
 ## What fails without the typed recovery
 
-On OCCTSwiftPDF 0.3.0, which recovers circles and arcs only, 24 expectations of the suite fail:
+The floor is OCCTSwiftPDF 0.4.0 because of this suite. This is the record of what was measured
+before it was raised. On OCCTSwiftPDF 0.3.0, which recovers circles and arcs only, 24 expectations
+of the suite fail:
 each of the eight whole ellipses is no ellipse edge, every elliptical arc share is 0, the spline
 shares of the two chord pairs with splines are 0, the share of curves that stay curves falls to
 0.82, 0.07, 0.44 and 0.23 on the four chord pairs, and the five Bezier pairs have 13, 26, 281, 94

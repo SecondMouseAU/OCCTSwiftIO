@@ -244,14 +244,28 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
 ### What comes out
 
 - A stroked path is `.line` and `.polyline` entities for its straight runs and a degree-3 `.spline`
-  for each Bezier curve, except where a run of curves, or of short lines, is one circle or arc.
-  **A PDF has no circle**: one is drawn as four Bezier curves (or as chords), and `DrawingLoader`
-  reads the page with OCCTSwiftPDF's `fittedDrawing()` and its default fitting, which puts a `.circle`
-  or an `.arc` in place of the run it fits to within its tolerances. That entity's identity locator
-  ends in `:FITTED`, so a caller can tell a circle the page drew from one recovered. A curve that
-  fits no circle stays a `.spline`, and the fitting is OCCTSwiftPDF's to change (its options are
-  not exposed here). `ShapeLoader` has no PDF, so a PDF's circle and arc reach OCCT only through
-  the entities.
+  for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
+  curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
+  as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
+  default fitting (0.4.0 or later), which puts in place of the run it fits to within its
+  tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
+  `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
+  conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
+  page drew from one recovered; a `.spline` with no such tag is one Bezier curve of the page. The
+  fitting is OCCTSwiftPDF's to change (its options are not exposed here). `ShapeLoader` has no
+  PDF, so a PDF's curves reach OCCT only through the entities, which `DXFLoader`'s shapes path
+  builds as circle, ellipse and B-spline edges.
+- **The recovery is partial.** Measured on nine pairs of a synthetic drawing and its typed DXF
+  (`Tests/OCCTSwiftIOTests/Fixtures/Pairs/README.md`): every line, whole circle and whole ellipse
+  came back as itself, and nothing was missing or added within 0.05 mm. Of the DXF's length the
+  PDF held as the same curve 0.58 to 1.00 of the arcs, 0.85 to 0.96 of the elliptical arcs and
+  0.16 to 0.66 of the splines. From a writer of Bezier curves (CoreGraphics, cairo) every curve
+  stayed a curve, but in pieces: a short Bezier curve of an ellipse or a spline can pass for an
+  arc, so one drawing's 16 splines were 44 splines and 31 arcs. From a writer of chords, 0.68 to
+  0.99 of the curves' length was a curve and the rest was still chords, as lines. OCCTSwiftPDF's
+  release notes for 0.4.0 give its own figures (elliptical arcs read as such for 67 % of their
+  length and splines for 64 % on synthetic drawings, and a real corner rounded in 0.21 % of the
+  chord runs it smoothed on real ones).
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
 - Each optional content group is a layer of its own, and content in no group is on layer `0`. A
@@ -260,7 +274,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   and a group named `0` is `0_2`. A group with no name is `unnamed`. A layer the PDF's default view
   turns off (a watermark, often) has `isOff` set, and its entities are read like any other. A
   default view that says `/BaseState /OFF` turns off every group its `/ON` list leaves out
-  (OCCTSwiftPDF 0.3.0; 0.2.0 read the `/OFF` list alone). No
+  (since OCCTSwiftPDF 0.3.0; 0.2.0 read the `/OFF` list alone). No
   group is ever `0`, so layer `0` is never off, and a group named `0` that is off leaves content in
   no group on. OCCTSwiftPDF's README ("Layers") has the whole of the naming.
 - Each identity names where the entity came from: `p1:op5:0` is page 1, operator 5, first piece;

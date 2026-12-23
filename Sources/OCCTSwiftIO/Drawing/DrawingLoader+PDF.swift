@@ -55,9 +55,11 @@ extension DrawingLoader {
                 fileName: url.lastPathComponent, page: requested ?? 1,
                 pageCount: document.pageCount)
         }
-        // The page as OCCTSwiftPDF recovers it: a circle or arc it finds in a run of curves, or of
-        // short lines, is a `.circle` or an `.arc` (its identity's locator ends in `:FITTED`), and
-        // the rest is `drawing()`'s. Default options, so a change to them there is taken here.
+        // The page as OCCTSwiftPDF recovers it: a circle, an arc or an ellipse it finds in a run of
+        // curves, or of short lines, is a `.circle`, an `.arc` or an `.ellipse`, and a smooth run
+        // that is none of them is one `.spline` (the identity's locator of each ends in
+        // `:FITTED`). The rest is `drawing()`'s. Default options, so a change to them there is
+        // taken here.
         var drawing = page.fittedDrawing().drawing
         guard !isScan(page, drawing: drawing) else {
             throw LoadError.scannedPDF(
