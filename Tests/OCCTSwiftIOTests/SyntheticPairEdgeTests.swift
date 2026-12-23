@@ -1,0 +1,224 @@
+import Foundation
+import OCCTSwift
+import Testing
+import simd
+
+@testable import OCCTSwiftIO
+
+/// A PDF's circles, ellipses and splines reach OCCT as edges of those curves, shown against the
+/// DXF of the same drawing.
+///
+/// `Fixtures/Pairs` holds five drawings of made-up solids from a synthetic pair generator, each as
+/// a DXF with typed entities and as the PDF of the same sheet from one or two producers: one that
+/// draws a curve as Bezier curves (CoreGraphics or cairo) and one that draws the curves of a view
+/// as chords 0.01 mm off them. Both files go through `DrawingLoader` and then the shapes path, and
+/// the edges are compared by where they are and by what OCCT says their curve is, never by order
+/// and never as pictures. `Fixtures/Pairs/README.md` says what each drawing holds.
+///
+/// A PDF has no circle, ellipse or spline operator, so every figure below is what OCCTSwiftPDF's
+/// recovery reaches on that file. Where it is exact the test asks for exactly that; where it is
+/// not, the floor is a little under the measured share, which the README lists.
+@Suite("PDF edges against the DXF of the same drawing", .serialized)
+struct SyntheticPairEdgeTests {
+
+    /// One pair and what its PDF is held to.
+    struct Case: Sendable, CustomTestStringConvertible {
+        let pair: PairFixture
+        /// Whether the producer draws the curves of a view as chords.
+        let chords: Bool
+        /// The edges of the DXF, by kind: what the fixture is there to force.
+        let dxf: [PairEdge.Kind: Int]
+        /// The least share of the DXF's arcs, elliptical arcs and splines the PDF holds as the
+        /// same curve.
+        let floors: [PairEdge.Kind: Double]
+        /// The least share of the DXF's curves that is a curve of any kind in the PDF.
+        let curved: Double
+        /// The most B-spline edges the PDF may have, for a producer that draws Bezier curves.
+        let splines: Int?
+
+        var testDescription: String { pair.testDescription }
+    }
+
+    /// The distance on the sheet within which a place on one drawing is on an edge of the other,
+    /// and within which two centres, radii or semi-axes are the same for a share: a twentieth of
+    /// a millimetre, a fifth of the narrowest line these sheets draw (0.25 mm).
+    static let tolerance = 0.05
+
+    /// How far the centre of a whole circle or ellipse may be from the DXF's, in millimetres.
+    ///
+    /// The largest measured is 0.0004.
+    static let centreTolerance = 0.002
+
+    /// How far the radius of a whole circle, or a semi-axis of a whole ellipse, may be from the
+    /// DXF's, as a share of the radius or the semi-major axis.
+    ///
+    /// A quarter circle drawn as one Bezier curve leaves its circle by up to 0.027 % of the radius,
+    /// always outwards, so the circle fitted to four of them is larger than the one drawn by about
+    /// half of that: 0.012 % to 0.017 % is what the Bezier circles here measure. 0.03 % allows
+    /// that and no more than twice it.
+    static let sizeTolerance = 0.0003
+
+    /// The pairs, with their floors and limits.
+    ///
+    /// The measured shares and counts are in `Fixtures/Pairs/README.md`. Each floor here is two to
+    /// three hundredths under its share. A spline limit is a quarter over the count measured, and
+    /// under a third of what the same page gives with one spline for each Bezier curve (13, 26,
+    /// 281, 94 and 116, in the order of the cases).
+    static let cases: [Case] = [
+        Case(
+            pair: PairFixture(
+                drawing: "sphere-flat-bore-first-std-plain", producer: "coregraphics"),
+            chords: false, dxf: [.line: 38, .circle: 5, .arc: 6, .ellipticalArc: 9],
+            floors: [.arc: 0.99, .ellipticalArc: 0.82], curved: 0.99, splines: 4),
+        Case(
+            pair: PairFixture(
+                drawing: "sphere-flat-bore-first-std-plain", producer: "occtswift-0.01"),
+            chords: true, dxf: [.line: 38, .circle: 5, .arc: 6, .ellipticalArc: 9],
+            floors: [.arc: 0.99, .ellipticalArc: 0.82], curved: 0.97, splines: nil),
+        Case(
+            pair: PairFixture(drawing: "elliptic-boss-first-std-plain", producer: "coregraphics"),
+            chords: false, dxf: [.line: 44, .circle: 2, .ellipse: 2, .ellipticalArc: 12],
+            floors: [.ellipticalArc: 0.94], curved: 0.99, splines: 3),
+        Case(
+            pair: PairFixture(drawing: "elliptic-boss-first-std-plain", producer: "occtswift-0.01"),
+            chords: true, dxf: [.line: 44, .circle: 2, .ellipse: 2, .ellipticalArc: 12],
+            floors: [.ellipticalArc: 0.94], curved: 0.95, splines: nil),
+        Case(
+            pair: PairFixture(drawing: "revolved-spline-first-std-plain", producer: "coregraphics"),
+            chords: false, dxf: [.line: 30, .circle: 4, .ellipse: 2, .spline: 16],
+            floors: [.spline: 0.37], curved: 0.99, splines: 55),
+        Case(
+            pair: PairFixture(
+                drawing: "revolved-spline-first-std-plain", producer: "occtswift-0.01"),
+            chords: true, dxf: [.line: 30, .circle: 4, .ellipse: 2, .spline: 16],
+            floors: [.spline: 0.13], curved: 0.65, splines: nil),
+        Case(
+            pair: PairFixture(drawing: "lofted-freeform-first-std-plain", producer: "coregraphics"),
+            chords: false, dxf: [.line: 34, .circle: 2, .arc: 4, .spline: 18],
+            floors: [.arc: 0.97, .spline: 0.52], curved: 0.99, splines: 21),
+        Case(
+            pair: PairFixture(
+                drawing: "lofted-freeform-first-std-plain", producer: "occtswift-0.01"),
+            chords: true, dxf: [.line: 34, .circle: 2, .arc: 4, .spline: 18],
+            floors: [.arc: 0.55, .spline: 0.24], curved: 0.66, splines: nil),
+        Case(
+            pair: PairFixture(drawing: "cylinder-cross-hole-oblique-plain", producer: "cairo"),
+            chords: false, dxf: [.line: 28, .circle: 2, .ellipticalArc: 12, .spline: 12],
+            floors: [.ellipticalArc: 0.87, .spline: 0.63], curved: 0.99, splines: 26),
+    ]
+
+    static let curves: [PairEdge.Kind] = [.circle, .arc, .ellipse, .ellipticalArc, .spline]
+
+    @Test("the DXF holds the kinds of curve the pair is there for", arguments: cases)
+    func fixtureKinds(_ item: Case) throws {
+        let dxf = try item.pair.dxfEdges()
+        #expect(dxf.counts == item.dxf)
+        #expect(dxf.untyped == 0)
+        // Every curve a consumer can be given is forced by one pair or another.
+        let forced = Set(Self.cases.flatMap { $0.dxf.keys })
+        #expect(forced == Set(Self.curves + [.line]))
+    }
+
+    @Test(
+        "every edge of the PDF is on the DXF, and every edge of the DXF on the PDF",
+        arguments: cases)
+    func samePlaces(_ item: Case) throws {
+        let dxf = try item.pair.dxfEdges()
+        let pdf = try item.pair.pdfEdges()
+        #expect(pdf.untyped == 0)
+        #expect(pdf.count(.other) == 0)
+        let all = PairEdge.Kind.allCases
+        let missing = dxf.share(of: all, heldBy: pdf, as: .anything, within: Self.tolerance)
+        let stray = pdf.share(of: all, heldBy: dxf, as: .anything, within: Self.tolerance)
+        if let missing, let stray {
+            #expect(missing >= 0.999, "the share of the DXF's edges that the PDF has")
+            #expect(stray >= 0.999, "the share of the PDF's edges that the DXF has")
+        } else {
+            Issue.record("a drawing with no edges")
+        }
+    }
+
+    @Test(
+        "a line is a line, and a Bezier producer's PDF has no line the DXF has not",
+        arguments: cases)
+    func lines(_ item: Case) throws {
+        let dxf = try item.pair.dxfEdges()
+        let pdf = try item.pair.pdfEdges()
+        if let share = dxf.share(of: [.line], heldBy: pdf, within: Self.tolerance) {
+            #expect(share >= 0.999)
+        } else {
+            Issue.record("the DXF has no lines")
+        }
+        guard !item.chords else { return }
+        #expect(pdf.count(.line) == dxf.count(.line))
+        if let share = pdf.share(of: [.line], heldBy: dxf, within: Self.tolerance) {
+            #expect(share >= 0.999)
+        } else {
+            Issue.record("the PDF has no lines")
+        }
+    }
+
+    @Test(
+        "a whole circle or ellipse of the DXF is one such edge of the PDF, same centre and size",
+        arguments: cases)
+    func wholeCurves(_ item: Case) throws {
+        let dxf = try item.pair.dxfEdges()
+        let pdf = try item.pair.pdfEdges()
+        let wholes = dxf.all(.circle, .ellipse)
+        #expect(wholes.count == item.dxf[.circle, default: 0] + item.dxf[.ellipse, default: 0])
+        #expect(wholes.count >= 2)
+        for whole in wholes {
+            guard let size = whole.size, let centre = whole.centre else {
+                Issue.record("a whole \(whole.kind) of the DXF has no centre or size")
+                continue
+            }
+            let same = pdf.all(whole.kind).filter {
+                whole.hasCarrier(
+                    of: $0, centre: Self.centreTolerance, size: Self.sizeTolerance * size)
+            }
+            #expect(
+                same.count == 1,
+                "the \(whole.kind) at \(centre) of size \(size) is \(same.count) edges of the PDF")
+        }
+    }
+
+    @Test(
+        "the DXF's arcs, elliptical arcs and splines are the same curves in the PDF",
+        arguments: cases)
+    func sameCurves(_ item: Case) throws {
+        let dxf = try item.pair.dxfEdges()
+        let pdf = try item.pair.pdfEdges()
+        let partial: [PairEdge.Kind] = [.arc, .ellipticalArc, .spline]
+        #expect(Set(item.floors.keys) == Set(partial.filter { item.dxf[$0] != nil }))
+        #expect(!item.floors.isEmpty)
+        for (kind, floor) in item.floors {
+            if let share = dxf.share(of: [kind], heldBy: pdf, within: Self.tolerance) {
+                #expect(share >= floor, "\(kind): \(share)")
+            } else {
+                Issue.record("the DXF has no \(kind)")
+            }
+        }
+    }
+
+    @Test("a curve of the DXF is a curve in the PDF and not chords", arguments: cases)
+    func curvesStayCurves(_ item: Case) throws {
+        let dxf = try item.pair.dxfEdges()
+        let pdf = try item.pair.pdfEdges()
+        let share = dxf.share(of: Self.curves, heldBy: pdf, as: .curve, within: Self.tolerance)
+        if let share {
+            #expect(share >= item.curved, "\(share)")
+        } else {
+            Issue.record("the DXF has no curves")
+        }
+    }
+
+    @Test(
+        "a Bezier producer's PDF has a spline for a run of curves, not one for each curve",
+        arguments: cases.filter { $0.splines != nil })
+    func splineCount(_ item: Case) throws {
+        let pdf = try item.pair.pdfEdges()
+        if let limit = item.splines {
+            #expect(pdf.count(.spline) <= limit, "\(pdf.count(.spline)) B-spline edges")
+        }
+    }
+}
