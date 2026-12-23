@@ -4,7 +4,7 @@ title: PDF drawings in DrawingLoader
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO/blob/main/Sources/OCCTSwiftIO/Drawing/DrawingLoader%2BPDF.swift
 tags: [pdf, drawing, import]
 description: How DrawingLoader reads a page of a vector PDF, what it refuses, and what to keep in mind when changing it.
-timestamp: 2026-12-18
+timestamp: 2026-12-23
 ---
 
 # PDF drawings
@@ -44,3 +44,13 @@ digit **before** the DXF test, which a small PDF can pass; a header after byte 0
 to the DXF test unless the file is named `.pdf`.
 `ShapeLoader` has no PDF. Test fixtures: `Fixtures/Drawing/bracket.pdf` with `bracket.dxf` (one
 made-up part), and `Support/PDFFixture.swift`.
+
+`DXFLoader.shapes(of:)` does take the drawing `DrawingLoader` read from a PDF, and
+`SyntheticPairEdgeTests` holds the edges that come out to the edges of the DXF of the same sheet:
+nine pairs of five made-up drawings in `Fixtures/Pairs`, from two producers of Bezier curves and
+one of chords, compared by OCCT's curve type and by centre, radius, semi-axes and place on the
+sheet (`Support/PairEdge.swift`, `Support/PairFixture.swift`). What each pair holds, the
+registration and the measured shares are in `Fixtures/Pairs/README.md`. Its floors are what
+OCCTSwiftPDF's recovery of ellipses and of one spline for each smooth run reaches (0.4.0), so the
+suite fails on 0.3.0: change a floor only with a measurement, and write the new share in that
+README.

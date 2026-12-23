@@ -107,6 +107,19 @@ changed, and why:
   expected four splines, and three tests are new (a circle of four Bezier curves, half of one, and
   an S-shaped curve that stays a spline).
 
+**A PDF's edges against the DXF of the same drawing.** `SyntheticPairEdgeTests` (7 tests, 59
+cases) reads nine pairs of five made-up drawings in `Fixtures/Pairs`, each a DXF with typed
+entities and the PDF of the same sheet from a producer of Bezier curves (CoreGraphics, cairo) or
+of chords, through `DrawingLoader` and the shapes path, and compares the edges by OCCT's curve
+type and by centre, radius, semi-axes and place on the sheet. Every line is a line, every whole
+circle and whole ellipse of the DXF is one such edge of the PDF with its centre within 0.002 mm
+and its size within 0.03 %, and every edge of either drawing lies within 0.05 mm of the other.
+Arcs, elliptical arcs and splines are held to floors a little under what was measured, which
+`Fixtures/Pairs/README.md` lists (arcs 0.58 to 1.00 of the DXF's length, elliptical arcs 0.85 to
+0.96, splines 0.16 to 0.66). The ellipse and spline floors are what OCCTSwiftPDF 0.4.0 recovers:
+on 0.3.0 the suite fails with 24 issues (no ellipse edge, no elliptical arc, one B-spline edge
+for each Bezier curve), so it needs the OCCTSwiftPDF floor at 0.4.0.
+
 ## v2.7.1 (2026-12-17)
 
 `Package.swift` asks SwiftDXF `from: "0.7.1"`, OCCTSwiftPDF `from: "0.3.0"` and OCCTSwift
