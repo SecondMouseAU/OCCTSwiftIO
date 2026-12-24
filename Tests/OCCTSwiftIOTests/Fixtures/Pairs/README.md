@@ -35,12 +35,19 @@ writes 2.8346, so its positions are multiplied by 1.000016 (`PairFixture.sheetSc
 Edges of the compound, by OCCT's curve type; an arc is a circle edge that is not a whole turn. The
 two whole circles every sheet has are the projection symbol of the title block.
 
+`revolved-spline` and `lofted-freeform` were regenerated for
+[#141](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/141), DXF and both PDFs: the generator
+had written the circles and circular arcs that the hidden-line projection returns as B-splines as
+`SPLINE`, and now writes them as `CIRCLE` and `ARC`, and an ellipse the same way as `ELLIPSE`.
+Before that the first held 4 circles and 16 splines, and the second 4 arcs, no elliptical arc and
+18 splines. The other three drawings had no such curve and are the files they were.
+
 | Drawing | Lines | Circles | Arcs | Ellipses | Elliptical arcs | Splines |
 | --- | --- | --- | --- | --- | --- | --- |
 | `sphere-flat-bore-first-std-plain` | 38 | 5 | 6 | 0 | 9 | 0 |
 | `elliptic-boss-first-std-plain` | 44 | 2 | 0 | 2 | 12 | 0 |
-| `revolved-spline-first-std-plain` | 30 | 4 | 0 | 2 | 0 | 16 |
-| `lofted-freeform-first-std-plain` | 34 | 2 | 4 | 0 | 0 | 18 |
+| `revolved-spline-first-std-plain` | 30 | 8 | 0 | 2 | 0 | 12 |
+| `lofted-freeform-first-std-plain` | 34 | 2 | 6 | 0 | 6 | 10 |
 | `cylinder-cross-hole-oblique-plain` | 28 | 2 | 0 | 0 | 12 | 12 |
 
 The PDF's edges, as measured with OCCTSwiftPDF 0.4.0, the floor of this package:
@@ -51,10 +58,10 @@ The PDF's edges, as measured with OCCTSwiftPDF 0.4.0, the floor of this package:
 | `sphere-flat-bore` / `occtswift-0.01` | 62 | 5 | 5 | 0 | 6 | 1 |
 | `elliptic-boss` / `coregraphics` | 44 | 2 | 2 | 2 | 8 | 2 |
 | `elliptic-boss` / `occtswift-0.01` | 70 | 2 | 0 | 2 | 8 | 0 |
-| `revolved-spline` / `coregraphics` | 30 | 8 | 31 | 2 | 3 | 44 |
-| `revolved-spline` / `occtswift-0.01` | 732 | 7 | 1 | 2 | 1 | 3 |
-| `lofted-freeform` / `coregraphics` | 34 | 3 | 10 | 0 | 3 | 17 |
-| `lofted-freeform` / `occtswift-0.01` | 203 | 2 | 2 | 0 | 3 | 4 |
+| `revolved-spline` / `coregraphics` | 30 | 8 | 31 | 2 | 3 | 43 |
+| `revolved-spline` / `occtswift-0.01` | 730 | 8 | 0 | 2 | 1 | 3 |
+| `lofted-freeform` / `coregraphics` | 34 | 3 | 8 | 0 | 3 | 16 |
+| `lofted-freeform` / `occtswift-0.01` | 118 | 2 | 2 | 0 | 3 | 5 |
 | `cylinder-cross-hole` / `cairo` | 28 | 2 | 20 | 0 | 8 | 21 |
 
 The share of the DXF's length, by kind, that the PDF holds as the same curve within 0.05 mm (a
@@ -68,10 +75,10 @@ floors are under these by 0.01 where the share is 1.000 and by 0.02 to 0.035 els
 | `sphere-flat-bore` / `occtswift-0.01` | 1.000 | 0.846 | | 0.993 |
 | `elliptic-boss` / `coregraphics` | | 0.961 | | 1.000 |
 | `elliptic-boss` / `occtswift-0.01` | | 0.961 | | 0.977 |
-| `revolved-spline` / `coregraphics` | | | 0.394 | 1.000 |
-| `revolved-spline` / `occtswift-0.01` | | | 0.156 | 0.683 |
-| `lofted-freeform` / `coregraphics` | 0.995 | | 0.547 | 1.000 |
-| `lofted-freeform` / `occtswift-0.01` | 0.584 | | 0.264 | 0.691 |
+| `revolved-spline` / `coregraphics` | | | 0.634 | 1.000 |
+| `revolved-spline` / `occtswift-0.01` | | | 0.250 | 0.683 |
+| `lofted-freeform` / `coregraphics` | 0.996 | 0.754 | 0.804 | 1.000 |
+| `lofted-freeform` / `occtswift-0.01` | 0.935 | 0.754 | 0.573 | 0.776 |
 | `cylinder-cross-hole` / `cairo` | | 0.893 | 0.656 | 1.000 |
 
 Lines, whole circles and whole ellipses are exact on every pair: each line of the DXF is a line,
@@ -87,27 +94,31 @@ two of those 18 places on one edge is not seen, and neither is an edge that lies
 taken out of each PDF the test failed on four pairs, for an edge of 0.57 mm and more, and passed
 on five. What the shares measure is the type.
 
-One PDF draws something that is no edge: `lofted-freeform` / `occtswift-0.01` repeats a point 19
-times, so it has 19 chords of no length. The shapes path leaves them out and says so in a
-`.degenerate` warning, and the test expects that count for that pair and none of `.degenerate` or
-`.notBuilt` for any other file.
+No PDF draws something that is no edge: the shapes path gives no `.degenerate` and no `.notBuilt`
+warning for any file, and the test expects none. (Before #141 the chord PDF of `lofted-freeform`
+repeated a point 19 times, and its 19 chords of no length were expected by number.)
 
-A low spline share does not always mean chords. The DXF of `revolved-spline` holds the outlines of
-its top view as splines, and they are circles: the PDF gives four more whole circles there than the
-DXF has from `coregraphics` and three more from `occtswift-0.01`, at the same centre, and those
-count against the spline share. On `lofted-freeform` four arcs of the DXF that make one circle of
-radius 22 are one whole circle in the PDF from `coregraphics`. Those eight are all the whole
-circles a PDF has beyond its DXF's, and the test holds each pair to its number; no PDF has a whole
-ellipse its DXF has not.
+One PDF has a whole circle its DXF has not, and no PDF has a whole ellipse its DXF has not. On
+`lofted-freeform` three arcs of the DXF make one circle of radius 22, and the PDF from
+`coregraphics` gives it as one whole circle. The test holds each pair to its number, which is
+none for the other eight, and asks of that circle that the DXF's arcs on it make the whole turn
+within 0.1 %. (Before #141 there were eight: the DXF of `revolved-spline` held the circles of its
+top view as splines, so the PDFs gave four and three whole circles it did not have, and those
+counted against its spline share.)
 
 ## What fails without the typed recovery
 
 The floor is OCCTSwiftPDF 0.4.0 because of this suite. This is the record of what was measured
-before it was raised. On OCCTSwiftPDF 0.3.0, which recovers circles and arcs only, 24 expectations
-of the suite fail:
+before it was raised, on the fixtures as they were before #141 (28 whole circles in the nine
+DXFs, where there are now 36); it was not measured again on the regenerated files. On
+OCCTSwiftPDF 0.3.0, which recovers circles and arcs only, 24 expectations of the suite fail:
 each of the eight whole ellipses is no ellipse edge, every elliptical arc share is 0, the spline
 shares of the two chord pairs with splines are 0, the share of curves that stay curves falls to
 0.82, 0.07, 0.44 and 0.23 on the four chord pairs, and the five Bezier pairs have 13, 26, 281, 94
-and 116 B-spline edges, one for each Bezier curve, where the test allows 4, 3, 55, 21 and 26. The
+and 116 B-spline edges, one for each Bezier curve, where the test allowed 4, 3, 55, 21 and 26. The
 whole circles hold on 0.3.0, which fitted them already. Read with `page.drawing()`, which recovers
 nothing, all 28 whole circles fail as well.
+
+On the files as they are now, `page.drawing()` gives the five Bezier pairs 47, 36, 391, 123 and
+178 B-spline edges, where `DrawingLoader` gives 3, 2, 43, 16 and 21 and the test allows 4, 3, 53,
+20 and 26.

@@ -35,12 +35,9 @@ struct SyntheticPairEdgeTests {
         let curved: Double
         /// The most B-spline edges the PDF may have, for a producer that draws Bezier curves.
         let splines: Int?
-        /// The whole circles the PDF has and the DXF has not: outlines the DXF holds as splines
-        /// or as several arcs, which are one circle.
+        /// The whole circles the PDF has and the DXF has not: each an outline the DXF holds as
+        /// several arcs of one circle, which together make the whole turn.
         var extraCircles = 0
-        /// The chords of no length the PDF draws, which the shapes path says it did not build:
-        /// the file repeats a point.
-        var zeroLength = 0
 
         var testDescription: String { pair.testDescription }
     }
@@ -67,9 +64,10 @@ struct SyntheticPairEdgeTests {
     /// The pairs, with their floors and limits.
     ///
     /// The measured shares and counts are in `Fixtures/Pairs/README.md`. Each floor here is under
-    /// its share by 0.01 where the share is 1.000 and by 0.02 to 0.035 elsewhere. A spline limit is a quarter over the count measured, and
-    /// under a third of what the same page gives with one spline for each Bezier curve (13, 26,
-    /// 281, 94 and 116, in the order of the cases).
+    /// its share by 0.01 where the share is 1.000 and by 0.02 to 0.035 elsewhere. A spline limit
+    /// is a quarter over the count measured, and under a sixth of the B-spline edges the same page
+    /// gives read with `page.drawing()`, which is one for each Bezier curve (47, 36, 391, 123 and
+    /// 178, in the order of the cases).
     static let cases: [Case] = [
         Case(
             pair: PairFixture(
@@ -91,22 +89,25 @@ struct SyntheticPairEdgeTests {
             floors: [.ellipticalArc: 0.94], curved: 0.95, splines: nil),
         Case(
             pair: PairFixture(drawing: "revolved-spline-first-std-plain", producer: "coregraphics"),
-            chords: false, dxf: [.line: 30, .circle: 4, .ellipse: 2, .spline: 16],
-            floors: [.spline: 0.37], curved: 0.99, splines: 55, extraCircles: 4),
+            chords: false, dxf: [.line: 30, .circle: 8, .ellipse: 2, .spline: 12],
+            floors: [.spline: 0.61], curved: 0.99, splines: 53),
         Case(
             pair: PairFixture(
                 drawing: "revolved-spline-first-std-plain", producer: "occtswift-0.01"),
-            chords: true, dxf: [.line: 30, .circle: 4, .ellipse: 2, .spline: 16],
-            floors: [.spline: 0.13], curved: 0.65, splines: nil, extraCircles: 3),
+            chords: true, dxf: [.line: 30, .circle: 8, .ellipse: 2, .spline: 12],
+            floors: [.spline: 0.23], curved: 0.65, splines: nil),
         Case(
             pair: PairFixture(drawing: "lofted-freeform-first-std-plain", producer: "coregraphics"),
-            chords: false, dxf: [.line: 34, .circle: 2, .arc: 4, .spline: 18],
-            floors: [.arc: 0.97, .spline: 0.52], curved: 0.99, splines: 21, extraCircles: 1),
+            chords: false,
+            dxf: [.line: 34, .circle: 2, .arc: 6, .ellipticalArc: 6, .spline: 10],
+            floors: [.arc: 0.97, .ellipticalArc: 0.73, .spline: 0.78], curved: 0.99, splines: 20,
+            extraCircles: 1),
         Case(
             pair: PairFixture(
                 drawing: "lofted-freeform-first-std-plain", producer: "occtswift-0.01"),
-            chords: true, dxf: [.line: 34, .circle: 2, .arc: 4, .spline: 18],
-            floors: [.arc: 0.55, .spline: 0.24], curved: 0.66, splines: nil, zeroLength: 19),
+            chords: true,
+            dxf: [.line: 34, .circle: 2, .arc: 6, .ellipticalArc: 6, .spline: 10],
+            floors: [.arc: 0.91, .ellipticalArc: 0.73, .spline: 0.55], curved: 0.75, splines: nil),
         Case(
             pair: PairFixture(drawing: "cylinder-cross-hole-oblique-plain", producer: "cairo"),
             chords: false, dxf: [.line: 28, .circle: 2, .ellipticalArc: 12, .spline: 12],
@@ -133,7 +134,7 @@ struct SyntheticPairEdgeTests {
         let dxf = try item.pair.dxfEdges()
         let pdf = try item.pair.pdfEdges()
         #expect(pdf.untyped == 0)
-        #expect(pdf.unbuilt == item.zeroLength, "\(pdf.unbuiltNotes)")
+        #expect(pdf.unbuilt == 0, "\(pdf.unbuiltNotes)")
         #expect(pdf.count(.other) == 0)
         #expect(dxf.edges.count >= 28)
         #expect(pdf.edges.count >= 28)
@@ -193,9 +194,23 @@ struct SyntheticPairEdgeTests {
                 #expect(taken.insert(index).inserted, "one edge of the PDF for two of the DXF")
             }
         }
-        // What the PDF has whole beyond those: no ellipse, and the circles the case names.
+        // What the PDF has whole beyond those: no ellipse, and the circles the case names, each
+        // of which the DXF holds as arcs of that circle that make the whole turn.
         #expect(pdf.count(.ellipse) == dxf.count(.ellipse))
         #expect(pdf.count(.circle) == dxf.count(.circle) + item.extraCircles)
+        let extra = pdf.edges.indices.filter {
+            pdf.edges[$0].kind == .circle && !taken.contains($0)
+        }
+        #expect(extra.count == item.extraCircles)
+        for index in extra {
+            let circle = pdf.edges[index]
+            let arcs = dxf.all(.arc).filter { $0.hasCarrier(of: circle, within: Self.tolerance) }
+            let turn = arcs.reduce(0) { $0 + $1.length } / circle.length
+            #expect(
+                abs(turn - 1) <= 0.001,
+                "a whole circle of the PDF is \(arcs.count) arcs of the DXF that make \(turn) of it"
+            )
+        }
     }
 
     @Test(

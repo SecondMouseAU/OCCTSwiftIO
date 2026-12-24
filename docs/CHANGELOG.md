@@ -22,6 +22,51 @@ the path's within 0.001 mm and which lies within 0.001 mm of the three curves as
 no file is added. With the read switched to `page.drawing()`, which recovers nothing, the four
 tests of the curves fail (five expectations: seven splines, no ellipse, no tag).
 
+**Two of the pair fixtures are regenerated, and the figures v2.8.0 quotes from them move (#141).**
+The generator of the synthetic PDF and DXF pairs wrote a circle or a circular arc that the
+hidden-line projection returns as a B-spline as `SPLINE`. `revolved-spline-first-std-plain` and
+`lofted-freeform-first-std-plain` in `Fixtures/Pairs` held such curves; their DXF, both PDFs and
+both manifests are replaced with the regenerated ones, which type them `CIRCLE`, `ARC` and
+`ELLIPSE`. The other three drawings held none: their DXFs and chord PDFs are byte for byte what
+the generator writes now, and their CoreGraphics PDFs differ from it only in `/Producer`, so they
+stay. The edges of the two DXFs, before and after: 30 lines, 4 circles, 2 ellipses and 16 splines
+are 30 lines, 8 circles, 2 ellipses and 12 splines; 34 lines, 2 circles, 4 arcs and 18 splines are
+34 lines, 2 circles, 6 arcs, 6 elliptical arcs and 10 splines. No reader changed, so every
+difference below is the truth getting better, not the read:
+
+| Pair | Before | After |
+| --- | --- | --- |
+| `revolved-spline` / `coregraphics`, splines as the same curve | 0.394 | 0.634 |
+| `revolved-spline` / `occtswift-0.01`, splines | 0.156 | 0.250 |
+| `lofted-freeform` / `coregraphics`, arcs | 0.995 | 0.996 |
+| `lofted-freeform` / `coregraphics`, elliptical arcs | none in the DXF | 0.754 |
+| `lofted-freeform` / `coregraphics`, splines | 0.547 | 0.804 |
+| `lofted-freeform` / `occtswift-0.01`, arcs | 0.584 | 0.935 |
+| `lofted-freeform` / `occtswift-0.01`, elliptical arcs | none in the DXF | 0.754 |
+| `lofted-freeform` / `occtswift-0.01`, splines | 0.264 | 0.573 |
+| `lofted-freeform` / `occtswift-0.01`, curves that stay curves | 0.691 | 0.776 |
+| whole circles a PDF has that its DXF has not, over the nine pairs | 8 (4, 3 and 1) | 1 |
+| chords of no length, in the chord PDF of `lofted-freeform` | 19 | 0 |
+
+So over the nine pairs the PDF holds as the same curve, by length, 0.94 to 1.00 of the DXF's arcs
+(0.58 to 1.00 in v2.8.0's entry), 0.75 to 0.96 of its elliptical arcs (0.85 to 0.96) and 0.25 to
+0.80 of its splines (0.16 to 0.66); from a writer of chords 0.68 to 0.99 of the curves' length is
+still a curve, as before (`revolved-spline` is unchanged at 0.683). The pieces a writer of Bezier
+curves leaves are as they were: the 12 splines of `revolved-spline` are 43 splines, 31 arcs and 3
+elliptical arcs from CoreGraphics (44, 31 and 3 for the 16 it had). The one whole circle left
+beyond a DXF's is right: three arcs of the DXF make one circle of radius 22, which CoreGraphics
+draws and the PDF gives whole. The edge counts of each PDF are in `Fixtures/Pairs/README.md`.
+
+`SyntheticPairEdgeTests` is tightened to the new files, and 27 of its expectations fail on the old
+ones: a PDF may hold no whole circle beyond its DXF's but that one (4 and 3 were allowed on
+`revolved-spline`), and that one must lie on arcs of the DXF that make the whole turn within
+0.1 %; no file may give a `.degenerate` or `.notBuilt` warning (19 were allowed for one PDF); the
+spline floors are 0.61 and 0.23 for `revolved-spline` (0.37 and 0.13) and 0.78 and 0.55 for
+`lofted-freeform` (0.52 and 0.24), whose arc floor from chords is 0.91 (0.55), whose curves must
+stay curves for 0.75 (0.66), and which gains a floor of 0.73 for its elliptical arcs; and the
+spline limits of the two CoreGraphics PDFs are 53 and 20 (55 and 21). The suite is still 7 tests
+and 59 cases.
+
 **iOS builds against OCCTSwiftPDF 0.4.0; visionOS does not, for want of a kernel library (#138, #139).**
 `okf/references/platforms.md` records both builds.
 
