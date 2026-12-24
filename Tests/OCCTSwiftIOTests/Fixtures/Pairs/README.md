@@ -17,6 +17,21 @@ a lofted shape, a cylinder with a cross hole), so no file here is a third party'
 A sheet named `first-std-plain` is the three standard views in first angle with no dimensions;
 `oblique-plain` is two oblique views.
 
+## Before a file is put here
+
+Each file is read first, and nothing in it may name a machine, a user, a folder or the
+generator's repository. Three steps, to be repeated when a pair is regenerated:
+
+- The `.json` is a cut of the generator's manifest: `dxf.countsByKind`, `pair`, `paper`,
+  `schema`, and of `producer` only `curveRendering`, `id` and `pointsPerMillimetre` (its `tool`
+  and `version` name the software of the machine that ran it). Keys sorted, two spaces, a newline
+  at the end.
+- A PDF from `coregraphics` says in `/Producer` which build of macOS wrote it. That string is
+  overwritten with `Quartz PDFContext` and spaces to the same number of bytes, so that no offset
+  of the file's cross-reference table moves. Its dates and its `/ID` are zeros as written.
+- The DXF, each PDF as it is and each PDF's streams inflated are searched for a home folder, a
+  user name and the generator's repository name, and extended attributes are removed.
+
 | Producer | How it draws a curve of a view |
 | --- | --- |
 | `coregraphics` | Bezier curves (CoreGraphics' own arcs, an arc under an affine transform for an ellipse, one curve for each knot span of a spline) |
@@ -101,11 +116,26 @@ repeated a point 19 times, and its 19 chords of no length were expected by numbe
 One PDF has a whole circle its DXF has not, and no PDF has a whole ellipse its DXF has not. On
 `lofted-freeform` three arcs of the DXF make one circle of radius 22, and the PDF from
 `coregraphics` gives it as one whole circle. The test holds each pair to its number, which is
-none for the other eight, and asks of that circle that the DXF's arcs on it make the whole turn
-within 0.1 %. The place is right and the join is not wholly so: one of the three arcs is on the
-DXF's `HIDDEN` layer and the page draws it dashed (272.7 to 320.4 degrees), and the read joins it
-with the two solid ones ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
-If that is fixed the PDF has three arcs there, this number is 0 and the test says so. (Before #141 there were eight: the DXF of `revolved-spline` held the circles of its
+none for the other eight, and asks of that circle that at least two arcs of the DXF lie on it and
+that between them they cover the whole turn: the widest stretch of the circle they leave bare,
+taken as the union of their spans about its centre, may be 0.01 degrees and measures 0.0000 (the
+arcs meet end to end). The place is right and the join is not wholly so: one of the three arcs is
+on the DXF's `HIDDEN` layer and the page draws it dashed (272.7 to 320.4 degrees), and the read
+joins it with the two solid ones
+([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
+If that is fixed the PDF has three arcs there, this number is 0 and the test says so.
+
+The same DXF holds a second whole turn in three arcs, all on `VISIBLE`: a circle of radius 18
+about (218.5, 138.5), cut at 0, 3.91 and 84.07 degrees. No PDF gives that one whole. The page
+from `coregraphics` draws it as three solid strokes, and the read gives one arc of 356.09 degrees
+(111.88 mm) and one spline of 1.23 mm for the stroke of 3.91 degrees: OCCTSwiftPDF 0.4.0 joins
+strokes only where each is an arc by itself, which a run of Bezier curves is from 10 degrees of
+sweep, so the short stroke stays the one Bezier curve it was drawn as. From `occtswift-0.01` it
+is one arc of the same sweep and two chords. Should a later OCCTSwiftPDF take the short stroke
+into the join, this pair has two whole circles beyond its DXF's and `extraCircles` is 2, which
+the cover check then holds to that circle too.
+
+(Before #141 there were eight such circles: the DXF of `revolved-spline` held the circles of its
 top view as splines, so the PDFs gave four and three whole circles it did not have, and those
 counted against its spline share.)
 

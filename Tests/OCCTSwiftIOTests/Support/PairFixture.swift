@@ -123,6 +123,54 @@ struct PairEdges {
         }
     }
 
+    /// How much of `circle` the arcs of this drawing on it leave bare.
+    struct Cover {
+        /// The arcs of this drawing on the circle.
+        let arcs: Int
+        /// The widest stretch of the circle that none of them covers, in degrees about its
+        /// centre; 360 where there is no arc on it.
+        let gap: Double
+    }
+
+    /// The arcs of this drawing on the carrier of `circle`, within `tolerance`, and the widest
+    /// stretch of the circle they leave bare.
+    ///
+    /// The spans are joined as a union about the centre of `circle`, so two arcs that lie over
+    /// each other count once and a gap elsewhere is seen, which a sum of their lengths would not
+    /// show. Each arc is taken as the short way between each two neighbours of its ends and 16
+    /// points between them, which are at most 22 degrees apart.
+    func cover(of circle: PairEdge, within tolerance: Double) -> Cover {
+        let arcs = all(.arc).filter { $0.hasCarrier(of: circle, within: tolerance) }
+        guard let centre = circle.centre else { return Cover(arcs: arcs.count, gap: 360) }
+        var spans: [(low: Double, high: Double)] = []
+        for arc in arcs {
+            guard let points = arc.probes(16) else { continue }
+            let angles = points.map { atan2($0.y - centre.y, $0.x - centre.x) * 180 / .pi }
+            for (a, b) in zip(angles, angles.dropFirst()) {
+                var low = min(a, b)
+                var high = max(a, b)
+                if high - low > 180 { (low, high) = (high, low + 360) }
+                let turn = (low / 360).rounded(.down) * 360
+                low -= turn
+                high -= turn
+                // A span over the cut at 0 degrees is two.
+                spans.append((low, min(high, 360)))
+                if high > 360 { spans.append((0, high - 360)) }
+            }
+        }
+        spans.sort { $0.low < $1.low }
+        guard let first = spans.first else { return Cover(arcs: arcs.count, gap: 360) }
+        var reach = first.high
+        var widest = 0.0
+        for span in spans.dropFirst() {
+            widest = max(widest, span.low - reach)
+            reach = max(reach, span.high)
+        }
+        // And round the cut, from the last span back to the first.
+        widest = max(widest, first.low + 360 - reach)
+        return Cover(arcs: arcs.count, gap: widest)
+    }
+
     func all(_ kinds: PairEdge.Kind...) -> [PairEdge] {
         edges.filter { kinds.contains($0.kind) }
     }

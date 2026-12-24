@@ -29,7 +29,10 @@ hidden-line projection returns as a B-spline as `SPLINE`. `revolved-spline-first
 both manifests are replaced with the regenerated ones, which type them `CIRCLE`, `ARC` and
 `ELLIPSE`. The other three drawings held none: their DXFs and chord PDFs are byte for byte what
 the generator writes now, and their CoreGraphics PDFs differ from it only in `/Producer`, so they
-stay. The edges of the two DXFs, before and after: 30 lines, 4 circles, 2 ellipses and 16 splines
+stay. In all four CoreGraphics PDFs `/Producer`, which named the build of macOS that wrote the
+file, is overwritten with `Quartz PDFContext` and spaces to the same length; nothing read from
+them changes, and the fixtures' README now lists the steps a file goes through before it is put
+there. The edges of the two DXFs, before and after: 30 lines, 4 circles, 2 ellipses and 16 splines
 are 30 lines, 8 circles, 2 ellipses and 12 splines; 34 lines, 2 circles, 4 arcs and 18 splines are
 34 lines, 2 circles, 6 arcs, 6 elliptical arcs and 10 splines. No reader changed, so every
 difference below is the truth getting better, not the read:
@@ -57,17 +60,21 @@ elliptical arcs from CoreGraphics (44, 31 and 3 for the 16 it had). The one whol
 beyond a DXF's is in the right place: three arcs of the DXF make one circle of radius 22, which
 CoreGraphics draws as three strokes and the PDF gives whole. One of the three is a hidden arc that
 the page draws dashed, and the read joins it with the two solid ones
-([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)). The edge counts of each PDF are in `Fixtures/Pairs/README.md`.
+([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
+The same DXF holds a second whole turn in three arcs, a circle of radius 18, which the PDF gives
+as one arc of 356.09 degrees and a spline of 1.23 mm and not as a circle. The edge counts of each
+PDF are in `Fixtures/Pairs/README.md`.
 
-`SyntheticPairEdgeTests` is tightened to the new files, and 27 of its expectations fail on the old
+`SyntheticPairEdgeTests` is tightened to the new files, and 34 of its expectations fail on the old
 ones: a PDF may hold no whole circle beyond its DXF's but that one (4 and 3 were allowed on
-`revolved-spline`), and that one must lie on arcs of the DXF that make the whole turn within
-0.1 %; no file may give a `.degenerate` or `.notBuilt` warning (19 were allowed for one PDF); the
-spline floors are 0.61 and 0.23 for `revolved-spline` (0.37 and 0.13) and 0.78 and 0.55 for
-`lofted-freeform` (0.52 and 0.24), whose arc floor from chords is 0.91 (0.55), whose curves must
-stay curves for 0.75 (0.66), and which gains a floor of 0.73 for its elliptical arcs; and the
-spline limits of the two CoreGraphics PDFs are 53 and 20 (55 and 21). The suite is still 7 tests
-and 59 cases.
+`revolved-spline`), and that one must lie on two or more arcs of the DXF that cover the whole turn
+between them, with no stretch of more than 0.01 degrees left bare (the union of their spans about
+the centre, so arcs that overlap do not hide a gap; 0.0000 is measured); no file may give a
+`.degenerate` or `.notBuilt` warning (19 were allowed for one PDF); the spline floors are 0.61 and
+0.23 for `revolved-spline` (0.37 and 0.13) and 0.78 and 0.55 for `lofted-freeform` (0.52 and 0.24),
+whose arc floor from chords is 0.91 (0.55), whose curves must stay curves for 0.75 (0.66), and which
+gains a floor of 0.73 for its elliptical arcs; and the spline limits of the two CoreGraphics PDFs
+are 53 and 20 (55 and 21). The suite is still 7 tests and 59 cases.
 
 **iOS builds against OCCTSwiftPDF 0.4.0; visionOS does not, for want of a kernel library (#138, #139).**
 `okf/references/platforms.md` records both builds.

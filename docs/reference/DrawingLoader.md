@@ -257,7 +257,11 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   builds as circle, ellipse and B-spline edges.
 - **The recovery is partial.** Measured on nine pairs of a synthetic drawing and its typed DXF
   (`Tests/OCCTSwiftIOTests/Fixtures/Pairs/README.md`): every line, whole circle and whole ellipse
-  came back as itself, and nothing was missing or added within 0.05 mm. Of the DXF's length the
+  came back as itself, and nothing was missing or added within 0.05 mm. One PDF also gave a whole
+  circle its DXF has not: three arcs of one circle, one of them a hidden arc the page draws
+  dashed, joined into one `.circle`, so the entity does not say where the outline is hidden
+  ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
+  Of the DXF's length the
   PDF held as the same curve 0.94 to 1.00 of the arcs, 0.75 to 0.96 of the elliptical arcs and
   0.25 to 0.80 of the splines. From a writer of Bezier curves (CoreGraphics, cairo) every curve
   stayed a curve, but in pieces: a short Bezier curve of an ellipse or a spline can pass for an

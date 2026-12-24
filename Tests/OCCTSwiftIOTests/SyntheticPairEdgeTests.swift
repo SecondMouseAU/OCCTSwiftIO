@@ -36,7 +36,7 @@ struct SyntheticPairEdgeTests {
         /// The most B-spline edges the PDF may have, for a producer that draws Bezier curves.
         let splines: Int?
         /// The whole circles the PDF has and the DXF has not: each an outline the DXF holds as
-        /// several arcs of one circle, which together make the whole turn.
+        /// several arcs of one circle, which between them cover the whole turn.
         var extraCircles = 0
 
         var testDescription: String { pair.testDescription }
@@ -60,6 +60,14 @@ struct SyntheticPairEdgeTests {
     /// half of that: 0.012 % to 0.017 % is what the Bezier circles here measure. 0.03 % allows
     /// that and no more than twice it.
     static let sizeTolerance = 0.0003
+
+    /// The widest stretch, in degrees, that the DXF's arcs may leave bare of a whole circle the PDF
+    /// has and the DXF has not.
+    ///
+    /// The arcs of the one such circle meet end to end, and the widest measured is 0.0000
+    /// degrees. A hundredth of a degree is 0.004 mm on that circle, of radius 22,
+    /// under a tenth of the place tolerance.
+    static let widestGap = 0.01
 
     /// The pairs, with their floors and limits.
     ///
@@ -195,7 +203,7 @@ struct SyntheticPairEdgeTests {
             }
         }
         // What the PDF has whole beyond those: no ellipse, and the circles the case names, each
-        // of which the DXF holds as arcs of that circle that make the whole turn.
+        // of which the DXF holds as arcs of that circle that cover the whole turn between them.
         #expect(pdf.count(.ellipse) == dxf.count(.ellipse))
         #expect(pdf.count(.circle) == dxf.count(.circle) + item.extraCircles)
         let extra = pdf.edges.indices.filter {
@@ -203,13 +211,11 @@ struct SyntheticPairEdgeTests {
         }
         #expect(extra.count == item.extraCircles)
         for index in extra {
-            let circle = pdf.edges[index]
-            let arcs = dxf.all(.arc).filter { $0.hasCarrier(of: circle, within: Self.tolerance) }
-            let turn = arcs.reduce(0) { $0 + $1.length } / circle.length
+            let cover = dxf.cover(of: pdf.edges[index], within: Self.tolerance)
+            #expect(cover.arcs >= 2)
             #expect(
-                abs(turn - 1) <= 0.001,
-                "a whole circle of the PDF is \(arcs.count) arcs of the DXF that make \(turn) of it"
-            )
+                cover.gap <= Self.widestGap,
+                "\(cover.arcs) arcs of the DXF leave \(cover.gap) degrees of the PDF's circle bare")
         }
     }
 
