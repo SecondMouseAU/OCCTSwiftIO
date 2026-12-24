@@ -68,7 +68,8 @@ struct PairEdges {
     /// for them, which a test expects to be none.
     let untyped: Int
     /// What the shapes path says it read and could not build as it is: the entities, segments and
-    /// pieces of its `.degenerate` and `.notBuilt` warnings, which a test expects to be none.
+    /// pieces of its `.degenerate`, `.notBuilt` and `.fitted` warnings, which a test expects to be
+    /// none.
     let unbuilt: Int
     /// The messages of those warnings.
     let unbuiltNotes: [String]
@@ -78,7 +79,9 @@ struct PairEdges {
         let shapes = result.shapes.first?.subShapes(ofType: .edge) ?? []
         edges = shapes.compactMap { Edge($0) }.compactMap { PairEdge($0, scale: scale) }
         untyped = shapes.count - edges.count
-        let told = result.warnings.filter { $0.kind == .degenerate || $0.kind == .notBuilt }
+        let told = result.warnings.filter {
+            $0.kind == .degenerate || $0.kind == .notBuilt || $0.kind == .fitted
+        }
         unbuilt = told.reduce(0) { $0 + $1.count }
         unbuiltNotes = told.map(\.message)
     }

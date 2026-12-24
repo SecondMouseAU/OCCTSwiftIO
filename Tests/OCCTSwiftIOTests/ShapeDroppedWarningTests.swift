@@ -7,7 +7,8 @@ import Testing
 /// What the shapes path could not make an edge of, though it is drawable, is said (#91).
 ///
 /// Geometry with no size is `.degenerate`; geometry with a size that OCCT would not make an edge of
-/// is `.notBuilt`. Before, each was dropped without a word.
+/// is `.notBuilt`. Before, each was dropped without a word. An ellipse or a spline built as a fit
+/// is in the compound, and is `.fitted` (#135).
 @Suite("Dropped geometry on the shapes path")
 struct ShapeDroppedWarningTests {
 
@@ -214,7 +215,7 @@ struct ShapeDroppedWarningTests {
         #expect(
             warnings.map { "\($0.kind.rawValue):\($0.type ?? "-"):\($0.layer ?? "-"):\($0.count)" }
                 == [
-                    "notBuilt:ELLIPSE:A:1", "degenerate:LINE:A:2", "degenerate:LINE:B:1",
+                    "fitted:ELLIPSE:A:1", "degenerate:LINE:A:2", "degenerate:LINE:B:1",
                     "notBuilt:LINE:B:1", "degenerate:POLYLINE:A:1", "notBuilt:SPLINE:A:1",
                     "notBuilt:-:-:3",
                 ])
@@ -225,7 +226,7 @@ struct ShapeDroppedWarningTests {
         #expect(
             warnings[1].message
                 == "2 LINE entities on layer A have no length, so they are not in the compound")
-        // A curve built as lines and arcs is in the compound, and the count says so.
+        // A curve built as lines and arcs is in the compound, and its kind and message say so.
         #expect(
             warnings[0].message
                 == "1 ELLIPSE entities on layer A could not be built by OCCT as the curve itself, "

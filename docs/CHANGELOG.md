@@ -6,7 +6,43 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-Tests only: nothing in `Sources` changes.
+**An ellipse or a spline built as a fit is `.fitted`, and `.notBuilt` is again only what is not in
+the compound (#135).** Where OCCT will not build an `ELLIPSE`'s or a `SPLINE`'s own curve, the
+shapes path (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`) puts the lines and circular
+arcs fitted to it in the compound and counts the entity. Since v2.8.0 that count was a `.notBuilt`
+warning, the kind of geometry that made no edge, so a caller that read `.notBuilt` as "missing
+from the compound" was wrong about these, and only the message said otherwise. It is now the new
+`DrawingWarning.Kind.fitted`, with the same `type`, `layer`, `count` (entities) and message as
+before. `.notBuilt` counts only what has a size and is not in the compound: an entity, a polyline's
+segment or a fit's piece that OCCT made no edge of, and, with no `type`, edges that could not be
+joined. A caller that looked for the fallback under `.notBuilt` must look under `.fitted`.
+`DrawingLoader` gives neither, as before. Nothing else about the read changes: the same edges are
+in the compound.
+
+**New public API surface, so the next release is a minor.** `DrawingWarning.Kind.fitted`.
+
+**A source break for one kind of caller.** A `switch` over `DrawingWarning.Kind` with no `default`
+stops compiling, because a case was added to a public enum, the same shape as the cases of v2.3.0,
+v2.6.0 and v2.7.0. `Kind`'s doc comment has said since v2.3.0 that a case is added in a minor
+release and that a `switch` over it takes a `default`. Nothing in this package's `Sources` switches
+over `Kind`; whether any consumer does without a `default` was not checked.
+
+**What was checked.** `ShapeFitTests`: a forced fallback of a spline and of an ellipse, and a spline
+OCCT 8.0.2 itself refuses, each give one `.fitted` warning with the type, layer and count and no
+`.notBuilt`; a new test reads an ellipse forced to its fit beside a line with an infinite
+coordinate and finds the ellipse under `.fitted` alone and the line under `.notBuilt` alone.
+`ShapeDroppedWarningTests` holds the tally's kind for the cause. The tests' list of the kinds only
+the shapes path gives (`DrawingWarning.isShapesPathOnly`) and the pair fixtures' count of what was
+not built as drawn (`PairEdges.unbuilt`) take in `.fitted`, so the pair suite still expects no
+fallback in any file. Run serially (`OCCT_SERIAL=1 swift test --parallel --num-workers 1`) against
+OCCTSwiftPDF 0.4.0, `OCCTSwiftIOTests` is 292 tests in 29 suites (the 291 before and the new one)
+and `MeshIOTests` 20 in 3, all passing. On a fresh resolve, which takes OCCTSwiftPDF 0.5.0, two
+expectations of `SyntheticPairEdgeTests` fail for `lofted-freeform-first-std-plain/coregraphics`
+(2 whole circles where 3 are expected), and they fail the same way on `main` without this change:
+0.5.0 no longer joins a dashed arc to solid ones (OCCTSwiftPDF#36), so the one circle the suite
+allows beyond the DXF's is gone. That is not this change's and is left for its own.
+
+The two entries that follow are of tests only.
 
 **The entities a PDF gives are tested as entities (#134).** `SyntheticPairEdgeTests` holds a PDF's
 BRep edges to its DXF's, so a change that still gave edges in the right places could pass it.

@@ -72,4 +72,4 @@ the DXFs had not and as low spline shares (0.16 to 0.66 over the pairs, now 0.25
 such circle is left, in the right place (three arcs of the DXF that make one circle, one of them
 a hidden arc the page draws dashed, which the read joins with the solid ones:
 [OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)), and the
-suite now allows no other and no `.degenerate` or `.notBuilt` warning for any file.
+suite now allows no other and no `.degenerate`, `.notBuilt` or `.fitted` warning for any file.
