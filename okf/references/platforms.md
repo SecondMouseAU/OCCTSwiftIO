@@ -28,7 +28,9 @@ Built again on 2026-12-24 (Xcode 27.3, a fresh resolve: OCCTSwift 4.1.0, OCCTSwi
 `xcodebuild build -scheme OCCTSwiftIO -destination 'generic/platform=<platform>'`: iOS succeeds,
 and visionOS fails as before, with "no library for this platform was found" in `OCCT.xcframework`
 and no other error. So the PDF reader of 0.4.0 is in the iOS build, and this package says nothing
-about it on visionOS: the build stops at OCCT. CI builds and tests on macOS only; neither of these
+about it on visionOS: the build stops at OCCT. The iOS build was run again the same day when
+the floor of OCCTSwiftPDF went to 0.5.0 (resolved: OCCTSwift 4.1.0, OCCTSwiftPDF 0.5.0) and
+succeeds; visionOS was not built again. CI builds and tests on macOS only; neither of these
 builds is a CI job.
 
 ## tvOS is not supported
