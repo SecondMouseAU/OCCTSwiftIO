@@ -4,6 +4,79 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+One change to `Sources`, and it settles what a PDF reads as on a fresh resolve: the dashed
+circles and arcs that OCCTSwiftPDF 0.7.0 marks are now listed. One result field is new and
+additive.
+
+**A dashed circle or arc that a PDF draws as short solid strokes is marked dashed, and listed
+([#153](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/153)).** OCCTSwiftPDF 0.7.0 recovers
+a dashed circle or arc drawn dash by dash under the option v2.10.0 already asks for
+(`dashedLines`, mode `.marked`; its `DashRecovery.arcs` is on within the mode), and reports it
+in `FittedDrawing.dashedArcs`, not in `dashedLines`. v2.10.0 requires OCCTSwiftPDF
+`from: "0.6.0"`, so a fresh resolve of v2.10.0 already takes 0.7.0: the strokes of such an arc
+have a `PDF_` line type there with no entry in `recoveredDashedLines`, so nothing says the name
+was inferred, and its documents say arcs and circles are not recovered. This release raises the
+floor and passes the report on.
+
+- **New, additive: `DrawingResult.recoveredDashedArcs`** (`[PDF.DashedArc]`, OCCTSwiftPDF's
+  report as given): each recovered circle or arc with the range of its strokes in
+  `drawing.entities`, its line type, its `shape` (`.circle` or `.arc`), `center`, `radius`,
+  `startDeg` and `endDeg`, the length of each dash along the circle and the gap. It is the last
+  parameter of `DrawingResult.init`, with a default, so a call that compiled still does. Empty
+  for the other formats and for a PDF read with the option off.
+- **Read both lists.** A `PDF_` line type is an inference where its entity is in a range of
+  `recoveredDashedLines` or of `recoveredDashedArcs`; a circle or an arc is never in the first.
+- **What a caller on v2.10.0 sees differently.** With v2.10.0 resolved to OCCTSwiftPDF 0.6.0 (a
+  kept `Package.resolved`): for a PDF with such rows, the strokes of a recognised dashed circle
+  or arc have a `PDF_` name where they had `Continuous`, `drawing.lineTypes` has a record for
+  each such name, and a row of straight dashes that was a piece of an arc is no longer in
+  `recoveredDashedLines` (it is part of an entry of `recoveredDashedArcs`), and its strokes can
+  have another `PDF_` name. With v2.10.0 resolved to 0.7.0 (a fresh resolve): the line types
+  are the same as in this release, and the only difference is that the list exists. In both
+  cases the entities, their order, their count and their identities do not move: the strokes of
+  a dashed circle stay the lines and polylines they are, and no `CIRCLE` or `ARC` is put in
+  their place (`.merged` is still not used). A PDF with no such row, a DXF, a DWG and a JWW
+  read as they did.
+- **`Options.recoversPDFDashedLines` governs lines, circles and arcs: one switch, by decision.**
+  OCCTSwiftPDF has one mode for them, it is the same inference about the same writers, and a
+  second switch would give only the read of 0.6.0, which a caller who needs it gets by reading
+  the page with OCCTSwiftPDF (`DashRecovery(mode: .marked, arcs: false)`). The option keeps its
+  name; `false` gives the line types as the file has them, and both lists empty.
+- **It is an inference.** Measured by OCCTSwiftPDF on 326 sheets that have a DXF of the same
+  drawing (its 0.7.0 release notes), and not measured again here: with `.marked`, entities that
+  read solid where the DXF has a dashed one fell from 46,607 to 29,188; 2,230 circles and arcs
+  were recovered from 21,508 strokes, of which 2,143 match a circle or an arc of the DXF in
+  centre and radius and 1,959 also in shape and ends. **87 match no circle or arc of the DXF**:
+  70 lie on dashed lines of the DXF (the line type agrees, the shape is unconfirmed), 7 are
+  more than 0.5 mm off an arc, 3 are ambiguous and 7 are on two sheets whose DXF pairs poorly.
+  A row taken only without its end dashes is unmatched about a third of the time (13 of 38,
+  [OCCTSwiftPDF#54](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/54)). An arc whose
+  opening is between one and two gaps is reported as a circle. 615 of the lines 0.6.0 recovered
+  on those sheets were pieces of an arc and leave `recoveredDashedLines`. **One writer in
+  effect:** every circle and arc recovered on the paired sheets comes from Acrobat Distiller,
+  and 62 found in files from other writers are unchecked.
+- **What is taken** is OCCTSwiftPDF's rule: consecutive lines and open polylines of one style
+  round one circle, with equal gaps, at least four dashes and a radius error of at most 2 % of
+  the radius. Still not recovered: a dashed ellipse or spline, a dash drawn as a curve, and a
+  circle or an arc of fewer than four dashes.
+- **Floor: OCCTSwiftPDF 0.7.0** (was 0.6.0), for `PDF.DashedArc` and
+  `PDF.FittedDrawing.dashedArcs`.
+- **Tests:** `DrawingLoaderPDFDashedArcTests`, on hand-made pages: a circle of twelve dashes,
+  each an open polyline of chords, is marked on every stroke, has the entities and identities
+  of a read with the option off, and is listed once in `recoveredDashedArcs` with its centre
+  and radius and not in `recoveredDashedLines`; six dashes part of the way round are listed as
+  an arc from 30 to 200 degrees; three dashes stay `Continuous` and four are taken; the option
+  off gives `Continuous` and both lists empty; a straight row is listed as a line and not as an
+  arc. No PDF of the existing fixtures has a circle or an arc recovered, which the suite holds
+  too, and the existing suites pass unchanged on 0.7.0.
+- **Not measured:** what the pass adds to the time of a read (the figures in the reference's
+  "What a read costs" are of 0.5.0 and earlier; neither 0.6.0 nor 0.7.0 was timed), and the
+  recovery on real drawings through this package.
+  The rules are in
+  [the DrawingLoader reference](reference/DrawingLoader.md#dashed-lines-drawn-as-strokes).
+
 ## v2.10.0 (2026-12-24)
 
 One change to `Sources`, and it changes what a PDF reads as: a dashed line that a PDF draws dash

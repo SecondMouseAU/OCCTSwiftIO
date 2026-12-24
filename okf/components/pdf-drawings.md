@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.6.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.7.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
 `dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
@@ -41,24 +41,39 @@ edge in the order of the compound's edges, and asks the drawing for
 `effectiveLineType(ofEntityAt:)`
 ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143); `PDFEdgeSourceTests`).
 
-**Dashed lines drawn as strokes are marked (OCCTSwiftPDF 0.6.0, which is why the floor is
-0.6.0).** `readPDF` passes `PDF.ArcFitting(dashedLines:)`: `.marked` when
+**Dashed lines, circles and arcs drawn as strokes are marked (lines since OCCTSwiftPDF 0.6.0,
+circles and arcs since 0.7.0, which is why the floor is 0.7.0).** `readPDF` passes `PDF.ArcFitting(dashedLines:)`: `.marked` when
 `Options.recoversPDFDashedLines` is on, which is the default, and `.off` otherwise. It is the
 one fitting option this package sets, and the one place it departs from OCCTSwiftPDF's own
 default (off there, because of the false positives). `.marked` and not `.merged` by decision: a
 marked read has the entities and identities of an unmarked one, so nothing that indexes
 `entities` moves, and an entity is always something the file drew. `PDFRead.dashedLines` carries
-`FittedDrawing.dashedLines` to `DrawingResult.recoveredDashedLines` as it is; nothing here finds
+`FittedDrawing.dashedLines` to `DrawingResult.recoveredDashedLines` as it is, and
+`PDFRead.dashedArcs` carries `FittedDrawing.dashedArcs` to `DrawingResult.recoveredDashedArcs`
+(#153): OCCTSwiftPDF reports a circle or an arc there and never among the lines. One option
+governs both, by decision: OCCTSwiftPDF has one mode for them (`DashRecovery.arcs` is on within
+it and is left at its default), it is one inference about the same writers, and a second switch
+would give only 0.6.0's read. The floor was raised, and not left to float, because
+`from: "0.6.0"` took 0.7.0 on a fresh resolve: the strokes of an arc were then marked with no
+entry in any list here. Nothing here finds
 a run, names a pattern or bounds one, and `PDF.DashRecovery`'s bounds are not exposed (a caller
-who needs them reads the page with OCCTSwiftPDF). Keep in mind when changing it: the list is the
-only thing that tells an inferred `PDF_` name from a stated one, so do not drop it; an option
+who needs them reads the page with OCCTSwiftPDF). Keep in mind when changing it: the two lists are
+the only thing that tells an inferred `PDF_` name from a stated one, so do not drop either, and
+a report OCCTSwiftPDF adds beside them (a dashed ellipse, say) has to be passed on in the same
+release that takes it; an option
 that exposed `.merged` would change entity counts and identities under a caller; and the limits
-(315 strokes of 124 lines on a solid reference entity over 326 paired sheets, no dashes of arcs
-or circles, bounds chosen on one family of sheets) are OCCTSwiftPDF's measurements, stated in
+(315 strokes of 124 lines on a solid reference entity over 326 paired sheets, measured on
+0.6.0; 87 of 2,230 circles and arcs matching no reference circle or arc, and every one of them
+from one writer, on 0.7.0; no dashes of an ellipse or a spline; bounds chosen on one family of
+sheets) are OCCTSwiftPDF's measurements, stated in
 `docs/reference/DrawingLoader.md` and not measured again here. `DrawingLoaderPDFDashedLineTests`
 holds it on `PDFFixture` pages: a row of eight strokes is marked and listed, with the entities
 and identities of a read with the option off; two strokes and eight with unequal gaps are not;
 and the edges `DXFLoader.shapes(of:)` makes of the row name entities with the marked line type.
+`DrawingLoaderPDFDashedArcTests` holds the circles and arcs the same way: a circle of twelve
+polyline dashes is marked and listed with its centre and radius, and not among the lines, with
+the entities and identities of a read with the option off; six dashes part of the way round
+are an arc from the first to the last; three dashes are not taken and four are.
 No file of `Fixtures/Pairs` has a line recovered, which the suite holds too, so
 `SyntheticPairEdgeTests` is unchanged.
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
@@ -114,7 +129,7 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s; 0.6.0 and the marking of dashed lines were not timed), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0, 0.7.0 and the marking of dashed lines, circles and arcs were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
 fitting option for these recoveries, so nothing here can turn one of them off for a caller who

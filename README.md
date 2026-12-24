@@ -137,20 +137,23 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.6.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.7.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid
 stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1.058 mm and skips
-0.706 mm), with a record of that name in `drawing.lineTypes`; a text has none. **A dashed line
-drawn dash by dash is marked dashed**: some writers (the Acrobat printer drivers most of all)
-draw each dash of a hidden line as a short solid stroke of its own, and a row of them that
-OCCTSwiftPDF takes for one dashed line keeps every stroke as its own entity and has the `PDF_`
-name of the measured pattern on each. `result.recoveredDashedLines` lists each such line, so a
-line type the file states is told from one inferred; `Options(recoversPDFDashedLines: false)`
-gives the line types as the file has them. It is an inference: a row of separate short lines can
-be marked, and the dashes of a circle or an arc are not (the figures are in the reference). The
+0.706 mm), with a record of that name in `drawing.lineTypes`; a text has none. **A dashed line,
+circle or arc drawn dash by dash is marked dashed**: some writers (the Acrobat printer drivers
+most of all) draw each dash of a hidden line as a short solid stroke of its own, and a row of
+them that OCCTSwiftPDF takes for one dashed line, circle or arc keeps every stroke as its own
+entity and has the `PDF_` name of the measured pattern on each. `result.recoveredDashedLines`
+lists each such line and `result.recoveredDashedArcs` each such circle or arc (with its centre
+and radius), so a line type the file states is told from one inferred: read both.
+`Options(recoversPDFDashedLines: false)` gives the line types as the file has them, for lines,
+circles and arcs alike. It is an inference: a row of separate short lines can be marked, short
+strokes round a circle can be, and a dashed ellipse or spline is not (the figures are in the
+reference). The
 line type is on the entities only: a BRep edge does not carry one, and `edgeSources` names the
 entity of each edge of `DXFLoader.shapes(of:)`
 ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)). A **scanned page is refused**
