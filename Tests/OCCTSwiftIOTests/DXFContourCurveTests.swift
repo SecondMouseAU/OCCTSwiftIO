@@ -53,6 +53,20 @@ struct DXFContourCurveTests {
         edges(of: face).reduce(into: [:]) { $0[$1.curveType, default: 0] += 1 }
     }
 
+    /// The area a wire goes round, positive when it goes counter-clockwise seen from +Z: each
+    /// edge is walked the way the wire has it, by 200 points.
+    private static func signedArea(of wire: Wire) throws -> Double {
+        let shape = try #require(Shape.fromWire(wire))
+        var sum = 0.0
+        for part in shape.subShapes(ofType: .edge) {
+            let edge = try #require(Edge(part))
+            var points = edge.points(count: 200)
+            if part.orientation == .reversed { points.reverse() }
+            for (a, b) in zip(points, points.dropFirst()) { sum += (a.x * b.y - b.x * a.y) / 2 }
+        }
+        return sum
+    }
+
     private static func area(_ face: DXFContourFace) throws -> Double {
         try #require(face.face.surfaceArea)
     }
@@ -172,6 +186,51 @@ struct DXFContourCurveTests {
             + Self.areaTerm((0, 20), (0, 0))
         #expect(Self.near(try Self.area(face), expected))
         #expect(face.trueCurves.count == 2)
+    }
+
+    // MARK: Which way the wire goes
+
+    /// The outer wire goes counter-clockwise whichever way its curves were drawn, and whichever
+    /// edge it starts with.
+    @Test func t_outerWireGoesCounterClockwise() throws {
+        let top: [P] = [(40, 20), (30, 35), (10, 5), (0, 20)]
+        let drawings: [[DXF.Entity]] = [
+            [Self.ellipse(center: (10, 5), major: (30, 10), ratio: 0.4)],
+            // The spline is drawn against the loop, and is the first edge of the wire.
+            [
+                Self.bezier(top.reversed()), Self.line((0, 20), (0, 0)),
+                Self.line((0, 0), (40, 0)), Self.line((40, 0), (40, 20)),
+            ],
+            // A closed spline drawn clockwise, which is a loop on its own.
+            [
+                .spline(
+                    DXF.Spline(
+                        degree: 3, flags: 8,
+                        controlPoints: [(0, 0), (0, 20), (30, 20), (30, 0), (0, 0)].map {
+                            DXF.Point($0.0, $0.1)
+                        },
+                        knots: [0, 0, 0, 0, 1, 2, 2, 2, 2]))
+            ],
+            // The loop starts with an arc that bulges clockwise, and has no curve.
+            [
+                .polyline(
+                    vertices: [
+                        DXF.PolyVertex(DXF.Point(0, 0), bulge: -0.3),
+                        DXF.PolyVertex(DXF.Point(40, 0)),
+                        DXF.PolyVertex(DXF.Point(40, 30)),
+                        DXF.PolyVertex(DXF.Point(0, 30)),
+                    ], closed: true, layer: "0", color: 256)
+            ],
+        ]
+        for (index, entities) in drawings.enumerated() {
+            let result = DXFLoader.contourFaces(of: DXF.Drawing(entities: entities))
+            let face = try #require(result.faces.first, "drawing \(index)")
+            #expect(face.fittedCurves.isEmpty, "drawing \(index)")
+            let turned = try Self.signedArea(of: face.outerWire)
+            #expect(turned > 0, "drawing \(index) goes round \(turned)")
+            #expect(Self.near(turned, face.area, 1e-3), "drawing \(index)")
+            #expect(face.face.isValid, "drawing \(index)")
+        }
     }
 
     // MARK: Ends that do not meet exactly
@@ -349,6 +408,25 @@ struct DXFContourCurveTests {
         let ends = [ellipse.endpoints.start, ellipse.endpoints.end]
         #expect(ends.contains { hypot($0.x - turn.x, $0.y - turn.y) < 1e-7 })
         #expect(ends.contains { hypot($0.x - 20, $0.y) < 1e-7 })
+    }
+
+    /// The same from the other end of the arc: the stretch runs to where the curve ends.
+    @Test func t_loopThatUsesTheLastStretchOfACurveHasThatStretch() throws {
+        let arc = Self.ellipse(center: (0, 0), major: (20, 0), ratio: 0.5, start: 0, end: .pi)
+        let pieces = try #require(arc.fitted(tolerance: 0.01)).pieces
+        let turn = pieces[pieces.count / 2].segment.end
+        let drawing = DXF.Drawing(entities: [
+            arc, Self.line((-20, 0), (-25, 25)), Self.line((-25, 25), (turn.x, turn.y)),
+        ])
+        let face = try #require(DXFLoader.contourFaces(of: drawing).faces.first)
+        #expect(face.face.isValid && face.fittedCurves.isEmpty)
+        #expect(Self.kinds(of: face) == [.line: 2, .ellipse: 1])
+        let parameter = atan2(turn.y / 10, turn.x / 20)
+        let expected =
+            20 * 10 * (Double.pi - parameter) / 2 + Self.areaTerm((-20, 0), (-25, 25))
+            + Self.areaTerm((-25, 25), (turn.x, turn.y))
+        #expect(Self.near(try Self.area(face), abs(expected)))
+        #expect(try Self.signedArea(of: face.outerWire) > 0)
     }
 
     /// A curve of two edges, as a spline and the line that closes it are, is not cut: the stretch

@@ -69,11 +69,22 @@ extension DXFLoader {
             to: max(startAngle, endAngle))
     }
 
+    /// The edge of a segment, going the way the segment does.
+    ///
+    /// ``edge(for:)`` builds an arc counter-clockwise; one that bulges clockwise is turned about.
+    /// A wire goes the way of its first edge, so a loop that starts with such an arc went
+    /// clockwise before this.
+    static func directedEdge(for segment: DXF.Contour.Segment) -> Edge? {
+        guard let shape = edge(for: segment) else { return nil }
+        guard segment.isArc, segment.bulge < 0 else { return Edge(shape) }
+        return shape.reversed.flatMap { Edge($0) }
+    }
+
     /// The wire of a loop's lines and arcs, its ellipses and splines as SwiftDXF fitted them.
     static func wire(for loop: DXF.Contour.Loop) -> Wire? {
         var edges: [Edge] = []
         for segment in loop.segments {
-            guard let shape = edge(for: segment), let edge = Edge(shape) else { return nil }
+            guard let edge = directedEdge(for: segment) else { return nil }
             edges.append(edge)
         }
         return Wire.wireFromEdges(edges)

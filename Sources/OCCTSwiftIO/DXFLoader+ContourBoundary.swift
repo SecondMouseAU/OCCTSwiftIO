@@ -75,7 +75,7 @@ extension DXFLoader {
         {
             // An ellipse that is the loop on its own and stops short of a whole turn, as one
             // does whose writer rounded 2 pi: SwiftDXF joined its ends, so it is the whole ellipse.
-            if spans.count == 1, let whole = wholeEllipse(of: last.run),
+            if spans.count == 1, let whole = wholeEllipse(of: last.run, reach: reach),
                 case .success(let closed) = span(of: whole, on: loop, reach: reach, curves: curves),
                 closed.end.distance(to: closed.start) <= joinedByOCCT
             {
@@ -111,23 +111,29 @@ extension DXFLoader {
         guard case .edges(let shapes) = curves(run) else {
             return .failure(Refusal(reason: .curveNotBuilt))
         }
-        var edges = shapes.compactMap { Edge($0) }
-        guard edges.count == shapes.count, !edges.isEmpty else {
-            return .failure(Refusal(reason: .curveNotBuilt))
-        }
+        var made = shapes
         if !run.isWhole {
             // A spline and the line that closes it are two edges, which are not cut.
-            guard edges.count == 1, let stretch = cut(edges[0], to: run) else {
-                return .failure(Refusal(reason: .partNotCut))
-            }
-            edges = [stretch]
+            guard made.count == 1, let whole = Edge(made[0]), let stretch = cut(whole, to: run)
+            else { return .failure(Refusal(reason: .partNotCut)) }
+            made = [stretch]
+        }
+        let along = made.compactMap { Edge($0) }
+        guard along.count == made.count, let head = along.first, let tail = along.last else {
+            return .failure(Refusal(reason: .curveNotBuilt))
         }
         func planar(_ p: SIMD3<Double>) -> DXF.Point2 { DXF.Point2(p.x, p.y) }
-        let curveStart = planar(edges[0].endpoints.start)
-        let curveEnd = planar(edges[edges.count - 1].endpoints.end)
+        let curveStart = planar(head.endpoints.start)
+        let curveEnd = planar(tail.endpoints.end)
+        // A loop that goes against the curve has its edges last first, each turned about, so
+        // that every edge of the wire goes the way the loop does.
+        let edges =
+            run.isReversed ? made.reversed().compactMap { $0.reversed.flatMap(Edge.init) } : along
+        guard edges.count == made.count else {
+            return .failure(Refusal(reason: .curveNotBuilt))
+        }
         let span = CurveSpan(
-            run: run, edges: run.isReversed ? edges.reversed() : edges,
-            start: run.isReversed ? curveEnd : curveStart,
+            run: run, edges: edges, start: run.isReversed ? curveEnd : curveStart,
             end: run.isReversed ? curveStart : curveEnd)
         let segments = loop.segments
         let last = (run.first + run.count - 1) % segments.count
@@ -143,7 +149,7 @@ extension DXFLoader {
     /// SwiftDXF's fit ends at a point of the curve, but for the pieces an arc of more than a half
     /// turn is split into. `nil` where an end of the stretch is not on the curve as OCCT sees it,
     /// or the ends of the pieces do not come one after the other along it.
-    private static func cut(_ edge: Edge, to run: CurveRun) -> Edge? {
+    private static func cut(_ edge: Edge, to run: CurveRun) -> Shape? {
         guard let bounds = edge.parameterBounds, let curve = edge.curve3D else { return nil }
         let pieces = run.fit.pieces[run.pieces].map(\.segment)
         guard let head = pieces.first, let tail = pieces.last else { return nil }
@@ -167,22 +173,31 @@ extension DXFLoader {
             parameters.append(between)
         }
         parameters.append(end)
-        guard zip(parameters, parameters.dropFirst()).allSatisfy({ $0 < $1 }),
-            let stretch = PlanarEdge.edge(of: curve, from: start, to: end)
-        else { return nil }
-        return Edge(stretch)
+        guard zip(parameters, parameters.dropFirst()).allSatisfy({ $0 < $1 }) else { return nil }
+        return PlanarEdge.edge(of: curve, from: start, to: end)
     }
 
-    /// `run` with its ellipse made a whole turn from where it starts, `nil` for any other run.
-    private static func wholeEllipse(of run: CurveRun) -> CurveRun? {
+    /// `run` with its ellipse made a whole turn from where it starts.
+    ///
+    /// `nil` for a run that is not all of an ellipse, and for an ellipse that lacks more of a
+    /// turn than its two ends being joined accounts for: the stretch it lacks is no longer than
+    /// twice `reach`, each end being that near the point they were joined at.
+    private static func wholeEllipse(of run: CurveRun, reach: Double) -> CurveRun? {
         guard run.isWhole,
-            case .ellipse(let center, let major, let ratio, let start, _, let layer, let color) =
+            case .ellipse(
+                let center, let major, let ratio, let start, let end, let layer, let color) =
                 run.entity
         else { return nil }
+        let turn = 2 * Double.pi
+        var sweep = (end - start).truncatingRemainder(dividingBy: turn)
+        if sweep <= 0 { sweep += turn }
+        // No radius of the ellipse is longer than the longer of its two axes.
+        let radius = hypot(major.x, major.y) * max(ratio, 1)
+        guard (turn - sweep) * radius <= 2 * reach else { return nil }
         var whole = run
         whole.entity = .ellipse(
             center: center, majorAxis: major, ratio: ratio, startParam: start,
-            endParam: start + 2 * .pi, layer: layer, color: color)
+            endParam: start + turn, layer: layer, color: color)
         return whole
     }
 
@@ -211,7 +226,7 @@ extension DXFLoader {
             var segment = segments[at]
             if let before = owner[(at + count - 1) % count] { segment.start = spans[before].end }
             if let after = owner[(at + 1) % count] { segment.end = spans[after].start }
-            guard let shape = edge(for: segment), let edge = Edge(shape) else { return nil }
+            guard let edge = directedEdge(for: segment) else { return nil }
             edges.append(edge)
             step += 1
         }

@@ -27,6 +27,11 @@ an area of `pi a b`, where the fit gave some twenty arcs and an area a few parts
   have moved the loop's own point within the join tolerance and OCCT joins only ends that meet.
   An ellipse that is a loop on its own and stops short of a whole turn by a rounding (`6.283185`
   for 2 pi) is the whole ellipse.
+- **Every wire goes the way its loop does.** OCCT gives a wire the direction of its first edge.
+  An edge that the loop goes against (a curve drawn the other way, and an arc that bulges
+  clockwise, which is built counter-clockwise) is now added turned about, so `outerWire` is
+  counter-clockwise as documented whatever its first edge is. Before this, and with no curve
+  in it, a loop whose first segment was a clockwise arc gave a clockwise `outerWire`.
 - **New, additive:** `DXFContourFace.trueCurves` (the identities of the entities that are edges of
   the face as themselves), `DXFContourFace.fittedCurves` and `DXFContourResult.fittedCurves`
   (each ellipse or spline found on a boundary and left as its fit, with `entityIndex` and a
@@ -45,7 +50,9 @@ an area of `pi a b`, where the fit gave some twenty arcs and an area a few parts
   [the ShapeLoader reference](reference/ShapeLoader.md#faces-bounded-by-an-ellipse-or-a-spline).
 - **On real drawings.** Thirteen DXF files that hold ellipses or splines (1,210 of them, most on
   no closed region): 225 are edges of a face as themselves, in 66 faces, and 30 found on a face
-  kept a fit (22 `.endsApart`, 4 `.partNotCut`, 4 `.boundaryNotBuilt`). The area of each face with
+  kept a fit (22 `.endsApart`, 4 `.partNotCut`, 4 `.boundaryNotBuilt`). Eight of the 66 faces are
+  not valid, and neither is the face of their fit; every outer wire of the 1,852 faces goes
+  counter-clockwise. The area of each face with
   a curve was within 5 % of its boundary's length times `maxFitDeviation + 0.01` mm of the
   contour's. `contourFaces` took from as long to 5.5 times as long as it did with the fit alone
   (18.3 s against 9.3 s over the thirteen, of which SwiftDXF's `contours` is 8.1 s): each curve
@@ -53,10 +60,11 @@ an area of `pi a b`, where the fit gave some twenty arcs and an area a few parts
   `Shape.isValid`, which is most of it on a sheet whose one face has hundreds of holes (6.1 s
   against 1.1 s on the worst file, for 12 curves).
 
-`DXFContourCurveTests` (16 tests, 17 cases) holds a whole ellipse, an ellipse as a hole, an
+`DXFContourCurveTests` (18 tests, 19 cases) holds a whole ellipse, an ellipse as a hole, an
 elliptical arc closed by a line, a spline as one side of a loop each way about, two splines end
-to end, a drawing in inches, a layer that is not read, a stretch of a curve, the rounded ellipse,
-and each reason a fit is kept, with the area of each face against the curve's own.
+to end, a drawing in inches, a layer that is not read, the first and the last stretch of a curve,
+the rounded ellipse, the direction of the outer wire, and each reason a fit is kept, with the
+area of each face against the curve's own.
 `PlanarEdgeCharacterizationTests` pins the spline fixture as one B-spline edge and one line (it
 was 22 arcs and a line) and the ellipse hole as one ellipse edge (20 arcs).
 

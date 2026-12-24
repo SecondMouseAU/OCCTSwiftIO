@@ -130,7 +130,9 @@ builds it (the rules above), where the entity can be found on the loop
   where it began, the line that closes it. A whole ellipse or a closed spline that is a loop on
   its own is a wire of that one edge. The loop may go along the curve either way. A line or arc
   beside the curve is drawn to the end of the curve and not to the loop's own point, which
-  SwiftDXF may have moved within the join tolerance; OCCT joins only ends that meet.
+  SwiftDXF may have moved within the join tolerance; OCCT joins only ends that meet. Every edge
+  is added to the wire going the way the loop does, a curve the loop goes against turned about,
+  so `outerWire` is counter-clockwise seen from +Z whichever edge it starts with.
 - **A stretch of a curve.** SwiftDXF does not cut an entity where another crosses it, but a loop
   can leave a curve where another entity ends on the end of one of its pieces, which real
   drawings do: a spline that runs 0.02 mm past the corner it was drawn to. The run is then some
