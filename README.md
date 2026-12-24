@@ -193,7 +193,7 @@ elliptical arc, which a JWW writes as one) is an ellipse edge and a `SPLINE` is 
 its own control points, knots, degree and weights (or an interpolating B-spline, for a spline of fit
 points alone), and a spline that is really a line or a circle comes back as that one edge. Where
 OCCT will not build the curve, it is lines and circular arcs fitted within one ten-thousandth of the
-drawing diagonal in the drawing's own units, and a `.notBuilt` warning counts it. `loadContours`
+drawing diagonal in the drawing's own units, and a `.fitted` warning counts it. `loadContours`
 gives the same curve as the edge of a face, where the entity is found on the face's boundary,
 and lists in `fittedCurves` each one it left as lines and arcs fitted within a tolerance
 in millimetres ([how it finds them](docs/reference/ShapeLoader.md#faces-bounded-by-an-ellipse-or-a-spline)).

@@ -341,6 +341,74 @@ read, with the `mixedPage` warning.
 only restricts permissions opens). `import OCCTSwiftIO` brings the `PDF` namespace into scope, so it
 can be caught by name. `ShapeLoader` does not read PDF.
 
+### What a read costs
+
+Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
+recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
+OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
+processor time it used on 0.3.0, and 0.5.0, the floor, is the same as 0.4.0.
+
+| OCCTSwiftPDF | Processor time, 590 files | Against 0.3.0 | The 452 read | The 138 refused |
+|---|---:|---:|---:|---:|
+| 0.3.0 | 26.0 s (25.7 to 26.3) | 1 | 25.4 s | 0.4 s |
+| 0.4.0 | 61.1 s (58.5 to 61.6) | 2.36 | 60.9 s | 0.4 s |
+| 0.5.0 | 61.7 s (60.1 to 62.3) | 2.38 | 61.5 s | 0.4 s |
+
+Each figure in the second column is the median of six passes, with the least and the greatest; the
+last two columns are the median of the three passes that timed each file.
+
+- **These are seconds of processor time, not of waiting, and the machine was busy.** The read
+  runs on one thread, so on an idle machine the time a caller waits should be close to these.
+  It was not measured on one: other builds had the 1-minute load average at 40 to 181 on 10 cores
+  throughout. The wall clock of the same passes was 49 to 239 s on 0.3.0, 96 to 574 s on 0.4.0
+  and 115 to 364 s on 0.5.0, which says how busy the machine was and nothing about the read. The
+  processor time of the passes agreed to within 2.5 % on 0.3.0, 5.1 % on 0.4.0 and 3.6 % on 0.5.0
+  (the greatest minus the least, over the median), and a processor shared with that much other
+  work may still do the same read in more processor time than an idle one, so read the seconds
+  as an upper estimate and the ratios as the result.
+- **Which files.** The 590 PDFs of the corpus OCCTSwiftPDF is measured on (a local folder,
+  third-party drawings, not in any repository): 461 in `tecs-pairs`, 47 in `PDFs`, 45 in
+  `d51498`, 15 in `simple`, 13 in `railway-components`, 8 in `railway` and 1 in
+  `simple_drawing_examples`. On every version 452 were read, 137 refused as scanned and 1 does not
+  open; the 452 hold 1,961,396 entities on 0.3.0, 1,938,786 on 0.4.0 and 1,938,858 on 0.5.0. **This
+  is not the set the first figures came from.** v2.8.0's notes and #138 gave 39 s on 0.3.0 and
+  143 s on 0.4.0 for 85 files in a debug build, 3.7 times, and no record says which 85. The 84
+  files here outside `tecs-pairs` and `d51498` take 4.2 s, 6.5 s and 6.4 s (1.5 times); they are
+  not claimed to be those 85.
+- **By folder** (processor time on 0.3.0, on 0.5.0, and the ratio): `tecs-pairs` 18.1 s and
+  49.2 s, 2.7; `d51498` 3.5 s and 6.2 s, 1.8; `PDFs` 3.1 s and 4.6 s, 1.5; `railway-components`
+  0.48 s and 1.17 s, 2.4; `simple` 0.42 s and 0.43 s; `railway` 0.17 s and 0.17 s.
+- **By file.** Of the 450 files that took 5 ms or more on 0.3.0, 427 take over 1.1 times as long
+  on 0.5.0 and 4 under 0.9 times; the median file takes 2.0 times as long, one in ten over 4.1
+  times, and the most is 5.5 times (`tecs-pairs/au13.pdf`). The longest read is
+  `PDFs/repw618j.pdf` on every version: 0.84 s on 0.3.0 and 1.42 s on 0.4.0 and 0.5.0. The 138
+  files that are refused or do not open cost 0.4 s together on all three: the recovery runs
+  before the scan test, and a scanned page has little drawn on it to recover.
+- **Where the time goes.** A profile (`sample`) of 0.3.0 and of 0.5.0 reading three of the TECS
+  drawings twelve times each (2.8 s and 8.0 s of processor time, 2.8 times): reading the page
+  (`PDF.read`, a tenth of the read on 0.5.0) takes 0.8 to 1.0 s on both, and
+  `fittedDrawing()` goes from 1.8 s to 7.2 s. In 0.5.0, 64 % of the read is the step 0.4.0 added
+  (`PDF.Page.curvePlan`): the test for ellipses 35 % (`planEllipses`, most of it
+  `Ellipse.fitting`), circles from chords 12 % (`CurveClassifier.chordCircles`) and splines from
+  chords 7 % (`planChordSplines`). The arcs' own search (`arcPlan`), which was 56 % of the read on
+  0.3.0, is 20 %. So the added time is OCCTSwiftPDF's typed recovery, and what would shorten it
+  is there ([OCCTSwiftPDF#30](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/30)), not in
+  this package: `DrawingLoader` calls `fittedDrawing()` with its defaults and passes no option
+  that would turn a recovery off.
+- **What was timed.** `DrawingLoader.read(from:)` once for each file, in order, in one process:
+  the processor time (user and system, `getrusage`) of each read, and of the whole process
+  (`/usr/bin/time`). One pass of each version made a round, with the order of the versions turned
+  each round; six rounds, in two batches of three (the second timed each file). The harness is a
+  short executable in a scratch package that depends on a copy of this package by path and pins
+  OCCTSwiftPDF with `exact:`; it is not part of this repository. The copy's floor for OCCTSwiftPDF
+  was lowered to 0.3.0 so that the three versions resolve, with no other change: the sources are
+  those of v2.8.0, which `main` still has, and they compile against all three.
+- **Where.** 2026-12-24, Apple M4 (MacBook Air, 10 cores, 32 GB), macOS 27.3.1, Swift 6.4.4,
+  `swift build -c release`, OCCTSwift 4.1.0, SwiftDXF 0.7.1.
+
+**Not measured.** An idle machine, so the wall clock; memory; a debug build on this set; pages
+other than the first; and what each recovery finds for its cost on these files.
+
 ## Dimensions recovered from a DXF or a DWG
 
 Jw_cad drawings often travel as a DXF or a DWG export. The export keeps a dimension's pieces (a
@@ -681,7 +749,8 @@ a `layer` and a `count`, and a `message`.
 
 A kind is added in a minor release, so switch over `kind` with a `default`: a `switch` without one
 stops compiling when a kind is added. The first added since v2.0.0 is `dimensionSymbolDisagrees`,
-in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, and `undecodedText` in v2.7.0.
+in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, `undecodedText` in v2.7.0, and `fitted`
+after it.
 
 | Kind | Meaning |
 |---|---|
@@ -697,7 +766,8 @@ in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, and `undecodedText` in 
 | `mixedScales` | The layer groups have different scales. For a JWW, each is at its own full size. For a DXF or a DWG read with `recoversDimensions`, their inferred scales disagree: each keeps its own, none is averaged and the drawing is not scaled. `count` is the number of different scales. |
 | `noEdges` | Entities were read but no edge comes of them, so `ShapeLoader` does not have them: `TEXT` (also `MTEXT` and an attribute's value), `DIMENSION`, `HATCH`, `LEADER`, `TOLERANCE`, `SOLID`, `WIPEOUT`, `3DFACE`, by `type` and `layer`. The shapes path only (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`): `DrawingLoader` gives the entities, so it never has one. An entity in an expanded block counts once for each reference. |
 | `degenerate` | Drawable geometry with no size made no edge, so `ShapeLoader` does not have it: a `LINE` with equal end points in x and y (z is not used), a `CIRCLE` or `ARC` with no positive radius, a polyline with no vertices (`POLYLINE`) or a segment between equal points (a closed polyline that repeats its first vertex is not counted), an `ELLIPSE` with no major axis or no sweep, a `SPLINE` with no size (one point, or every point the same). By `type` and `layer`; `count` is entities, but segments of a polyline. The shapes path only. |
-| `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate); `count` is entities, segments of a polyline or pieces of a fit. An `ELLIPSE` or `SPLINE` whose own curve OCCT would not build (or built as something other than SwiftDXF evaluates) is **in the compound** as lines and circular arcs fitted to it, and counted here, `count` the entities, with a message that says so; a spline OCCT's B-spline refuses, such as one whose interior knot repeats more than its degree, is one. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
+| `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate), so it is not in the compound; `count` is entities, segments of a polyline or pieces of a fit. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
+| `fitted` | An `ELLIPSE` or `SPLINE` whose own curve OCCT would not build (or built as something other than SwiftDXF evaluates) is **in the compound** as lines and circular arcs fitted to it, by `type` and `layer`, `count` the entities, with a message that says so; a spline OCCT's B-spline refuses, such as one whose interior knot repeats more than its degree, is one. It was counted in `notBuilt` until [#135](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/135). A piece of the fit that OCCT makes no edge of is still `notBuilt`. The shapes path only. |
 | `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. A JWW has one per value. A DXF or a DWG has one per `layer` and reason, `count` the number of values ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)). Every value and its position are in `unexplainedDimensionValues`. |
 | `mixedPage` | A PDF page has images and a drawing together; the images are not read. `count` is the number of images, and the message says how much of the page they cover. |
 | `pagesNotRead` | A PDF has more pages than the one read; `count` is the number not read. |

@@ -124,7 +124,7 @@ struct ShapeBlockTests {
         for (url, format) in files {
             let shapes = try await ShapeLoader.load(from: url, format: format)
             let drawing = try DrawingLoader.read(from: url)
-            // `.noEdges`, `.degenerate` and `.notBuilt` are only the shapes path's
+            // `.noEdges`, `.degenerate`, `.notBuilt` and `.fitted` are only the shapes path's
             // (ShapeNoEdgeWarningTests, ShapeDroppedWarningTests).
             var expected = drawing.warnings
             // The one corner where they differ, on purpose: a drawing whose only content is the
