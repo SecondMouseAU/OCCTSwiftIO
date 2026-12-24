@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.10.0 (2026-12-25)
 
 One change to `Sources`, and it changes what a PDF reads as: a dashed line that a PDF draws dash
 by dash is marked dashed, by default. One option and one result field are new, both additive.
