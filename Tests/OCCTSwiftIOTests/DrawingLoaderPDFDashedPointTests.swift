@@ -212,6 +212,10 @@ struct DrawingLoaderPDFDashedPointTests {
         #expect(arc.entities.count == 7)
         #expect(arc.entities.contains(points[0]))
         #expect(arc.strokes.count == 7)
+        // One gap past the last dash, so a seventh dash, of no length, and not a closing point.
+        try #require(arc.dashes.count == 7)
+        #expect(arc.dashes[6] == 0)
+        #expect(arc.dashes[..<6].allSatisfy { $0 > 1 })
         #expect(abs(arc.startDeg - 30) < 1e-6)
         #expect(abs(arc.endDeg - 210) < 1e-6)
 

@@ -362,8 +362,10 @@ let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashed
   `Continuous` beside the row. On the end of the last dash it is more of that dash. One gap
   ahead it is a dash of length 0, the row goes on, and where such points alternate with dashes
   the name has a `0` in it (`PDF_2100_1100_0_1100`, whose record has a dash of no length, a
-  dot). Nearer than a gap ahead, or on the row's start, it is where the entity ends: the
-  report's `end` (an arc's `endDeg`) is on the point, past the last dash. So `strokes` can be
+  dot). Nearer than a gap ahead it is where the entity ends: the report's `end` is on the
+  point, past the last dash (for an arc that is `endDeg`, or `startDeg` where the arc was drawn
+  clockwise, since the two angles are given counter-clockwise). On the row's start it ends the
+  row too, and no end moves. So `strokes` can be
   longer than `dashes`. A point starts no row, a line still needs two strokes with length and
   a circle or arc four dashes with length. The entity is still the `.line` of no length the
   file drew. This is OCCTSwiftPDF's `DashRecovery.zeroLengthStrokes`, on within the mode, left

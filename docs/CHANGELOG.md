@@ -28,8 +28,10 @@ documents describe the read of 0.7.0. This raises the floor and says what is rea
   - a stroke of no length that follows a row of dashes has the row's `PDF_` line type in
     `drawing.entityLineTypes` where it had `Continuous`, and is in the `entities` range of the
     row's entry in `recoveredDashedLines` or `recoveredDashedArcs`, so the range is longer;
-  - the entry's `end` (an arc's `endDeg`) can lie on that point, past the last dash, and its
-    `length` and an arc's `sweepDeg` with it;
+  - the entry's `end` can lie on that point, past the last dash, and its `length` and an
+    arc's `sweepDeg` with it. For an arc that end is `endDeg`, or `startDeg` where the arc was
+    drawn clockwise, since the two angles are given counter-clockwise. A point on the row's
+    start ends the row and moves no end;
   - the entry's `strokes` can be longer than its `dashes`: a point on the end of the last
     dash, or one that ends the entity, is a stroke and no dash. A point one gap ahead of the
     last dash is a dash of length 0;

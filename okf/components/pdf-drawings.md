@@ -61,8 +61,8 @@ writer that draws its dashes one by one draws a move and a line to one point whe
 to nothing and where the dashed entity ends. OCCTSwiftPDF's `DashRecovery.zeroLengthStrokes` is
 on within the mode and is left at its default, as `arcs` is, so such a stroke has the run's line
 type and is in the `entities` range of the run's report; on 0.7.0 it ended the run and stayed
-`Continuous` beside it. A report's `end` (or `endDeg`) can then lie on the point, past the last
-dash, its `strokes` can be more than its `dashes`, a name can have a `0` in it
+`Continuous` beside it. A report's `end` (for an arc `endDeg`, or `startDeg` where it was drawn clockwise) can then
+lie on the point, past the last dash, its `strokes` can be more than its `dashes`, a name can have a `0` in it
 (`PDF_2100_1100_0_1100`), and two dashes and a point one gap past them are a dashed line. A point
 starts no run. 0.8.0 adds no name this package calls and no source here changed for it; the
 floor was raised for the same reason as before, since `from: "0.7.0"` took 0.8.0 on a fresh

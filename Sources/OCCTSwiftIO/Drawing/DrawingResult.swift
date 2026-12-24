@@ -92,7 +92,8 @@ public struct DrawingResult: Sendable {
     /// other formats, and for a PDF read with the option off.
     ///
     /// A stroke of no length that follows the row is in the range, as for a line (OCCTSwiftPDF
-    /// 0.8.0), and `endDeg` can lie on it, past the last dash.
+    /// 0.8.0), and the end of the arc can lie on it, past the last dash: `endDeg`, or
+    /// `startDeg` for an arc that was drawn clockwise, since the two are given counter-clockwise.
     public var recoveredDashedArcs: [PDF.DashedArc]
 
     public init(
