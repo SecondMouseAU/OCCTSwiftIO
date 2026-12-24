@@ -24,6 +24,8 @@ extension DrawingLoader {
         var warnings: [DrawingWarning]
         /// The dashed lines recovered from short solid strokes; empty when none was asked for.
         var dashedLines: [PDF.DashedLine] = []
+        /// The dashed circles and arcs recovered from short solid strokes, under the same option.
+        var dashedArcs: [PDF.DashedArc] = []
     }
 
     /// Where a PDF's header, `%PDF-` and a version digit, is: readers accept one anywhere in the
@@ -48,8 +50,8 @@ extension DrawingLoader {
 
     /// Reads one page of the PDF at `url`, whose bytes are `data`.
     ///
-    /// `dashedLines` is what is done with a dashed line the page draws dash by dash, as short
-    /// solid strokes: `DrawingLoader` asks for `.marked` unless
+    /// `dashedLines` is what is done with a dashed line, circle or arc the page draws dash by
+    /// dash, as short solid strokes: `DrawingLoader` asks for `.marked` unless
     /// ``Options/recoversPDFDashedLines`` is off.
     ///
     /// - Throws: ``LoadError/scannedPDF(fileName:page:pageCount:)``,
@@ -67,9 +69,10 @@ extension DrawingLoader {
         // curves, or of short lines, is a `.circle`, an `.arc` or an `.ellipse`, and a smooth run
         // that is none of them is one `.spline` (the identity's locator of each ends in
         // `:FITTED`). The rest is `drawing()`'s. Default options, so a change to them there is
-        // taken here, but for one: the dashed lines a writer drew as short solid strokes, which
-        // OCCTSwiftPDF leaves alone by default and `DrawingLoader` asks to have marked. Marking
-        // leaves every entity and identity as it is and changes line types only.
+        // taken here, but for one: the dashed lines, circles and arcs a writer drew as short
+        // solid strokes, which OCCTSwiftPDF leaves alone by default and `DrawingLoader` asks to
+        // have marked. Marking leaves every entity and identity as it is and changes line types
+        // only. The circles and arcs are OCCTSwiftPDF's `DashRecovery.arcs`, on within the mode.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {
@@ -86,7 +89,7 @@ extension DrawingLoader {
             drawing: drawing, version: pdfVersion(data), page: page.number,
             pageCount: document.pageCount,
             warnings: pdfWarnings(for: page, pageCount: document.pageCount),
-            dashedLines: fitted.dashedLines)
+            dashedLines: fitted.dashedLines, dashedArcs: fitted.dashedArcs)
     }
 
     /// The document, and the page to read from it: `requested`, else the first page that is not
