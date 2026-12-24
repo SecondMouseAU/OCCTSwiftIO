@@ -50,17 +50,26 @@ public enum DXFLoader {
     /// warnings of the read.
     ///
     /// Shared by the DXF, DWG and JWW loaders: all three come back as the same `DXF.Drawing`.
-    /// `drawing` is expected to have been read with ``shapeReadOptions``; the warnings are
+    /// `drawing` is expected to have its block references expanded, as `DrawingLoader` reads one
+    /// by default and the loaders here do (`shapeReadOptions`): a block left on its reference
+    /// makes no edge. The warnings are
     /// `DrawingLoader`'s for such a read, and then a `.noEdges` warning for each type and layer of
     /// entity that was read and has no edges here, and a `.degenerate` or `.notBuilt` one for
     /// each drawable entity, segment or piece that made none, and for each ellipse or spline built
     /// as fitted lines and arcs because OCCT would not build its curve.
     ///
-    /// `curves` makes the edges of an ellipse or a spline; a test gives it one that fails.
-    static func shapes(
-        of drawing: DXF.Drawing, curves: CurveMaker = DXFLoader.trueEdges
-    ) -> ShapeLoadResult {
+    /// The result holds `drawing` and, for each edge of the compound, the entity it came from
+    /// (``ShapeLoadResult/edgeSources``). This is also how a drawing `DrawingLoader` read, a
+    /// PDF's among them, becomes edges.
+    public static func shapes(of drawing: DXF.Drawing) -> ShapeLoadResult {
+        shapes(of: drawing, curves: DXFLoader.trueEdges)
+    }
+
+    /// ``shapes(of:)`` with the maker of the edges of an ellipse or a spline given: a test gives
+    /// it one that fails.
+    static func shapes(of drawing: DXF.Drawing, curves: CurveMaker) -> ShapeLoadResult {
         var shapes: [Shape] = []
+        var sources = EdgeSourceList()
         var noEdges = NoEdgeTally()
         var dropped = DroppedTally()
 
@@ -69,10 +78,12 @@ public enum DXFLoader {
 
         /// Keeps `edge`, or counts that it could not be made.
         func keep(
-            _ edge: Shape?, type: String, layer: String, unit: DroppedTally.Unit = .entities
+            _ edge: Shape?, type: String, layer: String, unit: DroppedTally.Unit = .entities,
+            piece: Int = 0
         ) {
             if let edge {
                 shapes.append(edge)
+                sources.add(edge, piece: piece, layer: layer)
             } else {
                 dropped.add(.notBuilt, type: type, layer: layer, unit: unit)
             }
@@ -84,6 +95,9 @@ public enum DXFLoader {
             switch curves(entity, tolerance) {
             case .edges(let edges):
                 shapes.append(contentsOf: edges)
+                for (piece, edge) in edges.enumerated() {
+                    sources.add(edge, piece: piece, layer: layer)
+                }
             case .noSize:
                 dropped.add(.noSize, type: type, layer: layer)
             case .notBuilt:
@@ -96,13 +110,16 @@ public enum DXFLoader {
                     return
                 }
                 dropped.add(.fitted, type: type, layer: layer)
-                for piece in pieces {
-                    keep(edge(for: piece.segment), type: type, layer: layer, unit: .pieces)
+                for (index, piece) in pieces.enumerated() {
+                    keep(
+                        edge(for: piece.segment), type: type, layer: layer, unit: .pieces,
+                        piece: index)
                 }
             }
         }
 
-        for entity in drawing.entities {
+        for (index, entity) in drawing.entities.enumerated() {
+            sources.entityIndex = index
             switch entity {
             case .line(let a, let b, let layer, _):
                 if samePlace(a, b) {
@@ -162,7 +179,7 @@ public enum DXFLoader {
                         abs(a.bulge) < 1e-12
                         ? PlanarEdge.line(from: a.point, to: b.point)
                         : bulgeArc(a.point, b.point, bulge: a.bulge)
-                    keep(edge, type: "POLYLINE", layer: layer, unit: .segments)
+                    keep(edge, type: "POLYLINE", layer: layer, unit: .segments, piece: i)
                 }
 
             case .ellipse(_, _, _, _, _, let layer, _):
@@ -184,10 +201,11 @@ public enum DXFLoader {
             DrawingLoader.warnings(for: drawing, expandedBlocks: true)
             + noEdges.warnings + dropped.warnings
         guard let compound else {
-            return ShapeLoadResult(shapesWithColors: [], warnings: warnings)
+            return ShapeLoadResult(shapesWithColors: [], warnings: warnings, drawing: drawing)
         }
         return ShapeLoadResult(
-            shapesWithColors: [(shape: compound, color: nil)], warnings: warnings)
+            shapesWithColors: [(shape: compound, color: nil)], warnings: warnings,
+            drawing: drawing, edgeSources: sources.edges)
     }
 
     /// Whether two points are the same in the plane the shapes path works in: z is not used.

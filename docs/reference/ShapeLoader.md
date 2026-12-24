@@ -11,7 +11,7 @@ dependency; renderable bodies live in OCCTSwiftTools, which wraps this package.
 
 ## Topics
 
-- [`ShapeLoadResult`](#shapeloadresult) · [`ShapeLoader.load(from:format:progress:)`](#shapeloaderloadfromformatprogress) · [`ShapeLoader.loadRobust(from:format:progress:)`](#shapeloaderloadrobustfromformatprogress) · [`ShapeLoader.loadFromManifest(at:)`](#shapeloaderloadfrommanifestat)
+- [`ShapeLoadResult`](#shapeloadresult) · [Edge sources](#edge-sources) · [`ShapeLoader.load(from:format:progress:)`](#shapeloaderloadfromformatprogress) · [`ShapeLoader.loadRobust(from:format:progress:)`](#shapeloaderloadrobustfromformatprogress) · [`ShapeLoader.loadFromManifest(at:)`](#shapeloaderloadfrommanifestat)
 
 ---
 
@@ -27,6 +27,8 @@ public struct ShapeLoadResult: @unchecked Sendable {
     public var datums: [Document.Datum]
     public var manifest: ScriptManifest?
     public var warnings: [DrawingWarning]
+    public var drawing: DXF.Drawing?
+    public var edgeSources: [DrawingEdgeSource]
 
     public init(
         shapesWithColors: [(shape: Shape, color: SIMD4<Float>?)] = [],
@@ -34,7 +36,9 @@ public struct ShapeLoadResult: @unchecked Sendable {
         geomTolerances: [Document.GeomTolerance] = [],
         datums: [Document.Datum] = [],
         manifest: ScriptManifest? = nil,
-        warnings: [DrawingWarning] = []
+        warnings: [DrawingWarning] = [],
+        drawing: DXF.Drawing? = nil,
+        edgeSources: [DrawingEdgeSource] = []
     )
 
     /// Convenience: just the shapes, dropping color info.
@@ -68,7 +72,87 @@ public struct ShapeLoadResult: @unchecked Sendable {
   the JWW warnings (a layer group with no scale, groups at different scales, dimension values no
   rebuilt dimension explains, strings that are not all CP932; see [DrawingLoader](DrawingLoader.md#jww),
   [#67](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/67)).
+- `drawing` and `edgeSources`: for **DXF, DWG and JWW**, the drawing the compound was made from
+  and, for each edge of the compound, the entity it came from (see [Edge sources](#edge-sources)).
+  `nil` and empty for every other format.
 - `shapes`: convenience accessor returning just the shapes.
+
+---
+
+### Edge sources
+
+The compound of a DXF, DWG or JWW is edges with no colour and no name, so an edge alone does not
+say which entity it was: its layer, its identity and its line type (a hidden line against a
+visible one) are the entity's. `edgeSources` carries that
+([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)).
+
+```swift
+public struct DrawingEdgeSource: Hashable, Sendable {
+    public var entityIndex: Int
+    public var piece: Int
+    public var layer: String
+    public init(entityIndex: Int, piece: Int = 0, layer: String = "0")
+}
+```
+
+- **One source for each edge, in the order of the compound's edges**: `edgeSources[k]` is the
+  source of `shapes[0].subShapes(ofType: .edge)[k]`, and the two arrays have the same count.
+  The sources are in the order of the entities.
+- **`entityIndex` indexes `drawing.entities`**, and `drawing` is the drawing as the shapes path
+  read it, with block references expanded and attributes as `TEXT`. It is not always index for
+  index the drawing `DrawingLoader.read(from:)` returns for the same file (that read leaves an
+  attribute on its reference), so use the result's own `drawing`. An entity that came out of a
+  block has the references it came through in `drawing.identities[i].via`.
+- **`piece` says which of the entity's edges this is.** A line, an arc, a circle, an ellipse and
+  a spline make one edge, piece 0. A polyline makes one for each segment, and `piece` is the index
+  of the segment, which starts at the vertex of that index (a segment of no length makes no edge,
+  so the pieces of a polyline can skip a number). A spline flagged closed whose curve does not
+  close is two edges, and piece 1 is the line that closes it. An ellipse or a spline that is in
+  the compound as fitted lines and arcs ([below](#ellipses-and-splines)) has one source for each
+  fitted piece, numbered along the curve from 0.
+- **`layer` is the entity's layer**, as the drawing has it. It is on the source because
+  SwiftDXF's `DXF.Entity` has no public `layer` of its own: without it a caller would match the
+  entity's case to read one.
+- **An entity that makes no edge is in no source**: text, a dimension, a hatch, geometry with no
+  size. The vertex of a `POINT` is in the compound and is not an edge, so it has no source
+  either.
+- `drawing` is set and `edgeSources` is empty where the drawing made no edge at all.
+
+From an edge to what the drawing says of it:
+
+```swift
+let result = try await ShapeLoader.load(from: dxfURL, format: .dxf)
+guard let drawing = result.drawing, let compound = result.shapes.first else { return }
+var hidden: [Shape] = []
+for (edge, source) in zip(compound.subShapes(ofType: .edge), result.edgeSources) {
+    let i = source.entityIndex
+    source.layer                                      // the entity's layer
+    drawing.entities[i]                               // the entity itself
+    drawing.identities[i]                             // its handle and where it was in the file
+    let name = drawing.effectiveLineType(ofEntityAt: i)   // BYLAYER resolved
+    if drawing.lineType(named: name)?.isContinuous == false { hidden.append(edge) }
+}
+```
+
+`effectiveLineType(ofEntityAt:)`, `lineType(named:)` and `LineType.isContinuous` are SwiftDXF's.
+A name with no record in the drawing's `LTYPE` table gives `nil` from `lineType(named:)`; the
+example counts such an entity as not dashed. No edge is left out by line type or by layer here:
+the sources are there so that a caller can make any such choice.
+
+`DXFLoader.shapes(of:)` is the same step for a `DXF.Drawing` already in hand, such as the one
+`DrawingLoader.read(from:)` returns, and its result has that drawing and its edge sources:
+
+```swift
+public static func shapes(of drawing: DXF.Drawing) -> ShapeLoadResult
+```
+
+The drawing is expected to have its block references expanded, which is `DrawingLoader`'s
+default; a block left on its reference makes no edge. The warnings are those `DrawingLoader`
+gives for the drawing itself, and then the shapes path's own.
+
+`DXFLoader.loadContours` has no such record and no line type filter: it chains every entity
+SwiftDXF's contour layer takes, and `DXF.Contour.Options` chooses by layer only, so a dashed
+line can close or split a region. That choice would be SwiftDXF's to add.
 
 ---
 

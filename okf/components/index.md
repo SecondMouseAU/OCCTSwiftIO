@@ -20,7 +20,11 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
   - `ShapeLoader.load(from:format:)`: async loader returning shapes, per-shape colors, and AP242
     dimensions/datums. Supported input formats (`CADFileFormat`): STEP, IGES, STL, OBJ, BREP, and
     the 2D vector formats DXF, DWG and JWW, which load as one compound of edges with block
-    references expanded and what was left out in `warnings`. A STEP assembly loads as one entry per
+    references expanded and what was left out in `warnings`. For those three the result also holds
+    the `drawing` the compound was made from and `edgeSources`, one `DrawingEdgeSource` (entity
+    index, piece and layer) for each edge in the order of the compound's edges, so a caller reaches an
+    edge's layer, identity and line type (#143); `DXFLoader.shapes(of:)` is that step for a
+    `DXF.Drawing` already read. A STEP assembly loads as one entry per
     leaf, not as its root compound too. `ShapeLoader.loadFromManifest(at:)` reads a `ScriptManifest`.
   - `ExportManager.export(shapes:format:to:)`: async exporter. Supported output formats: glTF,
     GLB, OBJ, PLY, STEP, BREP.

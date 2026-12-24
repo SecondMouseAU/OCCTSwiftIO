@@ -7,6 +7,7 @@
 
 import Foundation
 import OCCTSwift
+import SwiftDXF
 import simd
 
 /// Result of loading a CAD file via `ShapeLoader`.
@@ -48,13 +49,27 @@ public struct ShapeLoadResult: @unchecked Sendable {
     /// notion.
     public var warnings: [DrawingWarning]
 
+    /// The drawing the edges were made from, with its block references expanded.
+    ///
+    /// Filled for DXF, DWG and JWW, and by ``DXFLoader/shapes(of:)``; `nil` for every other
+    /// format. ``edgeSources`` indexes its `entities`.
+    public var drawing: DXF.Drawing?
+
+    /// The entity each edge of a drawing's compound came from, one for each edge, in the order of
+    /// `shapes[0].subShapes(ofType: .edge)`.
+    ///
+    /// Empty where ``drawing`` is `nil` and where the drawing made no edge.
+    public var edgeSources: [DrawingEdgeSource]
+
     public init(
         shapesWithColors: [(shape: Shape, color: SIMD4<Float>?)] = [],
         dimensions: [Document.Dimension] = [],
         geomTolerances: [Document.GeomTolerance] = [],
         datums: [Document.Datum] = [],
         manifest: ScriptManifest? = nil,
-        warnings: [DrawingWarning] = []
+        warnings: [DrawingWarning] = [],
+        drawing: DXF.Drawing? = nil,
+        edgeSources: [DrawingEdgeSource] = []
     ) {
         self.shapesWithColors = shapesWithColors
         self.dimensions = dimensions
@@ -62,6 +77,8 @@ public struct ShapeLoadResult: @unchecked Sendable {
         self.datums = datums
         self.manifest = manifest
         self.warnings = warnings
+        self.drawing = drawing
+        self.edgeSources = edgeSources
     }
 
     /// Convenience: just the shapes, dropping color info.
