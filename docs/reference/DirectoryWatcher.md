@@ -16,7 +16,9 @@ macOS-only before that.
 installed, and an app's sandboxed container is the only place a watcher there would see anything.
 The tests compile there too, but the descriptor-leak test (it lists `/dev/fd`) is macOS-only, since
 whether an app can list `/dev/fd` was not checked.
-visionOS was not compiled: the build stops at OCCT's xcframework, which has no slice for it.
+visionOS was not compiled, and the package no longer declares it
+([#139](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/139)): the build stops at OCCT's
+xcframework, which has no slice for it.
 
 Ported from `OCCTSwiftViewport`'s `Examples/MetalDemo/Sources/OCCTSwiftMetalDemo/ScriptWatcher.swift`
 demo-app code into a standalone public type with no Viewport dependency, so headless consumers

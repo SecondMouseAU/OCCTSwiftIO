@@ -88,3 +88,14 @@ them a hidden arc the page draws dashed, which the read joined with the solid on
 one circle only where they are stroked alike, so that circle is a solid arc and a dashed one,
 and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for every pair) and no
 `.degenerate` or `.notBuilt` warning for any file.
+
+**The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
+real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
+(61 s against 26 s), and the step that types ellipses and splines is where the difference is
+([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
+profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
+fitting option, so nothing here can turn a recovery off for a caller who does not want it: making
+the recovery cheaper is
+[OCCTSwiftPDF#30](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/30), and an option here
+would be new API. Time a change of OCCTSwiftPDF's floor on that corpus before taking it, and
+compare processor time, not the wall clock, when the machine is doing anything else.
