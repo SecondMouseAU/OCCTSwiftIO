@@ -188,7 +188,10 @@ result.unbuilt       // contour shapes OCCT could not build (normally empty)
 ```
 
 `load(from:)` and `ShapeLoader` keep returning a single compound of edges, with block references
-expanded and what was left out in `ShapeLoadResult.warnings`. Within it, an `ELLIPSE` (and an
+expanded and what was left out in `ShapeLoadResult.warnings`. `ShapeLoadResult.edgeSources` names,
+for each edge of the compound, the entity of `ShapeLoadResult.drawing` it came from, so a caller
+can ask for the edge's layer, identity and line type and, for one, tell a hidden line from a
+visible one ([reference](docs/reference/ShapeLoader.md#edge-sources)). Within the compound, an `ELLIPSE` (and an
 elliptical arc, which a JWW writes as one) is an ellipse edge and a `SPLINE` is a B-spline edge of
 its own control points, knots, degree and weights (or an interpolating B-spline, for a spline of fit
 points alone), and a spline that is really a line or a circle comes back as that one edge. Where

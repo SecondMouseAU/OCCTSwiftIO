@@ -6,10 +6,11 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-Two changes to `Sources`, which are the first two entries below: a face bounded by an ellipse or
-a spline has that curve as its edge (#136), and the `.fitted` warning kind (#135). The entries
-after them are of tests, documents, measurements, one dependency floor and the platform
-declaration, and change nothing in `Sources`.
+Three changes to `Sources`: a face bounded by an ellipse or a spline has that curve as its edge
+(#136) and the `.fitted` warning kind (#135), which are the first two entries below, and the edge
+sources of the shapes path (#143), under "An edge of a drawing's compound names the entity it
+came from". The other entries are of tests, documents, measurements, one dependency floor and
+the platform declaration, and change nothing in `Sources`.
 
 **A face bounded by an ellipse or a spline has that curve as its edge ([#136](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/136)).**
 `DXFLoader.loadContours` and `contourFaces(of:options:)` bounded every face with the lines and
@@ -121,11 +122,11 @@ gains a case, and nothing here names or maps a line type. What a caller sees cha
 `drawing.lineTypeName(ofEntityAt:)` and `drawing.effectiveLineType(ofEntityAt:)` now answer for
 a PDF.
 
-**BRep edges do not carry a line type.** The shapes path builds an edge of each entity and keeps
-no line type, for a drawing of any format, so the edges of a PDF's drawing do not say which of
-them were dashed. That half of
-[#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143) is open: where an edge would
-hold a line type is a design decision that has not been made.
+**The edges of a PDF's drawing say which of them were dashed, through the edge sources below.**
+The shapes path builds an edge of each entity and keeps no line type on the edge itself, for a
+drawing of any format; what it now keeps is the entity each edge came from. For a PDF a caller
+passes `result.drawing` of the `DrawingLoader` read to `DXFLoader.shapes(of:)` and asks the
+drawing for `effectiveLineType(ofEntityAt:)` of each edge's source.
 
 `DrawingLoaderPDFLineTypeTests` (3 tests) reads one hand-made page through `DrawingLoader`: a
 line and a circle of four Bezier curves stroked solid, a line and a circle stroked `[3 2] 0 d`,
@@ -156,6 +157,56 @@ measure itself on drawings made in the test: a whole turn, a quarter left bare i
 
 **What was checked.** Run serially on a fresh resolve (OCCTSwiftPDF 0.5.0, OCCTSwift 4.1.0,
 SwiftDXF 0.7.1), `OCCTSwiftIOTests` is 298 tests in 31 suites and passes.
+
+**An edge of a drawing's compound names the entity it came from
+([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)).** The shapes path (`ShapeLoader`
+on a DXF, a DWG or a JWW) returned one compound of edges with nothing to say which entity an edge
+was, so its layer, its identity and its line type were lost at that step, and a caller could not
+tell a hidden line from a visible one. New public API, all additive:
+
+- `ShapeLoadResult.edgeSources: [DrawingEdgeSource]`: one for each edge of the compound, in the
+  order of `shapes[0].subShapes(ofType: .edge)`. `DrawingEdgeSource` has `entityIndex`, the index
+  into the drawing's `entities`, and `piece`: the segment of a polyline (the index of the vertex
+  it starts at), 1 for the line that closes a spline, the place of a fitted line or arc along an
+  ellipse or a spline OCCT would not build as its own curve, and otherwise 0. `layer` is the
+  entity's layer, which SwiftDXF's `DXF.Entity` does not offer in public.
+- `ShapeLoadResult.drawing: DXF.Drawing?`: the drawing those indices are of, as the shapes path
+  read it (block references expanded, attributes as `TEXT`). From a source a caller reaches
+  `drawing.entities[i]`, `drawing.identities[i]` and
+  `drawing.effectiveLineType(ofEntityAt: i)`.
+- `DXFLoader.shapes(of:)` is public: the drawing-to-edges step the three loaders share, for a
+  `DXF.Drawing` already read (by `DrawingLoader`, for one). It was internal, so a drawing in hand
+  could not be turned into edges from outside the package. Its `curves:` parameter stays internal.
+
+`ShapeLoadResult.init` gains `drawing:` and `edgeSources:` at the end, both defaulted, so every
+existing call compiles unchanged. Both are `nil` and empty for STEP, IGES, STL, OBJ, BREP, a
+manifest and `DXFContourResult.shapeLoadResult`. The compound itself is unchanged: the same
+edges in the same order, and the same warnings.
+
+What was decided, and what was not done. The issue offered a filter by line type in place of the
+sources; the sources were chosen because a caller builds any filter from them (by line type, by
+layer, by block) and a filter gives back no source. The vertex of a `POINT` is in the compound
+and is not an edge, so it has no source. `DXFLoader.loadContours` is unchanged and still chains
+a dashed line into a region: `DXF.Contour.Options` chooses by layer only, which is SwiftDXF's to
+extend.
+
+Checked by `ShapeEdgeSourceTests` (9 tests, no file outside the repository). One drawing holds
+each entity in a band of x of its own (two lines, an arc, a circle, a polyline of four segments
+with one of no length and one an arc, an ellipse, a spline closed by a line and an open one, a
+line in a block, and a text, a point, a line of no length and a solid fill, which make no edge):
+the sources are as many as the edges, each edge lies in the band of the entity its source names,
+and the pieces are those listed above. The same holds with the fallback fit forced through
+`curves:`. A DXF written for the test, with an `LTYPE` and a `LAYER` table, is loaded through
+`ShapeLoader` and its dashed edges picked out by `effectiveLineType(ofEntityAt:)`: a line with
+the line type on it, one that takes it from its layer, one in a block, a polyline's two segments
+and a circle, and not the solid line. `PDFEdgeSourceTests` (1 test) does the same from a PDF
+page of `PDFFixture`'s with a solid line and circle and a dashed line and circle: read by
+`DrawingLoader`, passed to `DXFLoader.shapes(of:)`, and the two dashed edges picked out. The
+forced fallback's warnings are `.fitted` and none is `.notBuilt` (#135). Run serially on a fresh
+resolve (OCCTSwiftPDF 0.5.0), `OCCTSwiftIOTests` is 309 tests in 33 suites (the 299 of the `.fitted` entry and
+these 10) and `MeshIOTests` 20 in 3, all passing.
+
+Tests only: nothing in `Sources` changes.
 
 **The entities a PDF gives are tested as entities (#134).** `SyntheticPairEdgeTests` holds a PDF's
 BRep edges to its DXF's, so a change that still gave edges in the right places could pass it.
