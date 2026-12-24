@@ -37,8 +37,7 @@ let package = Package(
     name: "OCCTSwiftIO",
     platforms: [
         .iOS(.v18),
-        .macOS(.v15),
-        .visionOS(.v1)
+        .macOS(.v15)
     ],
     products: [
         .library(
