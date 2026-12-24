@@ -50,18 +50,36 @@ public enum DrawingLoader {
         /// `nil`, the default, reads the first page that is not empty. The other formats have no
         /// pages and ignore it.
         public var pdfPage: Int?
+        /// Give a dashed line that a PDF draws dash by dash the line type of its pattern.
+        ///
+        /// Some writers (the Acrobat printer drivers most of all) draw each dash of a hidden line
+        /// as a short solid stroke of its own, with no dash pattern, so every dash reads as
+        /// `Continuous`. On by default: a row of such strokes that OCCTSwiftPDF takes for one
+        /// dashed line (`PDF.DashRecovery`, its `marked` mode with its default bounds) keeps
+        /// every stroke as the entity it is, with the identity it has, and has the `PDF_` name
+        /// of the measured pattern as the line type of each, with a record in
+        /// `drawing.lineTypes`. Nothing is added, removed or moved. Each line is listed in
+        /// ``DrawingResult/recoveredDashedLines``, which is how a line type the file states is
+        /// told from one inferred here.
+        ///
+        /// It is an inference, and it can be wrong both ways: a row of separate short lines can
+        /// be taken for a dashed line, and the dashes of a circle or an arc are not taken at
+        /// all. `false` gives the line types as the file has them. The other formats have no
+        /// such strokes and ignore it.
+        public var recoversPDFDashedLines: Bool
 
         public init(
             expandBlocks: Bool = true, skipPaperSpace: Bool = false,
             recoversDimensions: Bool = false,
             dimensionNumbers: DXF.DimensionText.NumberConvention? = nil,
-            pdfPage: Int? = nil
+            pdfPage: Int? = nil, recoversPDFDashedLines: Bool = true
         ) {
             self.expandBlocks = expandBlocks
             self.skipPaperSpace = skipPaperSpace
             self.recoversDimensions = recoversDimensions
             self.dimensionNumbers = dimensionNumbers
             self.pdfPage = pdfPage
+            self.recoversPDFDashedLines = recoversPDFDashedLines
         }
     }
 
@@ -102,7 +120,9 @@ public enum DrawingLoader {
     ///
     /// A PDF gives one page (``Options/pdfPage``, else the first that is not empty), in millimetres
     /// on the sheet: it is **not** at full size, which a ``DrawingWarning/Kind/scaleNotStated``
-    /// warning says. A scanned page is refused.
+    /// warning says. A scanned page is refused. A dashed line drawn dash by dash has its strokes
+    /// marked with the line type of its pattern (``Options/recoversPDFDashedLines``, on by
+    /// default), and is listed in ``DrawingResult/recoveredDashedLines``.
     ///
     /// A DXF or a DWG is read as it is stored, at the size it was drawn at, with the dimensions it
     /// holds as dimensions. With ``Options/recoversDimensions`` on, the dimensions it keeps as loose
@@ -145,7 +165,9 @@ public enum DrawingLoader {
             source.version = read.version
             jww = read
         case .pdf:
-            let read = try readPDF(at: url, data: data, page: options.pdfPage)
+            let read = try readPDF(
+                at: url, data: data, page: options.pdfPage,
+                dashedLines: options.recoversPDFDashedLines ? .marked : .off)
             drawing = read.drawing
             source.version = read.version
             source.page = read.page
@@ -161,7 +183,8 @@ public enum DrawingLoader {
             warnings: warnings + (jww?.warnings ?? []) + (pdf?.warnings ?? []),
             rebuiltDimensions: jww?.rebuiltDimensions ?? [],
             unexplainedDimensionValues: jww?.unexplainedDimensionValues ?? [],
-            layerGroupScales: jww?.layerGroupScales ?? [])
+            layerGroupScales: jww?.layerGroupScales ?? [],
+            recoveredDashedLines: pdf?.dashedLines ?? [])
 
         // A JWW's dimensions are SwiftJWW's, from its flags, and none are rebuilt from a PDF: only
         // a DXF or a DWG is inferred.

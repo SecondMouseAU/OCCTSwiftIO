@@ -14,8 +14,9 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.5.0"`; `@_exported`, so
-`PDF.Error` can be named) and `page.fittedDrawing().drawing` with its default fitting, which types
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.6.0"`; `@_exported`, so
+`PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
+`dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
 `.arc`, an ellipse or an elliptical arc is an `.ellipse`, a chain of smooth Bezier curves is one
 `.spline` (0.3.0 gave one for each curve), and a flattened curve that no conic fits is one
@@ -25,8 +26,8 @@ Bezier curve is a `.spline` with no tag, and a real polyline stays lines. The re
 and its limits are OCCTSwiftPDF's (its 0.4.0 release notes, and the shares measured here in
 `Fixtures/Pairs/README.md`): a short Bezier curve of an ellipse or a spline can pass for an arc, a
 run can come back in several pieces, and a chord writer's curves are in part still chords. The
-options are OCCTSwiftPDF's to change, not passed on from here.
-Line types (OCCTSwiftPDF 0.5.0, which is why the floor is 0.5.0): the drawing comes with
+options are OCCTSwiftPDF's to change, not passed on from here, but for the one below.
+Line types (OCCTSwiftPDF 0.5.0, which is why the floor was 0.5.0): the drawing comes with
 `entityLineTypes`, index for index with `entities`, and `lineTypes` records, and
 `DrawingLoader` passes both on as read. A solid stroke is `PDF.continuousLineType`
 (`Continuous`), a dashed one the name `PDF.lineTypeName(ofDash:)` makes of its pattern (`PDF_`
@@ -39,6 +40,27 @@ the page. **An edge does not carry it, and its source does**: for a PDF a caller
 edge in the order of the compound's edges, and asks the drawing for
 `effectiveLineType(ofEntityAt:)`
 ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143); `PDFEdgeSourceTests`).
+
+**Dashed lines drawn as strokes are marked (OCCTSwiftPDF 0.6.0, which is why the floor is
+0.6.0).** `readPDF` passes `PDF.ArcFitting(dashedLines:)`: `.marked` when
+`Options.recoversPDFDashedLines` is on, which is the default, and `.off` otherwise. It is the
+one fitting option this package sets, and the one place it departs from OCCTSwiftPDF's own
+default (off there, because of the false positives). `.marked` and not `.merged` by decision: a
+marked read has the entities and identities of an unmarked one, so nothing that indexes
+`entities` moves, and an entity is always something the file drew. `PDFRead.dashedLines` carries
+`FittedDrawing.dashedLines` to `DrawingResult.recoveredDashedLines` as it is; nothing here finds
+a run, names a pattern or bounds one, and `PDF.DashRecovery`'s bounds are not exposed (a caller
+who needs them reads the page with OCCTSwiftPDF). Keep in mind when changing it: the list is the
+only thing that tells an inferred `PDF_` name from a stated one, so do not drop it; an option
+that exposed `.merged` would change entity counts and identities under a caller; and the limits
+(315 strokes of 124 lines on a solid reference entity over 326 paired sheets, no dashes of arcs
+or circles, bounds chosen on one family of sheets) are OCCTSwiftPDF's measurements, stated in
+`docs/reference/DrawingLoader.md` and not measured again here. `DrawingLoaderPDFDashedLineTests`
+holds it on `PDFFixture` pages: a row of eight strokes is marked and listed, with the entities
+and identities of a read with the option off; two strokes and eight with unequal gaps are not;
+and the edges `DXFLoader.shapes(of:)` makes of the row name entities with the marked line type.
+No file of `Fixtures/Pairs` has a line recovered, which the suite holds too, so
+`SyntheticPairEdgeTests` is unchanged.
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
 an image, else page 1. `pdfPage: N` is one `PDF.read(contentsOf:pages: [N])`, which gives the page
 and `pageCount` and interprets no other page (a number outside the file gives no page, so
@@ -92,10 +114,11 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0 and the marking of dashed lines were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
-fitting option, so nothing here can turn a recovery off for a caller who does not want it: making
+fitting option for these recoveries, so nothing here can turn one of them off for a caller who
+does not want it: making
 the recovery cheaper is
 [OCCTSwiftPDF#30](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/30), and an option here
 would be new API. Time a change of OCCTSwiftPDF's floor on that corpus before taking it, and
