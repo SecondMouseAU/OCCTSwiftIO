@@ -67,10 +67,12 @@ So `MeshIO` now builds for visionOS with Xcode, as a side effect and not as a pr
 run there, no test target was built for it, CI does not build it, and a later SwiftGLTF or Xcode may
 change it. The package does not support visionOS.
 
-**What brings it back:** an `OCCT.xcframework` with a visionOS library, from OCCTSwift
-([OCCTSwift#978](https://github.com/SecondMouseAU/OCCTSwift/issues/978) is where the kernel
-declaring visionOS with no library for it was reported). When one ships, declare `.visionOS(.v2)`
-or later, not `.v1` (SwiftGLTF 1.0.7 needs 2.0), build both products with the command above, and
+**What brings it back:** an `OCCT.xcframework` with a visionOS library, from OCCTSwift.
+[OCCTSwift#978](https://github.com/SecondMouseAU/OCCTSwift/issues/978) is where the kernel
+declaring visionOS with no library for it was reported. It was closed on 2026-08-20, and OCCTSwift
+4.1.0 still declares visionOS and ships no library for it, so that issue does not track a
+library, and no open issue that does was looked for. When one ships, declare `.visionOS(.v2)` or
+later, not `.v1` (SwiftGLTF 1.0.7 needs 2.0), build both products with the command above, and
 record the result here. Do not add `.visionOS` back to `platforms:` before then.
 
 ## tvOS is not supported

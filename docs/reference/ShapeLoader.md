@@ -125,7 +125,7 @@ release build: 1.01 times.
   edges on v2.7.1 and 4,376 now), loads in 1.77 s and 1.78 s; what is left after the parse is 59 ms
   and 85 ms, 1.4 times: 25 ms more, 1.4 % of the load. v2.8.0's notes gave 0.62 s and 0.76 s for it
   in a debug build; those cannot be the whole load, which takes longer than that in a release
-  build, and are probably the building alone, whose ratio (1.2) is near this one.
+  build. What they timed is not recorded; the building alone is the likely answer.
 - **Small drawings are no slower.** The 30 drawings of the set that are made-up parts (47 to 962
   entities each) load in 196 ms together on v2.7.1 and 183 ms now, and what is left after the parse
   is 93 ms and 82 ms.

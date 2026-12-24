@@ -153,7 +153,8 @@ seconds are an upper estimate and the ratios are the result. No source changes.
   seven passes. SwiftDXF's parse is 96 to 97 % of the load; what is left, the edges and warnings,
   is 285 ms on v2.7.1 and 317 ms on v2.8.0 over the 37 files (1.11 times, 32 ms), and on 7021N13,
   the drawing v2.8.0 quoted, 59 ms and 85 ms of a load of 1.78 s. So the debug figures there
-  (0.62 s and 0.76 s) were not of the whole load.
+  (0.62 s and 0.76 s) cannot be of the whole load, which takes longer in a release build; what
+  they timed is not recorded.
 - **Where it is.** `docs/reference/DrawingLoader.md` ("What a read costs", under PDF) and
   `docs/reference/ShapeLoader.md` ("What it costs", under "Ellipses and splines") have the files,
   the method, the figures by folder and by file, and the profile. The harness is a scratch
@@ -175,9 +176,10 @@ v2.6.0. SwiftPM cannot rule a platform out, so this is the declaration going and
 With it gone `OCCTSwiftIO` fails for visionOS exactly as before, and `MeshIO`, which does not link
 OCCT, builds: Xcode now compiles it for visionOS 2.0, the floor SwiftGLTF asks for. That is a side
 effect and not support: nothing ran on visionOS, and CI does not build for it. visionOS comes
-back when OCCTSwift ships an `OCCT.xcframework` with a visionOS library
-([OCCTSwift#978](https://github.com/SecondMouseAU/OCCTSwift/issues/978)), and then as
-`.visionOS(.v2)` or later. Both products still build for iOS (`generic/platform=iOS`, BUILD
+back when OCCTSwift ships an `OCCT.xcframework` with a visionOS library, and then as
+`.visionOS(.v2)` or later
+([OCCTSwift#978](https://github.com/SecondMouseAU/OCCTSwift/issues/978), where the missing library
+was reported, is closed, and 4.1.0 still has none, so that issue does not track one). Both products still build for iOS (`generic/platform=iOS`, BUILD
 SUCCEEDED, on OCCTSwiftPDF 0.5.0; `OCCTSwiftIO` also on 0.4.0, for #138) and for macOS.
 `okf/references/platforms.md` has the measurements and what to do when the kernel has a library.
 
