@@ -6,7 +6,43 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-New public API on the shapes path (additive), one dependency floor, tests and documents.
+Two changes to `Sources`: the `.fitted` warning kind (#135), which is first below, and the edge
+sources of the shapes path (#143), under "An edge of a drawing's compound names the entity it
+came from". The other entries are of tests, documents, measurements, one dependency floor and
+the platform declaration, and change nothing in `Sources`.
+
+**An ellipse or a spline built as a fit is `.fitted`, and `.notBuilt` is again only what is not in
+the compound (#135).** Where OCCT will not build an `ELLIPSE`'s or a `SPLINE`'s own curve, the
+shapes path (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`) puts the lines and circular
+arcs fitted to it in the compound and counts the entity. Since v2.8.0 that count was a `.notBuilt`
+warning, the kind of geometry that made no edge, so a caller that read `.notBuilt` as "missing
+from the compound" was wrong about these, and only the message said otherwise. It is now the new
+`DrawingWarning.Kind.fitted`, with the same `type`, `layer`, `count` (entities) and message as
+before. `.notBuilt` counts only what has a size and is not in the compound: an entity, a polyline's
+segment or a fit's piece that OCCT made no edge of, and, with no `type`, edges that could not be
+joined. An entity whose fit has no piece that OCCT builds is not `.fitted`: its pieces are
+`.notBuilt`. A caller that looked for the fallback under `.notBuilt` must look under `.fitted`.
+`DrawingLoader` gives neither, as before. Nothing else about the read changes: the same edges are
+in the compound.
+
+**New public API surface, so the next release is a minor.** `DrawingWarning.Kind.fitted`.
+
+**A source break for one kind of caller.** A `switch` over `DrawingWarning.Kind` with no `default`
+stops compiling, because a case was added to a public enum, the same shape as the cases of v2.3.0,
+v2.6.0 and v2.7.0. `Kind`'s doc comment has said since v2.3.0 that a case is added in a minor
+release and that a `switch` over it takes a `default`. Nothing in this package's `Sources` switches
+over `Kind`; whether any consumer does without a `default` was not checked.
+
+**What was checked.** `ShapeFitTests`: a forced fallback of a spline and of an ellipse, and a spline
+OCCT 8.0.2 itself refuses, each give one `.fitted` warning with the type, layer and count and no
+`.notBuilt`; a new test reads an ellipse forced to its fit beside a line with an infinite
+coordinate and finds the ellipse under `.fitted` alone and the line under `.notBuilt` alone.
+`ShapeDroppedWarningTests` holds the tally's kind for the cause. The tests' list of the kinds only
+the shapes path gives (`DrawingWarning.isShapesPathOnly`) and the pair fixtures' count of what was
+not built as drawn (`PairEdges.unbuilt`) take in `.fitted`, so the pair suite still expects no
+fallback in any file. Run serially (`OCCT_SERIAL=1 swift test --parallel --num-workers 1`) on a
+fresh resolve (OCCTSwiftPDF 0.5.0), `OCCTSwiftIOTests` is 299 tests in 31 suites (the 298 of the
+entry below and the new one) and `MeshIOTests` 20 in 3, all passing.
 
 **OCCTSwiftPDF's floor is 0.5.0, and a PDF's entities come with their line types (#143, the entities only).**
 `Package.swift` asks `from: "0.5.0"` (it was `from: "0.4.0"`). With
@@ -56,7 +92,7 @@ measure itself on drawings made in the test: a whole turn, a quarter left bare i
 0 degrees, arcs that overlap, and arcs of another radius.
 
 **What was checked.** Run serially on a fresh resolve (OCCTSwiftPDF 0.5.0, OCCTSwift 4.1.0,
-SwiftDXF 0.7.1), `OCCTSwiftIOTests` is 308 tests in 33 suites and `MeshIOTests` 20 in 3, and both pass.
+SwiftDXF 0.7.1), `OCCTSwiftIOTests` is 298 tests in 31 suites and passes.
 
 **An edge of a drawing's compound names the entity it came from
 ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)).** The shapes path (`ShapeLoader`
@@ -101,7 +137,10 @@ and the pieces are those listed above. The same holds with the fallback fit forc
 the line type on it, one that takes it from its layer, one in a block, a polyline's two segments
 and a circle, and not the solid line. `PDFEdgeSourceTests` (1 test) does the same from a PDF
 page of `PDFFixture`'s with a solid line and circle and a dashed line and circle: read by
-`DrawingLoader`, passed to `DXFLoader.shapes(of:)`, and the two dashed edges picked out.
+`DrawingLoader`, passed to `DXFLoader.shapes(of:)`, and the two dashed edges picked out. The
+forced fallback's warnings are `.fitted` and none is `.notBuilt` (#135). Run serially on a fresh
+resolve (OCCTSwiftPDF 0.5.0), `OCCTSwiftIOTests` is 309 tests in 33 suites (the 299 of the `.fitted` entry and
+these 10) and `MeshIOTests` 20 in 3, all passing.
 
 Tests only: nothing in `Sources` changes.
 
@@ -174,9 +213,60 @@ whose arc floor from chords is 0.91 (0.55), whose curves must stay curves for 0.
 gains a floor of 0.73 for its elliptical arcs; and the spline limits of the two CoreGraphics PDFs
 are 53 and 20 (55 and 21). The suite is still 7 tests and 59 cases.
 
-**iOS builds against OCCTSwiftPDF 0.4.0; visionOS does not, for want of a kernel library (#138, #139).**
-`okf/references/platforms.md` records both builds. The iOS build was run again on OCCTSwiftPDF
-0.5.0, the floor now, and succeeds; visionOS was not built again.
+**PDF and DXF reads timed in a release build (#138).** v2.8.0 gave two speed figures from debug
+builds and said a release build was not measured. Both are now measured, as processor time, on a
+machine that was busy throughout (a 1-minute load average of 40 to 181 on 10 cores), so the
+seconds are an upper estimate and the ratios are the result. No source changes.
+
+| Read | Files | Before | After | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| `DrawingLoader`, PDF, OCCTSwiftPDF 0.3.0 against 0.4.0 | 590 | 26.0 s (25.7 to 26.3) | 61.1 s (58.5 to 61.6) | 2.36 |
+| the same, 0.3.0 against 0.5.0, the floor | 590 | 26.0 s | 61.7 s (60.1 to 62.3) | 2.38 |
+| `ShapeLoader`, DXF with splines, v2.7.1 against v2.8.0 | 37 | 9.94 s (9.83 to 10.07) | 10.03 s (9.92 to 10.07) | 1.01 |
+
+- **A PDF read is 2.4 times as long on OCCTSwiftPDF 0.4.0 and 0.5.0 as on 0.3.0, in a release
+  build too.** The median of six passes of each version over 590 real PDFs (452 read, 137 refused
+  as scanned, 1 that does not open), with the least and the greatest. The median file takes 2.0
+  times as long and one in ten over 4.1 times; the longest read goes from 0.84 s to 1.42 s. A
+  profile of three of the drawings puts 64 % of the read on 0.5.0 in the step 0.4.0 added, the
+  typed recovery (the ellipse test alone 35 %), so what would shorten it is in OCCTSwiftPDF
+  ([OCCTSwiftPDF#30](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/30)) and not here.
+  **These are not the 85 files of the debug figure** (39 s and 143 s, 3.7 times): no record says
+  which they were. The 84 files of the set outside its two largest folders take 4.2 s and 6.4 s,
+  1.5 times.
+- **A DXF with splines loads no slower that can be measured.** The 1.01 is inside the spread of
+  seven passes. SwiftDXF's parse is 96 to 97 % of the load; what is left, the edges and warnings,
+  is 285 ms on v2.7.1 and 317 ms on v2.8.0 over the 37 files (1.11 times, 32 ms), and on 7021N13,
+  the drawing v2.8.0 quoted, 59 ms and 85 ms of a load of 1.78 s. So the debug figures there
+  (0.62 s and 0.76 s) cannot be of the whole load, which takes longer in a release build; what
+  they timed is not recorded.
+- **Where it is.** `docs/reference/DrawingLoader.md` ("What a read costs", under PDF) and
+  `docs/reference/ShapeLoader.md` ("What it costs", under "Ellipses and splines") have the files,
+  the method, the figures by folder and by file, and the profile. The harness is a scratch
+  executable and is not in the repository.
+- **Not measured.** An idle machine, so the time a caller waits (the wall clock of the PDF
+  passes was 49 to 574 s and says only how busy the machine was); DWG and JWW on the shapes
+  path; memory.
+
+**visionOS is no longer declared (#139). This removes a declared platform, and no caller could
+have built for it.** `Package.swift` no longer declares `.visionOS(.v1)`; iOS 18 and macOS 15 are
+unchanged, and no source changes. As declared, neither product built for visionOS (Xcode 27.3, a
+fresh resolve: OCCTSwift 4.1.0, OCCTSwiftPDF 0.5.0, SwiftGLTF 1.0.7, with `xcodebuild build -scheme
+<product> -destination 'generic/platform=visionOS'`): `OCCTSwiftIO` stops at `OCCT.xcframework`,
+which has an iOS, an iOS Simulator and a macOS library and no other (four errors, all "no library
+for this platform was found"), and `MeshIO` stops at "The package product 'SwiftGLTF-product'
+requires minimum platform version 2.0 for the visionOS platform, but this target supports 1.0". So
+the declaration promised a platform nothing here could be built for, as the tvOS one did until
+v2.6.0. SwiftPM cannot rule a platform out, so this is the declaration going and nothing else.
+With it gone `OCCTSwiftIO` fails for visionOS exactly as before, and `MeshIO`, which does not link
+OCCT, builds: Xcode now compiles it for visionOS 2.0, the floor SwiftGLTF asks for. That is a side
+effect and not support: nothing ran on visionOS, and CI does not build for it. visionOS comes
+back when OCCTSwift ships an `OCCT.xcframework` with a visionOS library, and then as
+`.visionOS(.v2)` or later
+([OCCTSwift#978](https://github.com/SecondMouseAU/OCCTSwift/issues/978), where the missing library
+was reported, is closed, and 4.1.0 still has none, so that issue does not track one). Both products still build for iOS (`generic/platform=iOS`, BUILD
+SUCCEEDED, on OCCTSwiftPDF 0.5.0; `OCCTSwiftIO` also on 0.4.0, for #138) and for macOS.
+`okf/references/platforms.md` has the measurements and what to do when the kernel has a library.
 
 ## v2.8.0 (2026-12-23)
 

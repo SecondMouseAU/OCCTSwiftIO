@@ -256,7 +256,12 @@ struct ShapeEdgeSourceTests {
         #expect(pieces[6] == [0, 2, 3])
         #expect(pieces[12] == [0])
         #expect(Set(pieces.keys) == [0, 2, 3, 6, 7, 8, 9, 11, 12])
-        #expect(result.warnings.contains { $0.type == "ELLIPSE" && $0.count == 1 })
+        // Counted as fitted, and not as missing from the compound.
+        #expect(
+            result.warnings.contains {
+                $0.kind == .fitted && $0.type == "ELLIPSE" && $0.count == 1
+            })
+        #expect(!result.warnings.contains { $0.kind == .notBuilt })
     }
 
     @Test("a drawing with no edge has the drawing and no sources")

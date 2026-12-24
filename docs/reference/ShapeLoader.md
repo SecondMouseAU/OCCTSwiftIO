@@ -65,10 +65,11 @@ public struct ShapeLoadResult: @unchecked Sendable {
   gives no edge, so is not in the compound: text, dimensions, hatches, leaders, tolerance frames,
   solid fills, wipeouts and 3D faces. Drawable geometry that makes none is `.degenerate` (no size:
   a zero-length line, a zero-radius circle, a polyline with no vertices, an ellipse with no axis or
-  sweep, a spline of one point) or `.notBuilt` (OCCT would not build it). `.notBuilt` also counts an
-  ellipse or a spline whose own curve OCCT would not build, which is in the compound as lines and
-  arcs fitted to it (see [Ellipses and splines](#ellipses-and-splines)). `DrawingLoader` gives none
-  of the three; it returns the entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
+  sweep, a spline of one point) or `.notBuilt` (OCCT would not build it), and is not in the
+  compound. An ellipse or a spline whose own curve OCCT would not build is in the compound as lines
+  and arcs fitted to it, and is `.fitted` (see [Ellipses and splines](#ellipses-and-splines);
+  it was `.notBuilt` until [#135](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/135)).
+  `DrawingLoader` gives none of the four; it returns the entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
   the JWW warnings (a layer group with no scale, groups at different scales, dimension values no
   rebuilt dimension explains, strings that are not all CP932; see [DrawingLoader](DrawingLoader.md#jww),
   [#67](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/67)).
@@ -200,13 +201,45 @@ fitted to it. The edges lie in the `Z = 0` plane, as every edge of this path doe
   gives).
 - **Where OCCT will not build the curve** (or builds one that is not what SwiftDXF evaluates), the
   entity is lines and circular arcs fitted within one ten-thousandth of the drawing's diagonal, in
-  the drawing's own units, as it was from #75 to this change, and a `.notBuilt` warning counts it:
+  the drawing's own units, as it was from #75 to this change, and a `.fitted` warning counts it:
   `N SPLINE entities on layer L could not be built by OCCT as the curve itself, so they are in the
   compound as lines and arcs fitted to them`. The count is of entities; nothing is approximated
   without one. An ellipse or a spline with no size is `.degenerate`, as before.
 
 `loadContours` is unchanged: a face is bounded by lines and circular arcs, so its ellipses and
 splines are still fitted to them.
+
+**What it costs** ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). Building the
+curve where v2.7.1 fitted lines and arcs does not change how long a DXF takes to load by an amount
+that can be told from the spread of the timing. `ShapeLoader.load(from:format: .dxf)` over 37 DXFs
+that hold splines (1,800 splines and 1,732 ellipses between them) took 9.94 s of processor time on
+v2.7.1 (9.83 to 10.07 over seven passes) and 10.03 s on v2.8.0's sources (9.92 to 10.07), in a
+release build: 1.01 times.
+
+- **Nearly all of a DXF load is SwiftDXF reading the text.** The parse alone
+  (`DXFLoader.readEntities` with the options the shapes path reads with) is 9.6 s of the 10 s on
+  both, 96 to 97 %. What is left, the edges and the warnings, is 285 ms on v2.7.1 (268 to 372) and
+  317 ms now (297 to 392): 1.11 times, 32 ms more over the 37 files. It is a difference of two
+  timed reads of each file, so it carries the spread of both.
+- **The drawing with most splines**, McMaster's 7021N13 (465 splines, 974 entities, 4.3 MB; 4,767
+  edges on v2.7.1 and 4,376 now), loads in 1.77 s and 1.78 s; what is left after the parse is 59 ms
+  and 85 ms, 1.4 times: 25 ms more, 1.4 % of the load. v2.8.0's notes gave 0.62 s and 0.76 s for it
+  in a debug build; those cannot be the whole load, which takes longer than that in a release
+  build. What they timed is not recorded; the building alone is the likely answer.
+- **Small drawings are no slower.** The 30 drawings of the set that are made-up parts (47 to 962
+  entities each) load in 196 ms together on v2.7.1 and 183 ms now, and what is left after the parse
+  is 93 ms and 82 ms.
+- **Which files.** The 7 DXFs of 11 McMaster part drawings that hold a spline, and 30 DXFs of
+  made-up parts drawn for comparing a PDF with its DXF, each the one DXF of its view; all are in
+  a local folder and not in this repository. They are not the 26 DXF and DWG files or the 211 JWW
+  and DXF files v2.8.0's notes counted edges over, which were not found as a set.
+- **What was timed, and where.** One load of each file in one process, the processor time of each
+  (`getrusage`), a pass of each version in turn with the order swapped every round, seven rounds;
+  a scratch executable against a copy of each version, both on OCCTSwift 4.1.0, SwiftDXF 0.7.1
+  and OCCTSwiftPDF 0.5.0, which is not in this repository. 2026-12-24, Apple M4 (10 cores),
+  macOS 27.3.1, Swift 6.4.4, `swift build -c release`, on a machine busy with other builds (a
+  1-minute load average of 40 to 78), so the seconds are an upper estimate and the comparison is
+  the result. DWG and JWW files were not timed.
 
 ---
 

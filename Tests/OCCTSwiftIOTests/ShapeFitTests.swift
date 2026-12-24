@@ -591,9 +591,10 @@ struct ShapeFitTests {
         let spline = try Self.theSpline(drawing)
         let reference = spline.flattened(tolerance: tolerance / 1_000).map { SIMD2($0.x, $0.y) }
         #expect(Self.farthest(edges, from: reference) <= tolerance)
-        let notBuilt = result.warnings.filter { $0.kind == .notBuilt }
-        #expect(notBuilt.count == 1)
-        if let warning = notBuilt.first {
+        #expect(!result.warnings.contains { $0.kind == .notBuilt }, "\(result.warnings)")
+        let fitted = result.warnings.filter { $0.kind == .fitted }
+        #expect(fitted.count == 1)
+        if let warning = fitted.first {
             #expect(warning.type == "SPLINE")
             #expect(warning.layer == "0")
             #expect(warning.count == 1)
@@ -618,8 +619,30 @@ struct ShapeFitTests {
                 center: center, major: major, ratio: 0.3, at: 2 * .pi * Double($0) / 20_000)
         }
         #expect(Self.farthest(edges, from: reference) <= Self.tolerance(of: drawing))
-        let notBuilt = result.warnings.filter { $0.kind == .notBuilt }
-        #expect(notBuilt.map { "\($0.type ?? "-")x\($0.count)" } == ["ELLIPSEx1"])
+        #expect(!result.warnings.contains { $0.kind == .notBuilt }, "\(result.warnings)")
+        let fitted = result.warnings.filter { $0.kind == .fitted }
+        #expect(
+            fitted.map { "\($0.type ?? "-")@\($0.layer ?? "-")x\($0.count)" } == ["ELLIPSE@0x1"])
+    }
+
+    @Test("a fitted curve is not called unbuilt, and geometry with no edge is not called fitted")
+    func fittedAndNotBuiltApart() throws {
+        // The line has an infinite coordinate, so OCCT makes no edge of it and it is not in the
+        // compound; the ellipse is, as its fit.
+        let drawing = try Self.drawing(
+            Self.ellipse(center: SIMD2(0, 0), major: SIMD2(40, 0), ratio: 0.5)
+                + ["0", "LINE", "8", "L", "10", "inf", "20", "1", "11", "3", "21", "1"])
+        let result = DXFLoader.shapes(of: drawing, curves: { _, _ in .notBuilt })
+        func found(_ kind: DrawingWarning.Kind) -> [String] {
+            result.warnings.filter { $0.kind == kind }.map {
+                "\($0.type ?? "-")@\($0.layer ?? "-")x\($0.count)"
+            }
+        }
+        #expect(found(.fitted) == ["ELLIPSE@0x1"], "\(result.warnings)")
+        #expect(found(.notBuilt) == ["LINE@Lx1"], "\(result.warnings)")
+        let edges = Self.edges(of: result)
+        #expect(edges.count > 1)
+        #expect(edges.allSatisfy { $0.isLine || $0.isCircle })
     }
 
     @Test("a spline OCCT's own B-spline refuses is fitted to lines and arcs, and counted")
@@ -636,8 +659,9 @@ struct ShapeFitTests {
         let edges = Self.edges(of: result)
         #expect(edges.count > 1)
         #expect(edges.allSatisfy { $0.isLine || $0.isCircle })
-        let notBuilt = result.warnings.filter { $0.kind == .notBuilt }
-        #expect(notBuilt.map { "\($0.type ?? "-")x\($0.count)" } == ["SPLINEx1"])
+        #expect(!result.warnings.contains { $0.kind == .notBuilt }, "\(result.warnings)")
+        let fitted = result.warnings.filter { $0.kind == .fitted }
+        #expect(fitted.map { "\($0.type ?? "-")x\($0.count)" } == ["SPLINEx1"])
     }
 
     @Test("nothing is counted for a curve that was built")

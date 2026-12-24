@@ -60,8 +60,9 @@ public enum DWGLoader {
     /// what the reader could not read, and what could not be expanded, is in
     /// ``ShapeLoadResult/warnings``, the same warnings ``DrawingLoader`` gives (#70), and then a
     /// `.noEdges` warning for each type and layer of entity that was read and has no edge, and a
-    /// `.degenerate` or `.notBuilt` one for geometry that made none. Use
-    /// ``readEntities(from:options:)`` or ``DrawingLoader`` for the entities.
+    /// `.degenerate` or `.notBuilt` one for geometry that made none, and a `.fitted` one for an
+    /// ellipse or spline built as a fit. Use ``readEntities(from:options:)`` or ``DrawingLoader``
+    /// for the entities.
     ///
     /// - Throws: ``DWG/Error``, as ``readEntities(from:options:)`` does.
     static func load(from url: URL) throws -> ShapeLoadResult {

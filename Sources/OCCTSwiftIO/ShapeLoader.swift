@@ -45,8 +45,8 @@ public struct ShapeLoadResult: @unchecked Sendable {
     /// space, an undeclared length unit, an empty drawing, and for a JWW its scales and the
     /// dimension values that are not dimensions, and for each type and layer of entity that was
     /// read and has no edge (text, a dimension, a hatch), `.noEdges`, and for geometry that made
-    /// none, `.degenerate` or `.notBuilt`. Empty for every other format, which have no such
-    /// notion.
+    /// none, `.degenerate` or `.notBuilt`, and for an ellipse or spline built as lines and arcs
+    /// fitted to it, `.fitted`. Empty for every other format, which have no such notion.
     public var warnings: [DrawingWarning]
 
     /// The drawing the edges were made from, with its block references expanded.

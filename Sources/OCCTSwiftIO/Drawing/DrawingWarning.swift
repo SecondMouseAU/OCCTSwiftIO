@@ -12,7 +12,7 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
     /// A case is added in a minor release, so switch over it with a `default`: a `switch` without
     /// one stops compiling when a case is added. The first added since v2.0.0 is
     /// ``dimensionSymbolDisagrees``, in v2.3.0; ``mixedPage`` and ``pagesNotRead`` came with PDF,
-    /// and ``undecodedText`` in v2.7.0.
+    /// ``undecodedText`` in v2.7.0, and ``fitted`` after it.
     public enum Kind: String, Sendable, Equatable {
         /// Entities of a type with no entity form were not read, by type and layer.
         case skippedEntities
@@ -76,10 +76,13 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         case degenerate
         /// Geometry with a size made no edge, because OCCT would not make one (a line with an
         /// infinite coordinate), by type and layer. Without a type, edges were made and OCCT could
-        /// not join them into a compound. An ellipse or a spline that OCCT would not build as the
-        /// curve itself is counted here too, though it is in the compound, as lines and arcs fitted
-        /// to it; its message says so. `ShapeLoader` only.
+        /// not join them into a compound. What it counts is not in the compound. `ShapeLoader`
+        /// only.
         case notBuilt
+        /// An ellipse or a spline that OCCT would not build as the curve itself is in the compound
+        /// as lines and circular arcs fitted to it, by type and layer; ``count`` is entities.
+        /// `ShapeLoader` only.
+        case fitted
         /// A PDF page has images and vector content together; ``count`` is how many images, which
         /// are not read. The share of the page they cover is in the message.
         case mixedPage
@@ -98,16 +101,16 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
     public var type: String?
     /// The layer, for ``Kind/skippedEntities``, ``Kind/unexplainedDimensionValue``,
     /// ``Kind/dimensionSymbolDisagrees`` and the kinds of the shapes path (``Kind/noEdges``,
-    /// ``Kind/degenerate``, ``Kind/notBuilt``), or the prefix of a layer group's layer names, for
-    /// ``Kind/scaleNotStated``; `nil` when the format does not say.
+    /// ``Kind/degenerate``, ``Kind/notBuilt``, ``Kind/fitted``), or the prefix of a layer group's
+    /// layer names, for ``Kind/scaleNotStated``; `nil` when the format does not say.
     ///
     /// A JWW's solid fills are counted without their layer, so it is `nil` for them. A DWG's skipped
     /// entities have the layer SwiftDWG read, or `0` where it could not read one. The entities of
     /// the shapes path's kinds were read, so each has its layer.
     public var layer: String?
     /// How many, in the unit the kind counts: entities, except that the shapes path's
-    /// ``Kind/degenerate`` and ``Kind/notBuilt`` count a polyline's segments and a fit's pieces, and
-    /// an ellipse or spline built as a fit is one entity.
+    /// ``Kind/degenerate`` and ``Kind/notBuilt`` count a polyline's segments and a fit's pieces.
+    /// ``Kind/fitted`` counts entities: an ellipse or spline built as a fit is one.
     public var count: Int
     public var message: String
 

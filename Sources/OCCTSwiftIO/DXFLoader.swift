@@ -10,8 +10,8 @@
 // geometry (it would need font outlines), and nor are dimensions, hatches, leaders, tolerance
 // frames, solid fills, wipeouts or 3D faces: each is counted in a `.noEdges` warning. Geometry with
 // no size, and geometry OCCT makes no edge of, is counted in a `.degenerate` or `.notBuilt`
-// warning. Block references are expanded, and what the read left out is returned as
-// `DrawingWarning`s.
+// warning, and a curve built as a fit in a `.fitted` one. Block references are expanded, and what
+// the read left out is returned as `DrawingWarning`s.
 // Reading is delegated to SwiftDXF, which is validated bit-exact against the ezdxf reference reader.
 
 import Foundation
@@ -56,8 +56,8 @@ public enum DXFLoader {
     /// warnings are
     /// `DrawingLoader`'s for such a read, and then a `.noEdges` warning for each type and layer of
     /// entity that was read and has no edges here, and a `.degenerate` or `.notBuilt` one for
-    /// each drawable entity, segment or piece that made none, and for each ellipse or spline built
-    /// as fitted lines and arcs because OCCT would not build its curve.
+    /// each drawable entity, segment or piece that made none, and a `.fitted` one for each ellipse
+    /// or spline built as fitted lines and arcs because OCCT would not build its curve.
     ///
     /// The result holds `drawing` and, for each edge of the compound, the entity it came from
     /// (``ShapeLoadResult/edgeSources``). This is also how a drawing `DrawingLoader` read, a
@@ -110,11 +110,16 @@ public enum DXFLoader {
                     dropped.add(.noFit, type: type, layer: layer)
                     return
                 }
-                dropped.add(.fitted, type: type, layer: layer)
+                // Fitted only if a piece of the fit made an edge: an entity none of whose pieces
+                // OCCT builds is not in the compound, and its pieces are counted as not built.
+                let before = shapes.count
                 for (index, piece) in pieces.enumerated() {
                     keep(
                         edge(for: piece.segment), type: type, layer: layer, unit: .pieces,
                         piece: index)
+                }
+                if shapes.count > before {
+                    dropped.add(.fitted, type: type, layer: layer)
                 }
             }
         }
