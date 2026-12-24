@@ -30,10 +30,12 @@ hold a line type is a design decision that has not been made.
 
 `DrawingLoaderPDFLineTypeTests` (3 tests) reads one hand-made page through `DrawingLoader`: a
 line and a circle of four Bezier curves stroked solid, a line and a circle stroked `[3 2] 0 d`,
-and a text. It asks for `Continuous` on the solid two, `PDF_1058_706` on the dashed two and no
-line type on the text; for the records `Continuous` and `PDF_1058_706`, in that order, the
-second with the pattern 1.058 and -0.706 and a period of 1.764 mm; and, of the same page with no
-dash, for `Continuous` on every stroke and one record. `PDFFixture` gains
+a text, two lines under a second pattern `[6 1.5] 0 d` that is set with no `q` and `Q` round it,
+and a line after `[] 0 d` takes it off. It asks for `Continuous` on the solid ones,
+`PDF_1058_706` and `PDF_2117_529` on the dashed ones and no line type on the text; for the
+records `Continuous`, `PDF_1058_706` and `PDF_2117_529`, in that order, the second with the
+pattern 1.058 and -0.706 and a period of 1.764 mm and the third 2.117 and -0.529; and, of the
+same page with no dash, for `Continuous` on every stroke and one record. `PDFFixture` gains
 `dashed(_:on:off:)`; no file is added. With the dash operator taken out of `dashed` two of the
 three tests fail (three expectations: the names on the entities, the list of records and the
 dashed record), and the page with no dash still passes.
@@ -48,10 +50,13 @@ on 0.4.0), and the chord PDF of the same drawing has 3 arcs (2 on 0.4.0); the ed
 other seven PDFs and every share in `Fixtures/Pairs/README.md` measure as they did, to the three
 places written there. `SyntheticPairEdgeTests` allowed that pair one circle beyond its DXF's
 (`extraCircles: 1`); the allowance is removed, so every pair is held to none, and the suite
-passes with no other change (7 tests, 59 cases).
+passes with no other change (7 tests, 59 cases). Its check of such a circle, that arcs of the
+DXF cover its whole turn, now runs for no pair, so `PairEdgesCoverTests` (4 tests) holds the
+measure itself on drawings made in the test: a whole turn, a quarter left bare inside and across
+0 degrees, arcs that overlap, and arcs of another radius.
 
 **What was checked.** Run serially on a fresh resolve (OCCTSwiftPDF 0.5.0, OCCTSwift 4.1.0,
-SwiftDXF 0.7.1), `OCCTSwiftIOTests` is 294 tests in 30 suites and passes.
+SwiftDXF 0.7.1), `OCCTSwiftIOTests` is 298 tests in 31 suites and passes.
 
 **The entities a PDF gives are tested as entities (#134).** `SyntheticPairEdgeTests` holds a PDF's
 BRep edges to its DXF's, so a change that still gave edges in the right places could pass it.
@@ -101,10 +106,11 @@ So over the nine pairs the PDF holds as the same curve, by length, 0.94 to 1.00 
 0.80 of its splines (0.16 to 0.66); from a writer of chords 0.68 to 0.99 of the curves' length is
 still a curve, as before (`revolved-spline` is unchanged at 0.683). The pieces a writer of Bezier
 curves leaves are as they were: the 12 splines of `revolved-spline` are 43 splines, 31 arcs and 3
-elliptical arcs from CoreGraphics (44, 31 and 3 for the 16 it had). The one whole circle left
-beyond a DXF's is in the right place: three arcs of the DXF make one circle of radius 22, which
-CoreGraphics draws as three strokes and the PDF gives whole. One of the three is a hidden arc that
-the page draws dashed, and the read joins it with the two solid ones
+elliptical arcs from CoreGraphics (44, 31 and 3 for the 16 it had). On OCCTSwiftPDF 0.4.0 one whole
+circle was left beyond a DXF's, in the right place: three arcs of the DXF make one circle of radius
+22, which CoreGraphics draws as three strokes and the PDF gave whole. One of the three is a hidden
+arc that the page draws dashed, and the read joined it with the two solid ones; on 0.5.0 it does
+not, as the entry above says
 ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
 The same DXF holds a second whole turn in three arcs, a circle of radius 18, which the PDF gives
 as one arc of 356.09 degrees and a spline of 1.23 mm and not as a circle. The edge counts of each

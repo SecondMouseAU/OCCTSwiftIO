@@ -127,7 +127,8 @@ gives two arcs of that circle as well, a solid one from 0 to 272.74 degrees and 
 and has 3 arcs where it had 2 on 0.4.0 (which two those were was not measured). Should a PDF give a whole
 circle beyond its DXF's again, the test asks of it that at least two arcs of the DXF lie on it
 and that between them they cover the whole turn: the widest stretch of the circle they leave
-bare, taken as the union of their spans about its centre, may be 0.01 degrees.
+bare, taken as the union of their spans about its centre, may be 0.01 degrees. No pair has such a
+circle today, so `PairEdgesCoverTests` tests that measure on drawings made in the test.
 
 The same DXF holds a second whole turn in three arcs, all on `VISIBLE`: a circle of radius 18
 about (218.5, 138.5), cut at 0, 3.91 and 84.07 degrees. No PDF gives that one whole. The page
