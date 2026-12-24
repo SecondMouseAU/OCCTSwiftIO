@@ -1,11 +1,11 @@
 {
   "dxf": {
     "countsByKind": {
-      "CIRCLE": 4,
+      "CIRCLE": 8,
       "ELLIPSE": 2,
       "LINE": 22,
       "LWPOLYLINE": 2,
-      "SPLINE": 16,
+      "SPLINE": 12,
       "TEXT": 16
     }
   },

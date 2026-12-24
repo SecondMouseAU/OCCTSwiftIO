@@ -64,4 +64,12 @@ sheet (`Support/PairEdge.swift`, `Support/PairFixture.swift`). What each pair ho
 registration and the measured shares are in `Fixtures/Pairs/README.md`. Its floors are what
 OCCTSwiftPDF 0.4.0's recovery of ellipses and of one spline for each smooth run reaches, which
 is why the floor in `Package.swift` is 0.4.0 (on 0.3.0 the suite failed with 24 issues): change a
-floor of the suite only with a measurement, and write the new share in that README.
+floor of the suite only with a measurement, and write the new share in that README. The truth is
+the DXF, so a fault in it reads as a fault of the PDF path: two of the drawings were regenerated
+for [#141](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/141) because their DXF held
+circles and circular arcs as `SPLINE`, which had shown as eight whole circles the PDFs had and
+the DXFs had not and as low spline shares (0.16 to 0.66 over the pairs, now 0.25 to 0.80). One
+such circle is left, in the right place (three arcs of the DXF that make one circle, one of them
+a hidden arc the page draws dashed, which the read joins with the solid ones:
+[OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)), and the
+suite now allows no other and no `.degenerate` or `.notBuilt` warning for any file.

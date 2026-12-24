@@ -257,11 +257,15 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   builds as circle, ellipse and B-spline edges.
 - **The recovery is partial.** Measured on nine pairs of a synthetic drawing and its typed DXF
   (`Tests/OCCTSwiftIOTests/Fixtures/Pairs/README.md`): every line, whole circle and whole ellipse
-  came back as itself, and nothing was missing or added within 0.05 mm. Of the DXF's length the
-  PDF held as the same curve 0.58 to 1.00 of the arcs, 0.85 to 0.96 of the elliptical arcs and
-  0.16 to 0.66 of the splines. From a writer of Bezier curves (CoreGraphics, cairo) every curve
+  came back as itself, and nothing was missing or added within 0.05 mm. One PDF also gave a whole
+  circle its DXF has not: three arcs of one circle, one of them a hidden arc the page draws
+  dashed, joined into one `.circle`, so the entity does not say where the outline is hidden
+  ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
+  Of the DXF's length the
+  PDF held as the same curve 0.94 to 1.00 of the arcs, 0.75 to 0.96 of the elliptical arcs and
+  0.25 to 0.80 of the splines. From a writer of Bezier curves (CoreGraphics, cairo) every curve
   stayed a curve, but in pieces: a short Bezier curve of an ellipse or a spline can pass for an
-  arc, so one drawing's 16 splines were 44 splines and 31 arcs. From a writer of chords, 0.68 to
+  arc, so one drawing's 12 splines were 43 splines and 31 arcs. From a writer of chords, 0.68 to
   0.99 of the curves' length was a curve and the rest was still chords, as lines. OCCTSwiftPDF's
   release notes for 0.4.0 give its own figures (elliptical arcs read as such for 67 % of their
   length and splines for 64 % on synthetic drawings, and a real corner rounded in 0.21 % of the
