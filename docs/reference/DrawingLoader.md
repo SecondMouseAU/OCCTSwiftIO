@@ -751,7 +751,7 @@ a `layer` and a `count`, and a `message`.
 A kind is added in a minor release, so switch over `kind` with a `default`: a `switch` without one
 stops compiling when a kind is added. The first added since v2.0.0 is `dimensionSymbolDisagrees`,
 in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, `undecodedText` in v2.7.0, and `fitted`
-after it.
+in v2.9.0.
 
 | Kind | Meaning |
 |---|---|

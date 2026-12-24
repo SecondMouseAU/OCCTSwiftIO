@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.9.0 (2026-12-24)
 
 Three changes to `Sources`: a face bounded by an ellipse or a spline has that curve as its edge
 (#136) and the `.fitted` warning kind (#135), which are the first two entries below, and the edge
@@ -89,7 +89,7 @@ joined. An entity whose fit has no piece that OCCT builds is not `.fitted`: its 
 `DrawingLoader` gives neither, as before. Nothing else about the read changes: the same edges are
 in the compound.
 
-**New public API surface, so the next release is a minor.** `DrawingWarning.Kind.fitted`.
+**New public API surface, so this release is a minor.** `DrawingWarning.Kind.fitted`.
 
 **A source break for one kind of caller.** A `switch` over `DrawingWarning.Kind` with no `default`
 stops compiling, because a case was added to a public enum, the same shape as the cases of v2.3.0,
