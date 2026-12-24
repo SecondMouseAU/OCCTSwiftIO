@@ -54,8 +54,10 @@ So over the nine pairs the PDF holds as the same curve, by length, 0.94 to 1.00 
 still a curve, as before (`revolved-spline` is unchanged at 0.683). The pieces a writer of Bezier
 curves leaves are as they were: the 12 splines of `revolved-spline` are 43 splines, 31 arcs and 3
 elliptical arcs from CoreGraphics (44, 31 and 3 for the 16 it had). The one whole circle left
-beyond a DXF's is right: three arcs of the DXF make one circle of radius 22, which CoreGraphics
-draws and the PDF gives whole. The edge counts of each PDF are in `Fixtures/Pairs/README.md`.
+beyond a DXF's is in the right place: three arcs of the DXF make one circle of radius 22, which
+CoreGraphics draws as three strokes and the PDF gives whole. One of the three is a hidden arc that
+the page draws dashed, and the read joins it with the two solid ones
+([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)). The edge counts of each PDF are in `Fixtures/Pairs/README.md`.
 
 `SyntheticPairEdgeTests` is tightened to the new files, and 27 of its expectations fail on the old
 ones: a PDF may hold no whole circle beyond its DXF's but that one (4 and 3 were allowed on

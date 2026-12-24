@@ -69,5 +69,7 @@ the DXF, so a fault in it reads as a fault of the PDF path: two of the drawings 
 for [#141](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/141) because their DXF held
 circles and circular arcs as `SPLINE`, which had shown as eight whole circles the PDFs had and
 the DXFs had not and as low spline shares (0.16 to 0.66 over the pairs, now 0.25 to 0.80). One
-such circle is left and is right (three arcs of the DXF that make one circle), and the suite now
-allows no other and no `.degenerate` or `.notBuilt` warning for any file.
+such circle is left, in the right place (three arcs of the DXF that make one circle, one of them
+a hidden arc the page draws dashed, which the read joins with the solid ones:
+[OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)), and the
+suite now allows no other and no `.degenerate` or `.notBuilt` warning for any file.

@@ -102,7 +102,10 @@ One PDF has a whole circle its DXF has not, and no PDF has a whole ellipse its D
 `lofted-freeform` three arcs of the DXF make one circle of radius 22, and the PDF from
 `coregraphics` gives it as one whole circle. The test holds each pair to its number, which is
 none for the other eight, and asks of that circle that the DXF's arcs on it make the whole turn
-within 0.1 %. (Before #141 there were eight: the DXF of `revolved-spline` held the circles of its
+within 0.1 %. The place is right and the join is not wholly so: one of the three arcs is on the
+DXF's `HIDDEN` layer and the page draws it dashed (272.7 to 320.4 degrees), and the read joins it
+with the two solid ones ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
+If that is fixed the PDF has three arcs there, this number is 0 and the test says so. (Before #141 there were eight: the DXF of `revolved-spline` held the circles of its
 top view as splines, so the PDFs gave four and three whole circles it did not have, and those
 counted against its spline share.)
 
