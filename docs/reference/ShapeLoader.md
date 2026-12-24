@@ -206,8 +206,89 @@ fitted to it. The edges lie in the `Z = 0` plane, as every edge of this path doe
   compound as lines and arcs fitted to them`. The count is of entities; nothing is approximated
   without one. An ellipse or a spline with no size is `.degenerate`, as before.
 
-`loadContours` is unchanged: a face is bounded by lines and circular arcs, so its ellipses and
-splines are still fitted to them.
+### Faces bounded by an ellipse or a spline
+
+`DXFLoader.loadContours(from:options:)` and `contourFaces(of:options:)` build a face for each
+closed region SwiftDXF's `Drawing.contours` finds. SwiftDXF chains and nests lines and bulge arcs,
+having fitted every ellipse and spline to them, and its segments do not say which entity they
+came from. A face has the ellipse or spline as an edge all the same, built as the shapes path
+builds it (the rules above), where the entity can be found on the loop
+([#136](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/136)):
+
+- **How an entity is found.** Each ellipse and spline on a layer the loops name is fitted again
+  with `DXF.Entity.fitted(tolerance:)`, which SwiftDXF documents as the pieces its contour layer
+  uses for that entity, at the options' `fitTolerance` and in millimetres. Each piece is looked
+  for among the loops' segments: the same bulge to 1e-9 (the difference under which SwiftDXF's
+  chainer calls two segments the same) and each end within the join tolerance of the piece's end
+  (the distance SwiftDXF moves an end point by when it joins), either way about. Pieces that
+  follow one another along the fit and along a loop are a run, and a run is what is replaced. No
+  curve is matched to a loop by its shape alone. A fit that is exact (a spline that is a line or
+  a circle, an ellipse of ratio 1) is left as the lines and arcs it is, which are the curve; a
+  whole circle is two half-turn arcs, as a `CIRCLE` is.
+- **What the face gets.** A run that is all of the entity's pieces is replaced by the entity's
+  edges: one ellipse or B-spline edge, and for a spline flagged closed whose curve does not end
+  where it began, the line that closes it. A whole ellipse or a closed spline that is a loop on
+  its own is a wire of that one edge. The loop may go along the curve either way. A line or arc
+  beside the curve is drawn to the end of the curve and not to the loop's own point, which
+  SwiftDXF may have moved within the join tolerance; OCCT joins only ends that meet. Every edge
+  is added to the wire going the way the loop does, a curve the loop goes against turned about,
+  so `outerWire` is counter-clockwise seen from +Z whichever edge it starts with.
+- **A stretch of a curve.** SwiftDXF does not cut an entity where another crosses it, but a loop
+  can leave a curve where another entity ends on the end of one of its pieces, which real
+  drawings do: a spline that runs 0.02 mm past the corner it was drawn to. The run is then some
+  of the pieces, and the edge is the curve cut to them: from the point where the first piece
+  starts to the point where the last ends, each found on the curve by OCCT's projection and
+  required to be within 1e-7 mm of it, with the ends of the pieces between them in order along
+  the curve. The ends of SwiftDXF's pieces are points of the curve, except where it splits a
+  fitted arc of more than a half turn, and on a spline of fit points alone; a stretch that ends
+  at such a point, and a stretch of a spline with a closing line, keeps its fit (`.partNotCut`).
+- **An ellipse a rounding short of whole.** An ellipse that is a loop on its own and whose
+  parameters stop short of a whole turn by less than the join tolerance (a writer that rounds
+  2 pi to `6.283185` leaves it a millionth of a millimetre open) is the whole ellipse, as SwiftDXF
+  made it a closed loop by joining its ends.
+- **Units.** The contours are in millimetres, so the entity is multiplied by `unitScale` before
+  it is fitted and built.
+- **`DXFContourFace.trueCurves`** lists the identity of each entity that is an edge of the face
+  as the curve it is, or a stretch of it. **`DXFContourFace.fittedCurves`** lists each ellipse or
+  spline found on the face's boundary as fitted lines and arcs, with its `entityIndex` and a
+  `reason`, once for each run; `DXFContourResult.fittedCurves` is those of every face. No run
+  that was found keeps its fit without an entry:
+
+  | `reason` | The fit was kept because |
+  | --- | --- |
+  | `.partNotCut` | the loop has a stretch of the curve and not all of it, and the curve could not be cut to the stretch (see above) |
+  | `.curveNotBuilt` | OCCT would not build the curve (the cases under [Ellipses and splines](#ellipses-and-splines)), or built one that does not end where the fit does |
+  | `.endsApart` | the curve follows another curve of the loop and their ends are more than 1e-7 mm apart, though within the join tolerance; neither end can be moved, so the first is the curve and this one the fit. Also a spline that is a loop on its own and does not end where it starts, and the stretch after a piece shorter than the join tolerance, which SwiftDXF drops |
+  | `.boundaryNotBuilt` | OCCT made no wire of the loop with the curve in it, or no face of the wires, or a face that `Shape.isValid` refuses where it accepts the face of the fit. A loop with no wire falls back alone; a face falls back whole, every loop of it. A region that is not valid either way, such as an outline that crosses itself, keeps its curves: the fit would mend nothing |
+
+- **`contour`, `area` and `maxFitDeviation` are still the fit's.** `DXFContourFace.contour` is
+  SwiftDXF's shape, lines and arcs, also where the face has the curve; `area` is the contour's
+  analytic area; `maxFitDeviation` and the `.fittedCurves` warning are SwiftDXF's account of its
+  fit. They bound how far `contour` is from the face, and say nothing of an edge that is the
+  curve. The face's own area is `Face(face.face)?.area(tolerance:)`: `Shape.surfaceArea` is one
+  Gauss rule over the face, and was 0.02 % out for a face under a B-spline of three spans.
+- **Nesting is decided on the fit.** Which loop is a hole of which is SwiftDXF's answer for the
+  fitted loops. A spline of fit points alone is the one curve that can differ from its fit by more
+  than the tolerance, since OCCT interpolates the points and SwiftDXF draws a Catmull-Rom curve
+  through them; if that made a hole cross its outline, the face would not be valid and would be
+  the face of the fit, `.boundaryNotBuilt`.
+- **Not covered** ([#149](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/149) holds these three cases). **(1)** Two curves whose ends meet within the
+  join tolerance and not within 1e-7 mm are one curve and one fit (`.endsApart`): a tolerant
+  vertex or a joining edge would keep both, and neither is built here. **(2)** A stretch that ends
+  at a point that is not on the curve keeps its fit (`.partNotCut`, above). **(3)** A loop that
+  has only a stretch from the middle of a curve, with neither of the curve's ends on the loop, has
+  that stretch as lines and arcs, and the curve is in neither `trueCurves` nor `fittedCurves`: it
+  is the one case in which a face's boundary holds the fit of an ellipse or a spline and the
+  result does not say so. The cause is that a curve is fitted again only if one of its two ends
+  is where a loop has a point, because the second fit costs what SwiftDXF's own did and most
+  curves of a drawing of several views are on no loop. An ellipse or spline in an open chain, or
+  dropped, is on no face and is not listed, and neither is an entity that repeats another, whose
+  segments SwiftDXF drops as repeats.
+- **Cost.** Each curve that reaches a loop is fitted twice, once by SwiftDXF and once here, and
+  each face that gets a curve is checked with `Shape.isValid`, and the face of its fit too where
+  that check fails. On thirteen real drawings the faces took twice as long as with the fit alone,
+  and 5.5 times on a sheet whose one face has hundreds of holes. The cost is in [#149](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/149) too, with
+  what SwiftDXF would have to give for the second fit and the matching to go.
 
 **What it costs** ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). Building the
 curve where v2.7.1 fitted lines and arcs does not change how long a DXF takes to load by an amount

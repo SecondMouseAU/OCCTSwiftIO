@@ -63,7 +63,7 @@ public enum DXFLoader {
     /// (``ShapeLoadResult/edgeSources``). This is also how a drawing `DrawingLoader` read, a
     /// PDF's among them, becomes edges.
     public static func shapes(of drawing: DXF.Drawing) -> ShapeLoadResult {
-        shapes(of: drawing, curves: DXFLoader.trueEdges)
+        shapes(of: drawing, curves: DXFLoader.trueEdges(of:tolerance:))
     }
 
     /// ``shapes(of:)`` with the maker of the edges of an ellipse or a spline given: a test gives

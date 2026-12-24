@@ -66,7 +66,11 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or
     later, which owns chaining, nesting, units and curve fitting; this repo only builds OCCT
-    geometry from its segments. `DXFLoader.load(from:)` is the older compound-of-edges path.
+    geometry from its segments. An ellipse or a spline whose fit is found on a loop is an edge of
+    the face as the curve it is, or the stretch of it the loop has (`DXFContourFace.trueCurves`), and one left as its fit is listed
+    with a reason (`fittedCurves`); the rules are in
+    [the ShapeLoader reference](../../docs/reference/ShapeLoader.md#faces-bounded-by-an-ellipse-or-a-spline).
+    `DXFLoader.load(from:)` is the older compound-of-edges path.
   - `DWGLoader.readEntities(from:options:)`: DWG into the SwiftDXF entity model, read in process by
     [SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG) (MIT; a Swift port of ACadSharp's DWG
     reader with the ODA specification). Each read records the source hash, DWG version and
