@@ -64,6 +64,12 @@ struct PDFFixture {
             + "\(b.0) \(b.1) c S"
     }
 
+    /// A number as a content stream writes one: never with an exponent, which PDF has no syntax
+    /// for and which Swift gives a `Double` nearer to zero than 0.0001.
+    static func number(_ value: Double) -> String {
+        abs(value) < 1e-4 ? String(format: "%.17f", value) : "\(value)"
+    }
+
     /// A whole ellipse of four Bezier curves, one for each quarter from the end of the major axis
     /// and counter-clockwise: the circle of ``circle(center:radius:)`` scaled to the two semi-axes
     /// and turned by `rotation` degrees, as a writer draws an ellipse.
@@ -73,7 +79,8 @@ struct PDFFixture {
         let k = 0.5522847498307936
         let (sine, cosine) = (sin(rotation * .pi / 180), cos(rotation * .pi / 180))
         func at(_ x: Double, _ y: Double) -> String {
-            "\(c.0 + a * x * cosine - b * y * sine) \(c.1 + a * x * sine + b * y * cosine)"
+            number(c.0 + a * x * cosine - b * y * sine) + " "
+                + number(c.1 + a * x * sine + b * y * cosine)
         }
         return """
             \(at(1, 0)) m

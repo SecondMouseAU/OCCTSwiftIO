@@ -99,7 +99,7 @@ struct DrawingLoaderPDFEntityTests {
     @Test("a line, an ellipse of curves and a smooth path of curves are three entities")
     func kindsAndCounts() throws {
         let result = try DrawingLoaderPDFTests.read(PDFFixture(pages: [Self.page]))
-        // Eight Bezier curves on the page: four are the ellipse and three the one spline.
+        // Seven Bezier curves on the page: four are the ellipse and three the one spline.
         #expect(
             DrawingLoaderPDFTests.counts(result.drawing) == ["LINE": 1, "ELLIPSE": 1, "SPLINE": 1])
         #expect(result.drawing.entities.map(\.typeName) == ["LINE", "ELLIPSE", "SPLINE"])
@@ -116,7 +116,19 @@ struct DrawingLoaderPDFEntityTests {
             #expect(identity.id.hasPrefix("p1:op"))
         }
         #expect(tagged == ["LINE": [false], "ELLIPSE": [true], "SPLINE": [true]])
-        #expect(Set(drawing.identities).count == drawing.identities.count)
+        #expect(Set(drawing.identities.map(\.id)).count == drawing.identities.count)
+    }
+
+    @Test("the line has the two ends it was drawn with")
+    func line() throws {
+        let drawing = try DrawingLoaderPDFTests.read(PDFFixture(pages: [Self.page])).drawing
+        let lines = drawing.entities.compactMap { entity -> (DXF.Point, DXF.Point)? in
+            if case .line(let a, let b, _, _) = entity { return (a, b) }
+            return nil
+        }
+        try #require(lines.count == 1)
+        #expect(Self.distance(lines[0].0, Self.millimetres(Self.lineStart)) < Self.position)
+        #expect(Self.distance(lines[0].1, Self.millimetres(Self.lineEnd)) < Self.position)
     }
 
     @Test("the ellipse has the centre, the axes and the whole turn of the one drawn")

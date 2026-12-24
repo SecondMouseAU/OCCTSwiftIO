@@ -10,17 +10,20 @@ Tests only: nothing in `Sources` changes.
 
 **The entities a PDF gives are tested as entities (#134).** `SyntheticPairEdgeTests` holds a PDF's
 BRep edges to its DXF's, so a change that still gave edges in the right places could pass it.
-`DrawingLoaderPDFEntityTests` (4 tests) reads one hand-made page through `DrawingLoader`: a line,
+`DrawingLoaderPDFEntityTests` (5 tests) reads one hand-made page through `DrawingLoader`: a line,
 an ellipse of four Bezier curves (semi-axes 120 and 60 points, turned 30 degrees) and one smooth
 path of three Bezier curves that bends both ways. It asks for one `.line`, one `.ellipse` and ONE
 `.spline`, in that order; for `:FITTED` at the end of the identity locator of the ellipse and the
-spline and not of the line; for the ellipse's centre within 0.001 mm, its semi-axes within 0.03 %,
+spline and not of the line; for the line's two ends within 0.001 mm; for the ellipse's centre within 0.001 mm, its semi-axes within 0.03 %,
 its major axis within 0.01 degrees and a whole turn; and for a spline of degree 3 whose ends are
 the path's within 0.001 mm and which lies within 0.001 mm of the three curves as drawn, each way
-(48 places on the curves against the spline, 241 on the spline against the curves). The page is
+(49 places on the curves against the spline, 241 on the spline against the curves). The page is
 `PDFFixture`'s, which gains `ellipse(center:semiMajor:semiMinor:rotation:)` and `curves(from:_:)`;
-no file is added. With the read switched to `page.drawing()`, which recovers nothing, all four
-tests fail (five expectations: seven splines, no ellipse, no tag).
+no file is added. With the read switched to `page.drawing()`, which recovers nothing, the four
+tests of the curves fail (five expectations: seven splines, no ellipse, no tag).
+
+**iOS builds against OCCTSwiftPDF 0.4.0; visionOS does not, for want of a kernel library (#138, #139).**
+`okf/references/platforms.md` records both builds.
 
 ## v2.8.0 (2026-12-23)
 
