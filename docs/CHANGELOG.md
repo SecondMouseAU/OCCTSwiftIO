@@ -15,7 +15,8 @@ from the compound" was wrong about these, and only the message said otherwise. I
 `DrawingWarning.Kind.fitted`, with the same `type`, `layer`, `count` (entities) and message as
 before. `.notBuilt` counts only what has a size and is not in the compound: an entity, a polyline's
 segment or a fit's piece that OCCT made no edge of, and, with no `type`, edges that could not be
-joined. A caller that looked for the fallback under `.notBuilt` must look under `.fitted`.
+joined. An entity whose fit has no piece that OCCT builds is not `.fitted`: its pieces are
+`.notBuilt`. A caller that looked for the fallback under `.notBuilt` must look under `.fitted`.
 `DrawingLoader` gives neither, as before. Nothing else about the read changes: the same edges are
 in the compound.
 
@@ -42,7 +43,7 @@ expectations of `SyntheticPairEdgeTests` fail for `lofted-freeform-first-std-pla
 0.5.0 no longer joins a dashed arc to solid ones (OCCTSwiftPDF#36), so the one circle the suite
 allows beyond the DXF's is gone. That is not this change's and is left for its own.
 
-The two entries that follow are of tests only.
+The two entries that follow are of tests only, and the third of documents only.
 
 **The entities a PDF gives are tested as entities (#134).** `SyntheticPairEdgeTests` holds a PDF's
 BRep edges to its DXF's, so a change that still gave edges in the right places could pass it.

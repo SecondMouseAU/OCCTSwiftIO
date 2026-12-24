@@ -95,9 +95,14 @@ public enum DXFLoader {
                     dropped.add(.noFit, type: type, layer: layer)
                     return
                 }
-                dropped.add(.fitted, type: type, layer: layer)
+                // Fitted only if a piece of the fit made an edge: an entity none of whose pieces
+                // OCCT builds is not in the compound, and its pieces are counted as not built.
+                let before = shapes.count
                 for piece in pieces {
                     keep(edge(for: piece.segment), type: type, layer: layer, unit: .pieces)
+                }
+                if shapes.count > before {
+                    dropped.add(.fitted, type: type, layer: layer)
                 }
             }
         }
