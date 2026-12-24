@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.7.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.8.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -64,7 +64,8 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     of each (#143). A dashed line, circle or arc drawn dash by dash, as short solid strokes, has
     the `PDF_` name of its measured pattern on every stroke (`Options.recoversPDFDashedLines`, on
     by default, the one switch for all three; OCCTSwiftPDF's `.marked`, so no entity is added,
-    removed or moved). `DrawingResult.recoveredDashedLines` lists each line and
+    removed or moved; a stroke of no length that follows the row is part of it, OCCTSwiftPDF
+    0.8.0). `DrawingResult.recoveredDashedLines` lists each line and
     `DrawingResult.recoveredDashedArcs` each circle or arc (#153), which together tell a stated
     line type from an inferred one. `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).

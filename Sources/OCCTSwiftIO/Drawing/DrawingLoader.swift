@@ -59,7 +59,9 @@ public enum DrawingLoader {
         /// dashed line, circle or arc (`PDF.DashRecovery`, its `marked` mode with its default
         /// bounds) keeps every stroke as the entity it is, with the identity it has, and has the
         /// `PDF_` name of the measured pattern as the line type of each, with a record in
-        /// `drawing.lineTypes`. Nothing is added, removed or moved. Each line is listed in
+        /// `drawing.lineTypes`. Nothing is added, removed or moved. A stroke of no length
+        /// that follows the row, which a writer draws for the end of a dashed entity, is part of
+        /// it and has its line type (OCCTSwiftPDF 0.8.0). Each line is listed in
         /// ``DrawingResult/recoveredDashedLines`` and each circle or arc in
         /// ``DrawingResult/recoveredDashedArcs``, which is how a line type the file states is
         /// told from one inferred here.

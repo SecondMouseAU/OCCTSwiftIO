@@ -65,7 +65,7 @@ Before that the first held 4 circles and 16 splines, and the second 4 arcs, no e
 | `lofted-freeform-first-std-plain` | 34 | 2 | 6 | 0 | 6 | 10 |
 | `cylinder-cross-hole-oblique-plain` | 28 | 2 | 0 | 0 | 12 | 12 |
 
-The PDF's edges, as measured with OCCTSwiftPDF 0.5.0 (the floor is 0.7.0 now, whose marking of
+The PDF's edges, as measured with OCCTSwiftPDF 0.5.0 (the floor is 0.8.0 now, whose marking of
 dashed lines, circles and arcs drawn as strokes takes none of these nine PDFs, so the table stands; 0.4.0 gave the
 same but for the two rows of `lofted-freeform`, which had 3 circles and 8 arcs, and 2 arcs):
 
@@ -149,7 +149,7 @@ counted against its spline share.)
 
 The floor was raised to OCCTSwiftPDF 0.4.0 because of this suite (it was 0.5.0 after that, for the line
 types of a PDF's entities and for the join above, then 0.6.0, for dashed lines drawn as
-strokes, and is 0.7.0 now, for dashed circles and arcs drawn as strokes). This is the record of what was measured
+strokes, then 0.7.0, for dashed circles and arcs drawn as strokes, and is 0.8.0 now, for the strokes of no length beside such dashes). This is the record of what was measured
 before it was raised, on the fixtures as they were before #141 (28 whole circles in the nine
 DXFs, where there are now 36); it was not measured again on the regenerated files. On
 OCCTSwiftPDF 0.3.0, which recovers circles and arcs only, 24 expectations of the suite fail:

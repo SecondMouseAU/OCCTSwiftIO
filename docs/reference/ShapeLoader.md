@@ -160,7 +160,9 @@ let result = DXFLoader.shapes(of: page.drawing)
 A dashed line, circle or arc that the PDF draws dash by dash is an edge for each dash, and each
 names a stroke that `DrawingLoader` marked with the line type of the row
 (`Options.recoversPDFDashedLines`, on by default), so the test above calls those edges dashed
-too. The dashes of a circle are line and polyline edges, not one circle edge.
+too. The dashes of a circle are line and polyline edges, not one circle edge. A stroke of no
+length that is part of such a row (OCCTSwiftPDF 0.8.0 marks it with the row) has no edge: it is
+a `LINE` of no length, counted in a `.degenerate` warning, as it was when it read `Continuous`.
 `page.recoveredDashedLines` and `page.recoveredDashedArcs` say which entities were marked and
 not stated
 ([Dashed lines drawn as strokes](DrawingLoader.md#dashed-lines-drawn-as-strokes)).

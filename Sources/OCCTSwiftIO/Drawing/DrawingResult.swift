@@ -70,6 +70,13 @@ public struct DrawingResult: Sendable {
     /// with a `PDF_` line type that is in no range here was stroked with that dash pattern in the
     /// file; one in a range, here or in ``recoveredDashedArcs``, was stroked solid, and its line
     /// type is an inference. Empty for the other formats, and for a PDF read with the option off.
+    ///
+    /// A stroke of no length that follows the row (a move and a line to one point, which a
+    /// writer draws where a dash is cut to nothing and where the line ends) is in the range and
+    /// has the line type too (OCCTSwiftPDF 0.8.0). So `strokes` can be longer than `dashes`,
+    /// `end` can lie on that point, past the last dash, and a name can have a `0` in it
+    /// (`PDF_2100_1100_0_1100`, a dash of no length). The entity is a `.line` whose ends are one
+    /// point; the shapes path makes no edge of it.
     public var recoveredDashedLines: [PDF.DashedLine]
 
     /// The dashed circles and arcs of a PDF that were recovered from short solid strokes, in the
@@ -83,6 +90,9 @@ public struct DrawingResult: Sendable {
     /// `CIRCLE` or `ARC` is put in their place. A `PDF_` line type is an inference where its
     /// entity is in a range here or in ``recoveredDashedLines``, so read both. Empty for the
     /// other formats, and for a PDF read with the option off.
+    ///
+    /// A stroke of no length that follows the row is in the range, as for a line (OCCTSwiftPDF
+    /// 0.8.0), and `endDeg` can lie on it, past the last dash.
     public var recoveredDashedArcs: [PDF.DashedArc]
 
     public init(

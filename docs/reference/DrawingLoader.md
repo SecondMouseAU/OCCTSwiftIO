@@ -252,7 +252,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.7.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.8.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -306,17 +306,18 @@ file has it, every dash is a `Continuous` line a millimetre or two long, and not
 is one dashed line. A hidden circle or arc is drawn the same way, each dash a chord or a few.
 
 `DrawingLoader` asks OCCTSwiftPDF to mark them, unless `Options.recoversPDFDashedLines` is
-`false`. The one option governs lines (OCCTSwiftPDF 0.6.0) and circles and arcs (0.7.0, the
-floor):
+`false`. The one option governs lines (OCCTSwiftPDF 0.6.0), circles and arcs (0.7.0) and the
+strokes of no length beside either (0.8.0, the floor):
 
 ```swift
 let result = try DrawingLoader.read(from: url)
 for line in result.recoveredDashedLines {
     line.entities      // the range of its strokes in result.drawing.entities
     line.lineType      // "PDF_2100_1100", the name on each of them
-    line.dashes        // the length of each stroke, in millimetres on the sheet
+    line.strokes       // the identity of each of them; can be more than the dashes
+    line.dashes        // the length of each dash, in millimetres on the sheet
     line.gap           // the gap between two strokes
-    line.start, line.end
+    line.start, line.end   // the end can be a stroke of no length, past the last dash
 }
 for arc in result.recoveredDashedArcs {
     arc.entities       // the range of its strokes, lines and open polylines
@@ -352,7 +353,21 @@ let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashed
   default bounds): at least three straight solid strokes of one layer, colour and line width,
   one after another in the file with nothing painted between them, along one line, with equal
   gaps and lengths that repeat as a line type's do, and with ends that other geometry does not
-  meet. Two strokes are never taken.
+  meet. Two strokes alone are never taken; two and a stroke of no length one gap past them
+  are (next item).
+- **A stroke of no length that follows a row is part of it (OCCTSwiftPDF 0.8.0).** The same
+  writers draw a move and a line to one point where a dash is cut to nothing and where a dashed
+  line or arc ends. Such a stroke, in the row's style and on its line or circle, is marked with
+  the row's line type and is in the `entities` range of its report, where 0.7.0 left it
+  `Continuous` beside the row. On the end of the last dash it is more of that dash. One gap
+  ahead it is a dash of length 0, the row goes on, and where such points alternate with dashes
+  the name has a `0` in it (`PDF_2100_1100_0_1100`, whose record has a dash of no length, a
+  dot). Nearer than a gap ahead, or on the row's start, it is where the entity ends: the
+  report's `end` (an arc's `endDeg`) is on the point, past the last dash. So `strokes` can be
+  longer than `dashes`. A point starts no row, a line still needs two strokes with length and
+  a circle or arc four dashes with length. The entity is still the `.line` of no length the
+  file drew. This is OCCTSwiftPDF's `DashRecovery.zeroLengthStrokes`, on within the mode, left
+  at its default and not exposed here.
 - **What is taken for a dashed circle or arc** is OCCTSwiftPDF's rule too: a row of consecutive
   lines and open polylines of one style round one circle, going one way and no further than
   once, with equal gaps, at least four dashes (strokes that meet end to start are one dash) and
@@ -369,10 +384,12 @@ let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashed
   lengths in a period tells a plain dashed line from a chain line.
 - **The edges of the shapes path follow.** `DXFLoader.shapes(of: result.drawing)` makes one edge
   for each stroke, as before, and `effectiveLineType(ofEntityAt:)` of an edge's `edgeSources`
-  entry is the marked name ([Edge sources](ShapeLoader.md#edge-sources)).
+  entry is the marked name ([Edge sources](ShapeLoader.md#edge-sources)). A stroke of no
+  length has no edge, marked or not: it is counted in a `.degenerate` warning (`LINE`, "have
+  no length"), so a row's report can name more entities than the row has edges.
 
 **It is an inference, and it is wrong in both directions.** OCCTSwiftPDF measured it on 326
-sheets that have a DXF of the same drawing to compare with (its 0.6.0 and 0.7.0 release notes
+sheets that have a DXF of the same drawing to compare with (its 0.6.0, 0.7.0 and 0.8.0 release notes
 and its experiment page, "Dashed lines drawn as strokes"); none of these figures was measured
 again here.
 
@@ -383,6 +400,18 @@ again here.
   2,143 match a circle or an arc of the DXF in centre and radius, and 1,959 of those also in
   shape and ends. 615 of the lines 0.6.0 recovered were pieces of an arc: they are no longer in
   `recoveredDashedLines`, and their strokes can have another line type name than 0.6.0 gave.
+- *What it finds, strokes of no length (0.8.0).* The 326 sheets have 4,314 strokes of no
+  length, in 183 of them. 1,281 are taken into a row, 1,269 of them with a dashed entity of the
+  DXF at the point, and the 29,188 fell to 28,923. 314 strokes with length are newly dashed and
+  6 change name; none loses a line type. Circles and arcs rose from 2,230 to 2,240, and the ten
+  new ones each match one of the DXF. 3,033 strokes of no length stay `Continuous`. One new row
+  of two strokes reads dashed on a solid line of the DXF, on a sheet whose DXF pairs poorly. A
+  recovered arc's end is nearer the DXF's for 359 arcs and further for 11, four of them by more
+  than 0.5 mm
+  ([OCCTSwiftPDF#59](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/59)). **The rule
+  comes from one family of sheets and in effect one writer**: 1,206 of the 1,281 are Acrobat
+  Distiller's, and no other writer that draws dashes as strokes was measured. No real drawing
+  was read through this package with it on.
 - *Circles and arcs that match nothing.* 87 of the 2,230 match no circle or arc of the DXF: 70
   lie on dashed lines of the DXF, so the line type agrees and the shape is unconfirmed, 7 are
   more than 0.5 mm off an arc of the DXF, 3 are ambiguous and 7 are on two sheets whose DXF
@@ -466,7 +495,7 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0 and 0.7.0 (the floor), and the
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0 and 0.8.0 (the floor), and the
 marking of dashed lines, circles and arcs that is now on, are not in this table: what that pass
 adds to a read was not timed.**
 

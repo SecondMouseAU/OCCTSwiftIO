@@ -72,7 +72,9 @@ extension DrawingLoader {
         // taken here, but for one: the dashed lines, circles and arcs a writer drew as short
         // solid strokes, which OCCTSwiftPDF leaves alone by default and `DrawingLoader` asks to
         // have marked. Marking leaves every entity and identity as it is and changes line types
-        // only. The circles and arcs are OCCTSwiftPDF's `DashRecovery.arcs`, on within the mode.
+        // only. The circles and arcs are OCCTSwiftPDF's `DashRecovery.arcs`, on within the mode,
+        // and so is `DashRecovery.zeroLengthStrokes` (0.8.0): a stroke of no length that follows
+        // a run of dashes is marked with it and is in its report's range.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {
