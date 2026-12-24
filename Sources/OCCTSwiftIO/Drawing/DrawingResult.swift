@@ -68,9 +68,22 @@ public struct DrawingResult: Sendable {
     /// strokes in `drawing.entities`, `lineType` the name written on each of them in
     /// `drawing.entityLineTypes`, and `dashes`, `gap` and `measured` what was measured. An entity
     /// with a `PDF_` line type that is in no range here was stroked with that dash pattern in the
-    /// file; one in a range was stroked solid, and its line type is an inference. Empty for the
-    /// other formats, and for a PDF read with the option off.
+    /// file; one in a range, here or in ``recoveredDashedArcs``, was stroked solid, and its line
+    /// type is an inference. Empty for the other formats, and for a PDF read with the option off.
     public var recoveredDashedLines: [PDF.DashedLine]
+
+    /// The dashed circles and arcs of a PDF that were recovered from short solid strokes, in the
+    /// order of their entities.
+    ///
+    /// The same option governs them (``DrawingLoader/Options/recoversPDFDashedLines``), and each
+    /// is to a circle or an arc what an entry of ``recoveredDashedLines`` is to a line:
+    /// `entities` is the range of its strokes in `drawing.entities`, `lineType` the name written
+    /// on each of them, and `center`, `radius`, `shape`, `startDeg` and `endDeg` the circle
+    /// OCCTSwiftPDF fitted to the row. The strokes stay the lines and polylines they are: no
+    /// `CIRCLE` or `ARC` is put in their place. A `PDF_` line type is an inference where its
+    /// entity is in a range here or in ``recoveredDashedLines``, so read both. Empty for the
+    /// other formats, and for a PDF read with the option off.
+    public var recoveredDashedArcs: [PDF.DashedArc]
 
     public init(
         drawing: DXF.Drawing, source: DrawingSource, warnings: [DrawingWarning],
@@ -78,7 +91,8 @@ public struct DrawingResult: Sendable {
         unexplainedDimensionValues: [UnexplainedDimensionValue] = [],
         layerGroupScales: [LayerGroupScale] = [],
         inferredScales: [DXF.DimensionRebuild.ScaleEstimate] = [], inferredScale: Double? = nil,
-        recoveredDashedLines: [PDF.DashedLine] = []
+        recoveredDashedLines: [PDF.DashedLine] = [],
+        recoveredDashedArcs: [PDF.DashedArc] = []
     ) {
         self.drawing = drawing
         self.source = source
@@ -89,6 +103,7 @@ public struct DrawingResult: Sendable {
         self.inferredScales = inferredScales
         self.inferredScale = inferredScale
         self.recoveredDashedLines = recoveredDashedLines
+        self.recoveredDashedArcs = recoveredDashedArcs
     }
 }
 
