@@ -70,7 +70,7 @@ These are non-obvious from type signatures and easy to get wrong:
 
 ## Platform floor
 
-The declared platforms, which of them build, and why the floor is where it is: [`okf/references/platforms.md`](okf/references/platforms.md). Read it before changing `platforms:` in `Package.swift`. tvOS is not supported.
+The declared platforms, which of them build, and why the floor is where it is: [`okf/references/platforms.md`](okf/references/platforms.md). Read it before changing `platforms:` in `Package.swift`. tvOS and visionOS are not supported.
 
 ## Conventions cribbed from OCCTSwift
 
@@ -86,7 +86,7 @@ The declared platforms, which of them build, and why the floor is where it is: [
 - Anything that produces `ViewportBody`. That's `OCCTSwiftTools`.
 - Selection / picking / dimension widgets. That's `OCCTSwiftAIS` (two layers up).
 - Headless ray tracing: use CADRays separately.
-- Linux / Windows / Android / watchOS / tvOS.
+- Linux / Windows / Android / watchOS / tvOS / visionOS.
 
 ## Ecosystem context
 
