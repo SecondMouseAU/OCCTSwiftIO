@@ -282,11 +282,12 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   line types, so the name says what the stroke looks like and not what a standard calls it: a
   hidden line and a centre line are told apart only by their patterns. A text has no line type
   (`nil`), the phase of a dash pattern is not read, and a dashed line that a writer draws as
-  short solid strokes is `Continuous`, stroke by stroke. **BRep edges do not carry
-  it yet**: `DXFLoader`'s shapes path builds an edge of each entity and keeps no line type, for
-  a drawing of any format
-  ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)), so read it from the
-  drawing.
+  short solid strokes is `Continuous`, stroke by stroke. **A BRep edge does not carry
+  it, and its source does**: `ShapeLoader` has no PDF, so for a PDF a caller passes
+  `result.drawing` to `DXFLoader.shapes(of:)` to get the edges with their sources, and asks the
+  drawing for `effectiveLineType(ofEntityAt:)` of each edge's `edgeSources` entry
+  ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143),
+  [Edge sources](ShapeLoader.md#edge-sources)).
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
 - Each optional content group is a layer of its own, and content in no group is on layer `0`. A

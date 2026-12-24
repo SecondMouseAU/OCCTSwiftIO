@@ -147,6 +147,17 @@ the sources are there so that a caller can make any such choice.
 public static func shapes(of drawing: DXF.Drawing) -> ShapeLoadResult
 ```
 
+**For a PDF, which `ShapeLoader` does not read, a caller passes `result.drawing` to
+`DXFLoader.shapes(of:)` to get edges with sources**:
+
+```swift
+let page = try DrawingLoader.read(from: pdfURL)
+let result = DXFLoader.shapes(of: page.drawing)
+// result.edgeSources and result.drawing, as above; a dashed stroke's line type is `PDF_...`
+```
+
+A PDF's line types are in the [DrawingLoader reference](DrawingLoader.md#what-comes-out).
+
 The drawing is expected to have its block references expanded, which is `DrawingLoader`'s
 default. For one read with `expandBlocks: false`, a block left on its reference makes no edge,
 and the warnings are still worked out as for an expanded read, so what could not be read inside

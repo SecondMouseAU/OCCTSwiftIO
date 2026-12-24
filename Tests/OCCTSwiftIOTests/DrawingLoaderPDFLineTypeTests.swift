@@ -17,8 +17,7 @@ import Testing
 /// line and is taken off with `[] 0 d`, so two patterns have two names and a dash lasts until
 /// the page changes it.
 ///
-/// The BRep edges made of a PDF's drawing carry no line type; that half of #143 is not tested
-/// here.
+/// The BRep edges made of a PDF's drawing are told apart by line type in `PDFEdgeSourceTests`.
 @Suite("Drawing loader: PDF line types")
 struct DrawingLoaderPDFLineTypeTests {
 

@@ -34,10 +34,11 @@ and the lengths of one period in micrometres on the sheet, `PDF_1058_706`), and 
 Nothing here names, maps or scales a line type; whether `PDF_1058_706` is a hidden line is the
 caller's to decide. `DrawingLoaderPDFLineTypeTests` holds this on one `PDFFixture` page with a
 solid and a dashed line and circle (`PDFFixture.dashed`), and fails when the dash is taken off
-the page. **The edges do not carry it**: `DXFLoader.shapes(of:)` makes an edge of each entity
-and keeps no line type, for a drawing of any format, and where an edge would hold one is a
-design decision that is open
-([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)).
+the page. **An edge does not carry it, and its source does**: for a PDF a caller passes
+`result.drawing` to `DXFLoader.shapes(of:)`, whose result has `edgeSources`, the entity of each
+edge in the order of the compound's edges, and asks the drawing for
+`effectiveLineType(ofEntityAt:)`
+([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143); `PDFEdgeSourceTests`).
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
 an image, else page 1. `pdfPage: N` is one `PDF.read(contentsOf:pages: [N])`, which gives the page
 and `pageCount` and interprets no other page (a number outside the file gives no page, so
