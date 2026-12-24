@@ -247,7 +247,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.4.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.5.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -257,10 +257,11 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   builds as circle, ellipse and B-spline edges.
 - **The recovery is partial.** Measured on nine pairs of a synthetic drawing and its typed DXF
   (`Tests/OCCTSwiftIOTests/Fixtures/Pairs/README.md`): every line, whole circle and whole ellipse
-  came back as itself, and nothing was missing or added within 0.05 mm. One PDF also gave a whole
-  circle its DXF has not: three arcs of one circle, one of them a hidden arc the page draws
-  dashed, joined into one `.circle`, so the entity does not say where the outline is hidden
-  ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
+  came back as itself, and nothing was missing or added within 0.05 mm. No PDF gave a whole
+  circle its DXF has not: arcs of one circle are joined only where they are stroked alike, so a
+  hidden arc the page draws dashed stays an arc beside the solid ones
+  (OCCTSwiftPDF 0.5.0; 0.4.0 joined them,
+  [OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
   Of the DXF's length the
   PDF held as the same curve 0.94 to 1.00 of the arcs, 0.75 to 0.96 of the elliptical arcs and
   0.25 to 0.80 of the splines. From a writer of Bezier curves (CoreGraphics, cairo) every curve
@@ -270,6 +271,22 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   release notes for 0.4.0 give its own figures (elliptical arcs read as such for 67 % of their
   length and splines for 64 % on synthetic drawings, and a real corner rounded in 0.21 % of the
   chord runs it smoothed on real ones).
+- **Each stroked entity has a line type** (OCCTSwiftPDF 0.5.0). `drawing.entityLineTypes` is index for
+  index with `drawing.entities`, as `identities` is, and `drawing.lineTypeName(ofEntityAt:)`
+  reads it: `Continuous` (`PDF.continuousLineType`) for a solid stroke, and for a dashed one the
+  name `PDF.lineTypeName(ofDash:)` makes of its pattern, `PDF_` and the lengths of one period,
+  drawn then skipped, in whole micrometres on the sheet (`PDF_1058_706` draws 1.058 mm and skips
+  0.706 mm). The same pattern has the same name on every page and in every file.
+  `drawing.lineTypes` has `Continuous` and a record for each dashed name in use, with the pattern
+  in millimetres as a DXF's `LTYPE` has it (a dash positive, a gap negative). A PDF has no named
+  line types, so the name says what the stroke looks like and not what a standard calls it: a
+  hidden line and a centre line are told apart only by their patterns. A text has no line type
+  (`nil`), the phase of a dash pattern is not read, and a dashed line that a writer draws as
+  short solid strokes is `Continuous`, stroke by stroke. **BRep edges do not carry
+  it yet**: `DXFLoader`'s shapes path builds an edge of each entity and keeps no line type, for
+  a drawing of any format
+  ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)), so read it from the
+  drawing.
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
 - Each optional content group is a layer of its own, and content in no group is on layer `0`. A

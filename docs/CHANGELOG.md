@@ -6,6 +6,58 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
+New public API on the shapes path (additive), one dependency floor, tests and documents.
+
+**OCCTSwiftPDF's floor is 0.5.0, and a PDF's entities come with their line types (#143, the entities only).**
+`Package.swift` asks `from: "0.5.0"` (it was `from: "0.4.0"`). With
+[OCCTSwiftPDF 0.5.0](https://github.com/SecondMouseAU/OCCTSwiftPDF/releases/tag/v0.5.0) the
+drawing `DrawingLoader` gives for a PDF has `entityLineTypes`, index for index with `entities`,
+and `lineTypes` records, where on 0.4.0 both were empty. A solid stroke is `Continuous`
+(`PDF.continuousLineType`); a dashed one has the name `PDF.lineTypeName(ofDash:)` makes of its
+pattern, `PDF_` and the lengths of one period, drawn then skipped, in whole micrometres on the
+sheet (`PDF_1058_706` draws 1.058 mm and skips 0.706 mm); a text has none. `lineTypes` holds
+`Continuous` and one record for each dashed name in use, with the pattern in millimetres (a dash
+positive, a gap negative). `DrawingLoader` passes both on as read: no signature changes, no enum
+gains a case, and nothing here names or maps a line type. What a caller sees change is that
+`drawing.lineTypeName(ofEntityAt:)` and `drawing.effectiveLineType(ofEntityAt:)` now answer for
+a PDF.
+
+**The edges of a PDF's drawing say which of them were dashed, through the edge sources below.**
+The shapes path builds an edge of each entity and keeps no line type on the edge itself, for a
+drawing of any format; what it now keeps is the entity each edge came from. For a PDF a caller
+passes `result.drawing` of the `DrawingLoader` read to `DXFLoader.shapes(of:)` and asks the
+drawing for `effectiveLineType(ofEntityAt:)` of each edge's source.
+
+`DrawingLoaderPDFLineTypeTests` (3 tests) reads one hand-made page through `DrawingLoader`: a
+line and a circle of four Bezier curves stroked solid, a line and a circle stroked `[3 2] 0 d`,
+a text, two lines under a second pattern `[6 1.5] 0 d` that is set with no `q` and `Q` round it,
+and a line after `[] 0 d` takes it off. It asks for `Continuous` on the solid ones,
+`PDF_1058_706` and `PDF_2117_529` on the dashed ones and no line type on the text; for the
+records `Continuous`, `PDF_1058_706` and `PDF_2117_529`, in that order, the second with the
+pattern 1.058 and -0.706 and a period of 1.764 mm and the third 2.117 and -0.529; and, of the
+same page with no dash, for `Continuous` on every stroke and one record. `PDFFixture` gains
+`dashed(_:on:off:)`; no file is added. With the dash operator taken out of `dashed` two of the
+three tests fail (three expectations: the names on the entities, the list of records and the
+dashed record), and the page with no dash still passes.
+
+**No PDF of the pairs has a whole circle its DXF has not ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).**
+OCCTSwiftPDF 0.5.0 joins arcs of one circle only where they are stroked alike. On
+`lofted-freeform` from CoreGraphics, the circle of radius 22 that 0.4.0 gave whole, with a hidden
+arc the page draws dashed joined to two solid ones, is two arcs: the solid ones as one arc of
+312.35 degrees (`Continuous`) and the dashed one of 47.66 degrees (`PDF_3000_2000`). That PDF's
+edges are 34 lines, 2 circles, 10 arcs, 3 elliptical arcs and 16 splines (3 circles and 8 arcs
+on 0.4.0), and the chord PDF of the same drawing has 3 arcs (2 on 0.4.0); the edge counts of the
+other seven PDFs and every share in `Fixtures/Pairs/README.md` measure as they did, to the three
+places written there. `SyntheticPairEdgeTests` allowed that pair one circle beyond its DXF's
+(`extraCircles: 1`); the allowance is removed, so every pair is held to none, and the suite
+passes with no other change (7 tests, 59 cases). Its check of such a circle, that arcs of the
+DXF cover its whole turn, now runs for no pair, so `PairEdgesCoverTests` (4 tests) holds the
+measure itself on drawings made in the test: a whole turn, a quarter left bare inside and across
+0 degrees, arcs that overlap, and arcs of another radius.
+
+**What was checked.** Run serially on a fresh resolve (OCCTSwiftPDF 0.5.0, OCCTSwift 4.1.0,
+SwiftDXF 0.7.1), `OCCTSwiftIOTests` is 308 tests in 33 suites and `MeshIOTests` 20 in 3, and both pass.
+
 **An edge of a drawing's compound names the entity it came from
 ([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)).** The shapes path (`ShapeLoader`
 on a DXF, a DWG or a JWW) returned one compound of edges with nothing to say which entity an edge
@@ -36,9 +88,7 @@ sources; the sources were chosen because a caller builds any filter from them (b
 layer, by block) and a filter gives back no source. The vertex of a `POINT` is in the compound
 and is not an edge, so it has no source. `DXFLoader.loadContours` is unchanged and still chains
 a dashed line into a region: `DXF.Contour.Options` chooses by layer only, which is SwiftDXF's to
-extend. The rest of #143 (the OCCTSwiftPDF 0.5.0 floor, a PDF's line types and their
-documentation, and an end-to-end test from a PDF page to its dashed edges) is not in this
-change.
+extend.
 
 Checked by `ShapeEdgeSourceTests` (9 tests, no file outside the repository). One drawing holds
 each entity in a band of x of its own (two lines, an arc, a circle, a polyline of four segments
@@ -49,9 +99,9 @@ and the pieces are those listed above. The same holds with the fallback fit forc
 `curves:`. A DXF written for the test, with an `LTYPE` and a `LAYER` table, is loaded through
 `ShapeLoader` and its dashed edges picked out by `effectiveLineType(ofEntityAt:)`: a line with
 the line type on it, one that takes it from its layer, one in a block, a polyline's two segments
-and a circle, and not the solid line. The whole suite, run serially with OCCTSwiftPDF resolved
-at 0.4.0: 300 tests in 30 suites in `OCCTSwiftIOTests` (the 291 before and these 9) and 20 in 3
-in `MeshIOTests`, all passing.
+and a circle, and not the solid line. `PDFEdgeSourceTests` (1 test) does the same from a PDF
+page of `PDFFixture`'s with a solid line and circle and a dashed line and circle: read by
+`DrawingLoader`, passed to `DXFLoader.shapes(of:)`, and the two dashed edges picked out.
 
 Tests only: nothing in `Sources` changes.
 
@@ -103,10 +153,11 @@ So over the nine pairs the PDF holds as the same curve, by length, 0.94 to 1.00 
 0.80 of its splines (0.16 to 0.66); from a writer of chords 0.68 to 0.99 of the curves' length is
 still a curve, as before (`revolved-spline` is unchanged at 0.683). The pieces a writer of Bezier
 curves leaves are as they were: the 12 splines of `revolved-spline` are 43 splines, 31 arcs and 3
-elliptical arcs from CoreGraphics (44, 31 and 3 for the 16 it had). The one whole circle left
-beyond a DXF's is in the right place: three arcs of the DXF make one circle of radius 22, which
-CoreGraphics draws as three strokes and the PDF gives whole. One of the three is a hidden arc that
-the page draws dashed, and the read joins it with the two solid ones
+elliptical arcs from CoreGraphics (44, 31 and 3 for the 16 it had). On OCCTSwiftPDF 0.4.0 one whole
+circle was left beyond a DXF's, in the right place: three arcs of the DXF make one circle of radius
+22, which CoreGraphics draws as three strokes and the PDF gave whole. One of the three is a hidden
+arc that the page draws dashed, and the read joined it with the two solid ones; on 0.5.0 it does
+not, as the entry above says
 ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
 The same DXF holds a second whole turn in three arcs, a circle of radius 18, which the PDF gives
 as one arc of 356.09 degrees and a spline of 1.23 mm and not as a circle. The edge counts of each
@@ -124,7 +175,8 @@ gains a floor of 0.73 for its elliptical arcs; and the spline limits of the two 
 are 53 and 20 (55 and 21). The suite is still 7 tests and 59 cases.
 
 **iOS builds against OCCTSwiftPDF 0.4.0; visionOS does not, for want of a kernel library (#138, #139).**
-`okf/references/platforms.md` records both builds.
+`okf/references/platforms.md` records both builds. The iOS build was run again on OCCTSwiftPDF
+0.5.0, the floor now, and succeeds; visionOS was not built again.
 
 ## v2.8.0 (2026-12-23)
 

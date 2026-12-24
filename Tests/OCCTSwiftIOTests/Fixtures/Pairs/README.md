@@ -65,7 +65,8 @@ Before that the first held 4 circles and 16 splines, and the second 4 arcs, no e
 | `lofted-freeform-first-std-plain` | 34 | 2 | 6 | 0 | 6 | 10 |
 | `cylinder-cross-hole-oblique-plain` | 28 | 2 | 0 | 0 | 12 | 12 |
 
-The PDF's edges, as measured with OCCTSwiftPDF 0.4.0, the floor of this package:
+The PDF's edges, as measured with OCCTSwiftPDF 0.5.0, the floor of this package (0.4.0 gave the
+same but for the two rows of `lofted-freeform`, which had 3 circles and 8 arcs, and 2 arcs):
 
 | Pair | Lines | Circles | Arcs | Ellipses | Elliptical arcs | Splines |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -75,8 +76,8 @@ The PDF's edges, as measured with OCCTSwiftPDF 0.4.0, the floor of this package:
 | `elliptic-boss` / `occtswift-0.01` | 70 | 2 | 0 | 2 | 8 | 0 |
 | `revolved-spline` / `coregraphics` | 30 | 8 | 31 | 2 | 3 | 43 |
 | `revolved-spline` / `occtswift-0.01` | 730 | 8 | 0 | 2 | 1 | 3 |
-| `lofted-freeform` / `coregraphics` | 34 | 3 | 8 | 0 | 3 | 16 |
-| `lofted-freeform` / `occtswift-0.01` | 118 | 2 | 2 | 0 | 3 | 5 |
+| `lofted-freeform` / `coregraphics` | 34 | 2 | 10 | 0 | 3 | 16 |
+| `lofted-freeform` / `occtswift-0.01` | 118 | 2 | 3 | 0 | 3 | 5 |
 | `cylinder-cross-hole` / `cairo` | 28 | 2 | 20 | 0 | 8 | 21 |
 
 The share of the DXF's length, by kind, that the PDF holds as the same curve within 0.05 mm (a
@@ -113,27 +114,31 @@ No PDF draws something that is no edge: the shapes path gives no `.degenerate` a
 warning for any file, and the test expects none. (Before #141 the chord PDF of `lofted-freeform`
 repeated a point 19 times, and its 19 chords of no length were expected by number.)
 
-One PDF has a whole circle its DXF has not, and no PDF has a whole ellipse its DXF has not. On
-`lofted-freeform` three arcs of the DXF make one circle of radius 22, and the PDF from
-`coregraphics` gives it as one whole circle. The test holds each pair to its number, which is
-none for the other eight, and asks of that circle that at least two arcs of the DXF lie on it and
-that between them they cover the whole turn: the widest stretch of the circle they leave bare,
-taken as the union of their spans about its centre, may be 0.01 degrees and measures 0.0000 (the
-arcs meet end to end). The place is right and the join is not wholly so: one of the three arcs is
-on the DXF's `HIDDEN` layer and the page draws it dashed (272.7 to 320.4 degrees), and the read
-joins it with the two solid ones
-([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).
-If that is fixed the PDF has three arcs there, this number is 0 and the test says so.
+No PDF has a whole circle or a whole ellipse its DXF has not: `extraCircles` is 0 for every pair,
+and the test holds each pair to it. On `lofted-freeform` three arcs of the DXF make one circle of
+radius 22 about (216.5, 142.5), and one of the three is on the DXF's `HIDDEN` layer, which the
+page draws dashed (272.7 to 320.4 degrees). OCCTSwiftPDF 0.4.0 joined the three into one whole
+circle, which the test allowed as one circle beyond the DXF's
+([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)). 0.5.0 joins arcs of
+one circle only where they are stroked alike, so the PDF from `coregraphics` gives two arcs
+there: the two solid ones as one arc of 312.35 degrees, whose line type is `Continuous`, and the
+dashed one of 47.66 degrees, whose line type is `PDF_3000_2000`. The PDF from `occtswift-0.01`
+gives two arcs of that circle as well, a solid one from 0 to 272.74 degrees and the dashed one,
+and has 3 arcs where it had 2 on 0.4.0 (which two those were was not measured). Should a PDF give a whole
+circle beyond its DXF's again, the test asks of it that at least two arcs of the DXF lie on it
+and that between them they cover the whole turn: the widest stretch of the circle they leave
+bare, taken as the union of their spans about its centre, may be 0.01 degrees. No pair has such a
+circle today, so `PairEdgesCoverTests` tests that measure on drawings made in the test.
 
 The same DXF holds a second whole turn in three arcs, all on `VISIBLE`: a circle of radius 18
 about (218.5, 138.5), cut at 0, 3.91 and 84.07 degrees. No PDF gives that one whole. The page
 from `coregraphics` draws it as three solid strokes, and the read gives one arc of 356.09 degrees
-(111.88 mm) and one spline of 1.23 mm for the stroke of 3.91 degrees: OCCTSwiftPDF 0.4.0 joins
+(111.88 mm) and one spline of 1.23 mm for the stroke of 3.91 degrees: OCCTSwiftPDF joins
 strokes only where each is an arc by itself, which a run of Bezier curves is from 10 degrees of
 sweep, so the short stroke stays the one Bezier curve it was drawn as. From `occtswift-0.01` it
 is one arc of the same sweep and two chords. Should a later OCCTSwiftPDF take the short stroke
-into the join, this pair has two whole circles beyond its DXF's and `extraCircles` is 2, which
-the cover check then holds to that circle too.
+into the join, this pair has one whole circle beyond its DXF's and `extraCircles` is 1, which
+the cover check then holds to that circle.
 
 (Before #141 there were eight such circles: the DXF of `revolved-spline` held the circles of its
 top view as splines, so the PDFs gave four and three whole circles it did not have, and those
@@ -141,7 +146,8 @@ counted against its spline share.)
 
 ## What fails without the typed recovery
 
-The floor is OCCTSwiftPDF 0.4.0 because of this suite. This is the record of what was measured
+The floor was raised to OCCTSwiftPDF 0.4.0 because of this suite (it is 0.5.0 now, for the line
+types of a PDF's entities and for the join above). This is the record of what was measured
 before it was raised, on the fixtures as they were before #141 (28 whole circles in the nine
 DXFs, where there are now 36); it was not measured again on the regenerated files. On
 OCCTSwiftPDF 0.3.0, which recovers circles and arcs only, 24 expectations of the suite fail:

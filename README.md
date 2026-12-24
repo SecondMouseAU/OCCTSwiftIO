@@ -137,10 +137,15 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.4.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.5.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
-chords stay lines. The recovery is partial (see the reference). A **scanned page is refused**
+chords stay lines. The recovery is partial (see the reference). Each stroked entity has a line
+type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid
+stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1.058 mm and skips
+0.706 mm), with a record of that name in `drawing.lineTypes`; a text has none. The line type is
+on the entities only: no BRep edge this package builds from a drawing carries one yet
+([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)). A **scanned page is refused**
 (`DrawingLoader.LoadError.scannedPDF`), not read as an empty drawing. The page rule, what is not
 drawn and the errors are in the [DrawingLoader reference](docs/reference/DrawingLoader.md#pdf).
 
