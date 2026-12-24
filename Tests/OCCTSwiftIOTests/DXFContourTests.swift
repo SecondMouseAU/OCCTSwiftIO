@@ -1,5 +1,6 @@
 import Foundation
 import OCCTSwift
+import SwiftDXF
 import Testing
 
 @testable import OCCTSwiftIO
@@ -65,13 +66,46 @@ struct DXFContourTests {
         #expect(Self.near(b.min.y, -10) && Self.near(b.max.y, 10))
     }
 
-    @Test func splineIsFittedAndFaceMatchesContourArea() throws {
-        let r = try DXFLoader.loadContours(from: Self.fixture("spline"))
+    /// The face of a spline and the line that closes it has the spline as an edge (#136).
+    ///
+    /// Its area is the spline's; the contour is still SwiftDXF's fit, whose area is within the
+    /// fit's deviation along the boundary of it.
+    @Test func splineBoundsItsFaceAsItself() throws {
+        let url = Self.fixture("spline")
+        let r = try DXFLoader.loadContours(from: url)
         let f = try #require(r.faces.first)
         #expect(r.unbuilt.isEmpty)
         #expect(r.maxFitDeviation <= 0.01)
         #expect(r.warnings.contains { if case .fittedCurves = $0 { true } else { false } })
-        #expect(Self.near(try Self.area(f), f.area, 1e-4))
+        let edges = f.outerWire.edges()
+        #expect(edges.count == 2)
+        #expect(edges.filter { $0.curveType == .bsplineCurve }.count == 1)
+        #expect(f.trueCurves.count == 1 && f.fittedCurves.isEmpty)
+        #expect(f.face.isValid)
+        // `surfaceArea` is one Gauss rule over the face, which is 0.02 % out for this spline of
+        // three spans; `Face.area(tolerance:)` integrates to the tolerance.
+        let area = try #require(Face(f.face)).area(tolerance: 1e-10)
+        #expect(abs(area - f.area) <= f.contour.outer.length * r.maxFitDeviation)
+
+        // The area under the spline as SwiftDXF evaluates it, by a polygon of 20,000 chords. The
+        // closing line is on the x axis and adds none.
+        let drawing = try DXF.read(contentsOf: url)
+        let spline = try #require(
+            drawing.entities.lazy.compactMap { entity -> DXF.Spline? in
+                if case .spline(let s) = entity { s } else { nil }
+            }.first)
+        let domain = try #require(spline.parameterDomain)
+        let n = 20_000
+        let points = (0...n).compactMap {
+            spline.point(
+                at: domain.lowerBound
+                    + (domain.upperBound - domain.lowerBound) * Double($0) / Double(n))
+        }
+        #expect(points.count == n + 1)
+        let enclosed = abs(
+            zip(points, points.dropFirst()).reduce(0) { $0 + ($1.0.x * $1.1.y - $1.1.x * $1.0.y) }
+                / 2)
+        #expect(Self.near(area, enclosed, 1e-6), "\(area) \(enclosed) \(f.area)")
     }
 
     @Test func inchUnitsConvertToMillimetres() throws {

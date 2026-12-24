@@ -80,26 +80,6 @@ struct PlanarEdgeCharacterizationTests {
         }
     }
 
-    /// A long run of edges (an ellipse fitted to arcs), held by its count, the sums of its lengths
-    /// and of all its sampled points, which move if any one edge does, and a few edges in full.
-    static func checkRun(
-        _ got: [Facts], count: Int, lengthSum: Double, pointSum: SIMD3<Double>,
-        samples: [(index: Int, facts: Facts)], tolerance: Double = 1e-7,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) {
-        #expect(got.count == count, "edge count", sourceLocation: sourceLocation)
-        #expect(
-            abs(got.reduce(0) { $0 + $1.length } - lengthSum) < tolerance, "sum of lengths",
-            sourceLocation: sourceLocation)
-        let points = got.reduce(SIMD3<Double>.zero) { $0 + $1.start + $1.mid + $1.end }
-        #expect(
-            simd_distance(points, pointSum) < tolerance, "sum of points \(points)",
-            sourceLocation: sourceLocation)
-        for sample in samples where got.indices.contains(sample.index) {
-            check([got[sample.index]], [sample.facts], sourceLocation: sourceLocation)
-        }
-    }
-
     // MARK: Building drawings
 
     static func dxf(_ entities: [[String]]) throws -> DXF.Drawing {
@@ -487,53 +467,35 @@ struct PlanarEdgeCharacterizationTests {
             ])
     }
 
-    /// A spline closed by a line, fitted to arcs.
+    /// A spline closed by a line: the spline is one edge, as the curve it is (#136; it was 22
+    /// arcs fitted to it).
     @Test func t_contourSplineFixture() throws {
         let faces = try Self.contourFixture("spline")
         #expect(faces.count == 1)
         guard let face = faces.first else { return }
-        Self.checkRun(
-            face, count: 23, lengthSum: 184.720129288,
-            pointSum: SIMD3(2973.72107592, 1106.68470817, 0.0),
-            samples: [
-                (0, Self.fact(.line, 0.0, 0.0, 40.0, 0.0, 80.0, 0.0, 80.0)),
-                (
-                    11,
-                    Self.fact(
-                        .circle, 44.5982487996, 18.2798449198, 46.7622995318, 17.6095674047,
-                        48.9877446493, 17.1855608622, 4.53332758252)
-                ),
-                (
-                    22,
-                    Self.fact(
-                        .circle, 3.74674479167, 8.35530598958, 1.78061370761, 4.21924849499, 0.0,
-                        0.0, 9.15993203696)
-                ),
+        Self.check(
+            face,
+            [
+                Self.fact(.other, 0.0, 0.0, 40.0, 20.3125, 80.0, 0.0, 104.719297445),
+                Self.fact(.line, 0.0, 0.0, 40.0, 0.0, 80.0, 0.0, 80.0),
             ])
     }
 
-    /// A rectangle with a fitted ellipse as its hole.
+    /// A rectangle with an ellipse as its hole: one ellipse edge (#136; it was 20 arcs).
     @Test func t_contourEllipseHole() throws {
         let faces = try Self.contourEllipses()
         #expect(faces.count == 1)
         guard let face = faces.first else { return }
-        Self.checkRun(
-            face, count: 24, lengthSum: 392.773262616,
-            pointSum: SIMD3(2422.89896615, 2168.03314124, 0.0),
-            samples: [
-                (0, Self.fact(.line, 0.0, 0.0, 50.0, 0.0, 100.0, 0.0, 100.0)),
-                (
-                    12,
-                    Self.fact(
-                        .circle, 16.2720189652, 23.442825238, 17.0727084402, 23.0078902574,
-                        17.9281618358, 22.6940884716, 1.82400544018)
-                ),
-                (
-                    23,
-                    Self.fact(
-                        .circle, 45.0, 35.0, 44.6199249434, 35.7303601955, 44.0474059764,
-                        36.3220569897, 1.65242145599)
-                ),
+        Self.check(
+            face,
+            [
+                Self.fact(.line, 0.0, 0.0, 50.0, 0.0, 100.0, 0.0, 100.0),
+                Self.fact(.line, 100.0, 0.0, 100.0, 30.0, 100.0, 60.0, 60.0),
+                Self.fact(.line, 100.0, 60.0, 50.0, 60.0, 0.0, 60.0, 100.0),
+                Self.fact(.line, 0.0, 60.0, 0.0, 30.0, 0.0, 0.0, 60.0),
+                Self.ellipseFact(
+                    center: SIMD2(30, 30), major: SIMD2(15, 5), ratio: 0.4, from: 0,
+                    sweep: 2 * .pi),
             ])
     }
 
@@ -677,7 +639,7 @@ extension PlanarEdgeCharacterizationTests {
         contourEdges(try DXFLoader.loadContours(from: DXFContourTests.fixture(name)))
     }
 
-    /// A rectangle with a full ellipse as a hole and an elliptical arc closed by a line.
+    /// A rectangle with a full ellipse as a hole.
     static func contourEllipses() throws -> [[Facts]] {
         let drawing = try dxf([
             line(0, 0, 100, 0), line(100, 0, 100, 60), line(100, 60, 0, 60), line(0, 60, 0, 0),

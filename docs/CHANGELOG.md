@@ -6,7 +6,62 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-Tests, documents and one dependency floor: nothing in `Sources` changes.
+**A face bounded by an ellipse or a spline has that curve as its edge ([#136](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/136)).**
+`DXFLoader.loadContours` and `contourFaces(of:options:)` bounded every face with the lines and
+circular arcs SwiftDXF fits to an ellipse or a spline, where the shapes path has built the curve
+itself since v2.8.0. A face now has the same ellipse or B-spline edge, built by the same code
+(`DXFLoader.trueEdges`), and its area is the curve's: a face that is one ellipse has one edge and
+an area of `pi a b`, where the fit gave some twenty arcs and an area a few parts in 100,000 off.
+
+- **How the curve is found.** SwiftDXF's contour segments do not name the entity they were fitted
+  from. Each ellipse and spline is fitted again with SwiftDXF's `Entity.fitted(tolerance:)`, which
+  gives the pieces its contour layer uses, and the pieces are looked for among the loops'
+  segments: the same bulge to 1e-9 and ends within the join tolerance, which are the two
+  quantities SwiftDXF's chainer itself joins and compares by. Pieces that follow one another
+  along the fit and along a loop are replaced by the curve, either way about. No curve is placed
+  by its shape alone.
+- **A stretch of a curve.** Where a loop has some of the pieces and not all (another entity ends
+  on the end of a piece, as where a spline runs a little past the corner it was drawn to), the
+  curve is cut to the stretch, between two points OCCT finds on it within 1e-7 mm.
+- **Ends.** A line or arc beside a curve is drawn to the end of the curve, since SwiftDXF may
+  have moved the loop's own point within the join tolerance and OCCT joins only ends that meet.
+  An ellipse that is a loop on its own and stops short of a whole turn by a rounding (`6.283185`
+  for 2 pi) is the whole ellipse.
+- **New, additive:** `DXFContourFace.trueCurves` (the identities of the entities that are edges of
+  the face as themselves), `DXFContourFace.fittedCurves` and `DXFContourResult.fittedCurves`
+  (each ellipse or spline found on a boundary and left as its fit, with `entityIndex` and a
+  `reason`: `.partNotCut`, `.curveNotBuilt`, `.endsApart`, `.boundaryNotBuilt`). No run that was
+  found keeps its fit without an entry. A face that is not valid with its curves, where the face
+  of the fit is, is the face of the fit.
+- **Unchanged, and now said:** `DXFContourFace.contour` is still SwiftDXF's fitted shape, `area`
+  its analytic area, and `maxFitDeviation` and the `.fittedCurves` warning SwiftDXF's account of
+  its fit; they bound how far `contour` is from the face. Measure a face with
+  `Face.area(tolerance:)`: `Shape.surfaceArea` was 0.02 % out for a face under a B-spline of three
+  spans.
+- **Not covered:** two curves that meet within the join tolerance and not within 1e-7 mm are one
+  curve and one fit (`.endsApart`); a stretch that ends at a point that is not on the curve keeps
+  its fit (`.partNotCut`); a loop that has only a stretch from the middle of a curve, with neither
+  of the curve's ends on it, has it as lines and arcs and lists nothing. The rules are in
+  [the ShapeLoader reference](reference/ShapeLoader.md#faces-bounded-by-an-ellipse-or-a-spline).
+- **On real drawings.** Thirteen DXF files that hold ellipses or splines (1,210 of them, most on
+  no closed region): 225 are edges of a face as themselves, in 66 faces, and 30 found on a face
+  kept a fit (22 `.endsApart`, 4 `.partNotCut`, 4 `.boundaryNotBuilt`). The area of each face with
+  a curve was within 5 % of its boundary's length times `maxFitDeviation + 0.01` mm of the
+  contour's. `contourFaces` took from as long to 5.5 times as long as it did with the fit alone
+  (18.3 s against 9.3 s over the thirteen, of which SwiftDXF's `contours` is 8.1 s): each curve
+  that reaches a loop is fitted twice, and each face that gets a curve is checked with
+  `Shape.isValid`, which is most of it on a sheet whose one face has hundreds of holes (6.1 s
+  against 1.1 s on the worst file, for 12 curves).
+
+`DXFContourCurveTests` (16 tests, 17 cases) holds a whole ellipse, an ellipse as a hole, an
+elliptical arc closed by a line, a spline as one side of a loop each way about, two splines end
+to end, a drawing in inches, a layer that is not read, a stretch of a curve, the rounded ellipse,
+and each reason a fit is kept, with the area of each face against the curve's own.
+`PlanarEdgeCharacterizationTests` pins the spline fixture as one B-spline edge and one line (it
+was 22 arcs and a line) and the ellipse hole as one ellipse edge (20 arcs).
+
+The entries below are tests, documents and one dependency floor: nothing in `Sources` changes
+for them.
 
 **OCCTSwiftPDF's floor is 0.5.0, and a PDF's entities come with their line types (#143, the entities only).**
 `Package.swift` asks `from: "0.5.0"` (it was `from: "0.4.0"`). With

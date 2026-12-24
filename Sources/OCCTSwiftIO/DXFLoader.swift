@@ -58,7 +58,7 @@ public enum DXFLoader {
     ///
     /// `curves` makes the edges of an ellipse or a spline; a test gives it one that fails.
     static func shapes(
-        of drawing: DXF.Drawing, curves: CurveMaker = DXFLoader.trueEdges
+        of drawing: DXF.Drawing, curves: CurveMaker = DXFLoader.trueEdges(of:tolerance:)
     ) -> ShapeLoadResult {
         var shapes: [Shape] = []
         var noEdges = NoEdgeTally()

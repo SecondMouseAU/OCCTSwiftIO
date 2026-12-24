@@ -169,7 +169,8 @@ clean-room implementation, and says so in its README and `NOTICE.md`.
 holes nested and subtracted, in millimetres. Chaining, nesting, unit conversion and the fitting of
 ellipses and splines are done by [SwiftDXF](https://github.com/SecondMouseAU/SwiftDXF) (0.3.0 or
 later, OCCT-free); this package turns the result into OCCT edges, wires and faces. Arcs stay true
-circular arcs and lines stay lines.
+circular arcs and lines stay lines, and an ellipse or a spline that bounds a face is an ellipse or
+B-spline edge of it.
 
 ```swift
 let result = try DXFLoader.loadContours(from: dxfURL, options: .init(layers: ["CUT"]))
@@ -177,7 +178,9 @@ for item in result.faces {
     item.face        // Shape: planar face in Z=0, holes subtracted
     item.outerWire   // Wire, counter-clockwise
     item.holeWires   // [Wire]
-    item.area        // analytic area, mm^2
+    item.area        // analytic area of the fitted contour, mm^2
+    item.trueCurves  // the ellipses and splines that are edges as the curves they are
+    item.fittedCurves // the ones kept as fitted lines and arcs, each with a reason
 }
 result.openChains    // segments that never closed (data, not an error)
 result.warnings      // SwiftDXF warnings: units assumed, curves fitted, text ignored, ...
@@ -191,8 +194,9 @@ its own control points, knots, degree and weights (or an interpolating B-spline,
 points alone), and a spline that is really a line or a circle comes back as that one edge. Where
 OCCT will not build the curve, it is lines and circular arcs fitted within one ten-thousandth of the
 drawing diagonal in the drawing's own units, and a `.notBuilt` warning counts it. `loadContours`
-still fits ellipses and splines to lines and arcs, because a face is bounded by those; use it when
-you want planar faces, with the fit held to a tolerance in millimetres.
+gives the same curve as the edge of a face, where the entity is found on the face's boundary,
+and lists in `fittedCurves` each one it left as lines and arcs fitted within a tolerance
+in millimetres ([how it finds them](docs/reference/ShapeLoader.md#faces-bounded-by-an-ellipse-or-a-spline)).
 
 For body-producing loaders (CPU mesh + pick data for AIS), use
 [OCCTSwiftTools](https://github.com/SecondMouseAU/OCCTSwiftTools), which wraps this package.

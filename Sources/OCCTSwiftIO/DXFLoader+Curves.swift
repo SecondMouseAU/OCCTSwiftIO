@@ -43,12 +43,22 @@ extension DXFLoader {
     ///
     /// Any other entity is `.notBuilt`: the caller does not ask for one.
     static func trueEdges(of entity: DXF.Entity, tolerance: Double) -> CurveEdges {
+        trueEdges(of: entity, fit: entity.fitted(tolerance: tolerance))
+    }
+
+    /// The edges of `entity` as ``trueEdges(of:tolerance:)`` makes them, given its fit.
+    ///
+    /// The contour path has the fit already. `fit` is an autoclosure because an ellipse needs
+    /// none, and the shapes path has not made one.
+    static func trueEdges(
+        of entity: DXF.Entity, fit: @autoclosure () -> DXF.CurveFit?
+    ) -> CurveEdges {
         switch entity {
         case .ellipse(let center, let major, let ratio, let start, let end, _, _):
             return ellipseEdges(
                 center: center, major: major, ratio: ratio, start: start, end: end)
         case .spline(let spline):
-            return splineEdges(spline, entity: entity, tolerance: tolerance)
+            return splineEdges(spline, fit: fit())
         default:
             return .notBuilt
         }
@@ -98,14 +108,10 @@ extension DXFLoader {
 
     // MARK: Splines
 
-    private static func splineEdges(
-        _ spline: DXF.Spline, entity: DXF.Entity, tolerance: Double
-    ) -> CurveEdges {
+    private static func splineEdges(_ spline: DXF.Spline, fit: DXF.CurveFit?) -> CurveEdges {
         // SwiftDXF's fit is the judge of size and of a line or a circle: it gives no pieces for a
         // spline of no size and `isExact` for one that is a line or a circle.
-        guard let fit = entity.fitted(tolerance: tolerance), !fit.pieces.isEmpty else {
-            return .noSize
-        }
+        guard let fit, !fit.pieces.isEmpty else { return .noSize }
         if fit.isExact, let exact = exactEdge(of: fit.pieces) {
             return .edges([exact])
         }

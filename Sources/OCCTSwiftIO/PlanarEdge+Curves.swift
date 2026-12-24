@@ -83,4 +83,9 @@ extension PlanarEdge {
     static func edge(of curve: Curve3D) -> Shape? {
         Shape.edgeFromCurve(curve)
     }
+
+    /// The edge of `curve` between two of its parameters.
+    static func edge(of curve: Curve3D, from start: Double, to end: Double) -> Shape? {
+        Shape.edgeFromCurve(curve, u1: start, u2: end)
+    }
 }
