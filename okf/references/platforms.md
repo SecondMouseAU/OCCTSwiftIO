@@ -4,7 +4,7 @@ title: Platforms
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO/blob/main/Package.swift
 tags: [platforms, ios, macos, visionos, build, directory-watcher]
 description: The platforms OCCTSwiftIO declares, the ones it builds for, and what DirectoryWatcher has been compiled and run on.
-timestamp: 2026-12-09
+timestamp: 2026-12-24
 ---
 
 # Platforms
@@ -22,6 +22,14 @@ consumer set lives at the Tools floor.
 
 **visionOS is declared and `OCCTSwiftIO` does not build for it.** `OCCT.xcframework`, as OCCTSwift
 4.0.2 ships it (4.0.1 too: the same kernel), holds `ios-arm64`, `ios-arm64-simulator` and `macos-arm64` and no other library.
+
+Built again on 2026-12-24 (Xcode 27.3, a fresh resolve: OCCTSwift 4.1.0, OCCTSwiftPDF 0.4.0) for
+[#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138), with
+`xcodebuild build -scheme OCCTSwiftIO -destination 'generic/platform=<platform>'`: iOS succeeds,
+and visionOS fails as before, with "no library for this platform was found" in `OCCT.xcframework`
+and no other error. So the PDF reader of 0.4.0 is in the iOS build, and this package says nothing
+about it on visionOS: the build stops at OCCT. CI builds and tests on macOS only; neither of these
+builds is a CI job.
 
 ## tvOS is not supported
 

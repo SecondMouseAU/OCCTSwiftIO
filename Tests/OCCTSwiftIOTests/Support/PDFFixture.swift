@@ -64,6 +64,48 @@ struct PDFFixture {
             + "\(b.0) \(b.1) c S"
     }
 
+    /// A number as a content stream writes one: never with an exponent, which PDF has no syntax
+    /// for and which Swift gives a `Double` nearer to zero than 0.0001.
+    static func number(_ value: Double) -> String {
+        abs(value) < 1e-4 ? String(format: "%.17f", value) : "\(value)"
+    }
+
+    /// A whole ellipse of four Bezier curves, one for each quarter from the end of the major axis
+    /// and counter-clockwise: the circle of ``circle(center:radius:)`` scaled to the two semi-axes
+    /// and turned by `rotation` degrees, as a writer draws an ellipse.
+    static func ellipse(
+        center c: (Double, Double), semiMajor a: Double, semiMinor b: Double, rotation: Double
+    ) -> String {
+        let k = 0.5522847498307936
+        let (sine, cosine) = (sin(rotation * .pi / 180), cos(rotation * .pi / 180))
+        func at(_ x: Double, _ y: Double) -> String {
+            number(c.0 + a * x * cosine - b * y * sine) + " "
+                + number(c.1 + a * x * sine + b * y * cosine)
+        }
+        return """
+            \(at(1, 0)) m
+            \(at(1, k)) \(at(k, 1)) \(at(0, 1)) c
+            \(at(-k, 1)) \(at(-1, k)) \(at(-1, 0)) c
+            \(at(-1, -k)) \(at(-k, -1)) \(at(0, -1)) c
+            \(at(k, -1)) \(at(1, -k)) \(at(1, 0)) c S
+            """
+    }
+
+    /// One Bezier curve of a path: its two handles and where it ends.
+    ///
+    /// It starts where the one before it ended.
+    typealias Curve = (
+        first: (Double, Double), second: (Double, Double), end: (Double, Double)
+    )
+
+    /// One open path of Bezier curves end to end, each a `c` operator.
+    static func curves(from start: (Double, Double), _ curves: [Curve]) -> String {
+        let operators = curves.map {
+            "\($0.first.0) \($0.first.1) \($0.second.0) \($0.second.1) \($0.end.0) \($0.end.1) c"
+        }
+        return (["\(start.0) \(start.1) m"] + operators).joined(separator: "\n") + " S"
+    }
+
     static func text(
         _ string: String, _ x: Double, _ y: Double, height: Double = 12, invisible: Bool = false
     ) -> String {
