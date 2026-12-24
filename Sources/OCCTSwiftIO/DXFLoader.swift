@@ -52,7 +52,8 @@ public enum DXFLoader {
     /// Shared by the DXF, DWG and JWW loaders: all three come back as the same `DXF.Drawing`.
     /// `drawing` is expected to have its block references expanded, as `DrawingLoader` reads one
     /// by default and the loaders here do (`shapeReadOptions`): a block left on its reference
-    /// makes no edge. The warnings are
+    /// makes no edge, and what could not be read inside its definition is not warned of. The
+    /// warnings are
     /// `DrawingLoader`'s for such a read, and then a `.noEdges` warning for each type and layer of
     /// entity that was read and has no edges here, and a `.degenerate` or `.notBuilt` one for
     /// each drawable entity, segment or piece that made none, and for each ellipse or spline built

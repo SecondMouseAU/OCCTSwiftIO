@@ -106,7 +106,8 @@ public struct DrawingEdgeSource: Hashable, Sendable {
 - **`piece` says which of the entity's edges this is.** A line, an arc, a circle, an ellipse and
   a spline make one edge, piece 0. A polyline makes one for each segment, and `piece` is the index
   of the segment, which starts at the vertex of that index (a segment of no length makes no edge,
-  so the pieces of a polyline can skip a number). A spline flagged closed whose curve does not
+  so the pieces of a polyline can skip a number; the segment that closes a closed polyline
+  starts at its last vertex). A spline flagged closed whose curve does not
   close is two edges, and piece 1 is the line that closes it. An ellipse or a spline that is in
   the compound as fitted lines and arcs ([below](#ellipses-and-splines)) has one source for each
   fitted piece, numbered along the curve from 0.
@@ -147,8 +148,11 @@ public static func shapes(of drawing: DXF.Drawing) -> ShapeLoadResult
 ```
 
 The drawing is expected to have its block references expanded, which is `DrawingLoader`'s
-default; a block left on its reference makes no edge. The warnings are those `DrawingLoader`
-gives for the drawing itself, and then the shapes path's own.
+default. For one read with `expandBlocks: false`, a block left on its reference makes no edge,
+and the warnings are still worked out as for an expanded read, so what could not be read inside
+a block definition is not warned of: take those from the `DrawingResult` of the read. The
+warnings are otherwise those `DrawingLoader` gives for the drawing itself (not a JWW's or a
+PDF's own, which are on the `DrawingResult` only), and then the shapes path's own.
 
 `DXFLoader.loadContours` has no such record and no line type filter: it chains every entity
 SwiftDXF's contour layer takes, and `DXF.Contour.Options` chooses by layer only, so a dashed

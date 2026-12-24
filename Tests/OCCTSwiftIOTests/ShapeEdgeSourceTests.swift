@@ -28,11 +28,12 @@ struct ShapeEdgeSourceTests {
     }
 
     private static func polyline(
-        _ vertices: [(point: SIMD2<Double>, bulge: Double)], lineType: String? = nil
+        _ vertices: [(point: SIMD2<Double>, bulge: Double)], lineType: String? = nil,
+        closed: Bool = false
     ) -> [String] {
         var groups =
             ["0", "LWPOLYLINE", "8", "0"] + (lineType.map { ["6", $0] } ?? [])
-            + ["90", "\(vertices.count)", "70", "0"]
+            + ["90", "\(vertices.count)", "70", closed ? "1" : "0"]
         for vertex in vertices {
             groups += ["10", "\(vertex.point.x)", "20", "\(vertex.point.y)"]
             groups += ["42", "\(vertex.bulge)"]
@@ -211,6 +212,21 @@ struct ShapeEdgeSourceTests {
             }
         }
         #expect(seen == 3)
+    }
+
+    @Test("the segment that closes a closed polyline starts at its last vertex")
+    func closedPolyline() throws {
+        let entities = Self.polyline(
+            [(SIMD2(0, 0), 0), (SIMD2(50, 0), 0), (SIMD2(50, 50), 0)], closed: true)
+        let result = DXFLoader.shapes(
+            of: try DXF.read(text: Self.text(entities), options: DXFLoader.shapeReadOptions))
+        #expect(result.edgeSources.map(\.piece) == [0, 1, 2])
+        #expect(result.edgeSources.allSatisfy { $0.entityIndex == 0 })
+        let closing = try #require(Self.edges(of: result).last)
+        let ends = Self.ends(of: closing)
+        for corner in [SIMD2(50.0, 50.0), SIMD2(0.0, 0.0)] {
+            #expect(ends.contains { simd_length($0 - corner) < 1e-6 })
+        }
     }
 
     @Test("the vertex of a POINT is in the compound and has no source")

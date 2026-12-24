@@ -40,7 +40,7 @@ extend. The rest of #143 (the OCCTSwiftPDF 0.5.0 floor, a PDF's line types and t
 documentation, and an end-to-end test from a PDF page to its dashed edges) is not in this
 change.
 
-Checked by `ShapeEdgeSourceTests` (8 tests, no file outside the repository). One drawing holds
+Checked by `ShapeEdgeSourceTests` (9 tests, no file outside the repository). One drawing holds
 each entity in a band of x of its own (two lines, an arc, a circle, a polyline of four segments
 with one of no length and one an arc, an ellipse, a spline closed by a line and an open one, a
 line in a block, and a text, a point, a line of no length and a solid fill, which make no edge):
@@ -50,7 +50,7 @@ and the pieces are those listed above. The same holds with the fallback fit forc
 `ShapeLoader` and its dashed edges picked out by `effectiveLineType(ofEntityAt:)`: a line with
 the line type on it, one that takes it from its layer, one in a block, a polyline's two segments
 and a circle, and not the solid line. The whole suite, run serially with OCCTSwiftPDF resolved
-at 0.4.0: 299 tests in 30 suites in `OCCTSwiftIOTests` (the 291 before and these 8) and 20 in 3
+at 0.4.0: 300 tests in 30 suites in `OCCTSwiftIOTests` (the 291 before and these 9) and 20 in 3
 in `MeshIOTests`, all passing.
 
 Tests only: nothing in `Sources` changes.
