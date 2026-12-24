@@ -4,7 +4,7 @@ title: PDF drawings in DrawingLoader
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO/blob/main/Sources/OCCTSwiftIO/Drawing/DrawingLoader%2BPDF.swift
 tags: [pdf, drawing, import]
 description: How DrawingLoader reads a page of a vector PDF, what it refuses, and what to keep in mind when changing it.
-timestamp: 2026-12-23
+timestamp: 2026-12-24
 ---
 
 # PDF drawings
@@ -50,7 +50,11 @@ plus `SHADING` here, which the drawing does not count. The format sniff tests fo
 digit **before** the DXF test, which a small PDF can pass; a header after byte 0 (within 1024) loses
 to the DXF test unless the file is named `.pdf`.
 `ShapeLoader` has no PDF. Test fixtures: `Fixtures/Drawing/bracket.pdf` with `bracket.dxf` (one
-made-up part), and `Support/PDFFixture.swift`.
+made-up part), and `Support/PDFFixture.swift`. `DrawingLoaderPDFEntityTests` holds the entities
+themselves on one `PDFFixture` page: one `.ellipse` for an ellipse of four Bezier curves and ONE
+`.spline` for a smooth path of three, by kind, count, place and the `:FITTED` tag
+([#134](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/134)); it fails when the page is read
+with `page.drawing()`.
 
 `DXFLoader.shapes(of:)` does take the drawing `DrawingLoader` read from a PDF, and
 `SyntheticPairEdgeTests` holds the edges that come out to the edges of the DXF of the same sheet:
