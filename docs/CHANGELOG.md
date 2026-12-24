@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.11.0 (2026-12-24)
 
 One change to `Sources`, and it settles what a PDF reads as on a fresh resolve: the dashed
 circles and arcs that OCCTSwiftPDF 0.7.0 marks are now listed. One result field is new and
