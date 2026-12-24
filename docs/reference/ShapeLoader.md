@@ -157,6 +157,12 @@ let result = DXFLoader.shapes(of: page.drawing)
 // result.edgeSources and result.drawing, as above; a dashed stroke's line type is `PDF_...`
 ```
 
+A dashed line that the PDF draws dash by dash is an edge for each dash, and each names a stroke
+that `DrawingLoader` marked with the line type of the row
+(`Options.recoversPDFDashedLines`, on by default), so the test above calls those edges dashed
+too. `page.recoveredDashedLines` says which entities were marked and not stated
+([Dashed lines drawn as strokes](DrawingLoader.md#dashed-lines-drawn-as-strokes)).
+
 A PDF's line types are in the [DrawingLoader reference](DrawingLoader.md#what-comes-out).
 
 The drawing is expected to have its block references expanded, which is `DrawingLoader`'s

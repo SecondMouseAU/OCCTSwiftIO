@@ -59,12 +59,26 @@ public struct DrawingResult: Sendable {
     /// offered, not applied. Set together with ``inferredScales``; `nil` for a JWW.
     public var inferredScale: Double?
 
+    /// The dashed lines of a PDF that were recovered from short solid strokes, in the order of
+    /// their entities.
+    ///
+    /// Some writers draw each dash of a dashed line as a solid stroke of its own. With
+    /// ``DrawingLoader/Options/recoversPDFDashedLines``, which is on by default, each row of them
+    /// that OCCTSwiftPDF takes for one dashed line is here: `entities` is the range of its
+    /// strokes in `drawing.entities`, `lineType` the name written on each of them in
+    /// `drawing.entityLineTypes`, and `dashes`, `gap` and `measured` what was measured. An entity
+    /// with a `PDF_` line type that is in no range here was stroked with that dash pattern in the
+    /// file; one in a range was stroked solid, and its line type is an inference. Empty for the
+    /// other formats, and for a PDF read with the option off.
+    public var recoveredDashedLines: [PDF.DashedLine]
+
     public init(
         drawing: DXF.Drawing, source: DrawingSource, warnings: [DrawingWarning],
         rebuiltDimensions: [RebuiltDimension] = [],
         unexplainedDimensionValues: [UnexplainedDimensionValue] = [],
         layerGroupScales: [LayerGroupScale] = [],
-        inferredScales: [DXF.DimensionRebuild.ScaleEstimate] = [], inferredScale: Double? = nil
+        inferredScales: [DXF.DimensionRebuild.ScaleEstimate] = [], inferredScale: Double? = nil,
+        recoveredDashedLines: [PDF.DashedLine] = []
     ) {
         self.drawing = drawing
         self.source = source
@@ -74,6 +88,7 @@ public struct DrawingResult: Sendable {
         self.layerGroupScales = layerGroupScales
         self.inferredScales = inferredScales
         self.inferredScale = inferredScale
+        self.recoveredDashedLines = recoveredDashedLines
     }
 }
 

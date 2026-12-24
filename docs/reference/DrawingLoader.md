@@ -48,6 +48,7 @@ at; with `recoversDimensions` the dimensions they keep as loose pieces are recov
 | `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.02 to 2.01 times the read on 14 real DWGs where it recovered nothing (at most 62 ms more), 2.13 times on a DXF that SwiftJWW wrote from the 2120 (not Jw_cad's export) where it recovered 29 dimensions, and more on hand-made drawings of thousands (see [What it costs](#what-it-costs)). A JWW and a PDF ignore it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
 | `dimensionNumbers` | `nil` | How the drawing writes numbers, which the recovery needs to read a comma in a value: `.commaSeparatesThousands` (Jw_cad: `10,439` is 10439), `.commaIsDecimalMark` (`0,125` is 0.125) or `.plain`. `nil` lets the geometry choose. Used only with `recoversDimensions`. |
 | `pdfPage` | `nil` | The page of a PDF to read, from 1. `nil` reads the first page that is not empty ([which page](#which-page)). The other formats ignore it. |
+| `recoversPDFDashedLines` | `true` | Give a dashed line that a PDF draws dash by dash, as short solid strokes, the line type of its pattern on every stroke, and list it in `recoveredDashedLines`. No entity is added, removed or moved. It is an inference with measured false positives; `false` gives the line types as the file has them ([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). The other formats ignore it. |
 
 ## `DrawingResult`
 
@@ -61,12 +62,15 @@ public struct DrawingResult: Sendable {
     public var layerGroupScales: [LayerGroupScale]                      // JWW only
     public var inferredScales: [DXF.DimensionRebuild.ScaleEstimate]    // DXF/DWG with recoversDimensions only
     public var inferredScale: Double?                                  // the one scale, when the groups agree
+    public var recoveredDashedLines: [PDF.DashedLine]                  // PDF only: dashed lines drawn as strokes
 }
 ```
 
-For a DXF and a DWG read with the default options, and for a PDF, all five are empty
-(`inferredScale` is `nil`), and `layerGroupScales` is empty for all three: only a JWW states its
-scales. The initialiser takes the last four as defaulted parameters.
+For a DXF and a DWG read with the default options, and for a PDF, the five before the last are
+empty (`inferredScale` is `nil`), and `layerGroupScales` is empty for all three: only a JWW
+states its scales. `recoveredDashedLines` is a PDF's alone
+([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). The initialiser takes the last
+five as defaulted parameters.
 
 ```swift
 extension DrawingResult {
@@ -247,12 +251,13 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.5.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.6.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
   page drew from one recovered; a `.spline` with no such tag is one Bezier curve of the page. The
-  fitting is OCCTSwiftPDF's to change (its options are not exposed here). `ShapeLoader` has no
+  fitting is OCCTSwiftPDF's to change (its options are not exposed here, but for
+  `recoversPDFDashedLines`). `ShapeLoader` has no
   PDF, so a PDF's curves reach OCCT only through the entities, which `DXFLoader`'s shapes path
   builds as circle, ellipse and B-spline edges.
 - **The recovery is partial.** Measured on nine pairs of a synthetic drawing and its typed DXF
@@ -281,8 +286,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   in millimetres as a DXF's `LTYPE` has it (a dash positive, a gap negative). A PDF has no named
   line types, so the name says what the stroke looks like and not what a standard calls it: a
   hidden line and a centre line are told apart only by their patterns. A text has no line type
-  (`nil`), the phase of a dash pattern is not read, and a dashed line that a writer draws as
-  short solid strokes is `Continuous`, stroke by stroke. **A BRep edge does not carry
+  (`nil`), and the phase of a dash pattern is not read. A dashed line that a writer draws as
+  short solid strokes has a `PDF_` name too, on each stroke, where it is recognised
+  ([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). **A BRep edge does not carry
   it, and its source does**: `ShapeLoader` has no PDF, so for a PDF a caller passes
   `result.drawing` to `DXFLoader.shapes(of:)` to get the edges with their sources, and asks the
   drawing for `effectiveLineType(ofEntityAt:)` of each edge's `edgeSources` entry
@@ -290,6 +296,77 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   [Edge sources](ShapeLoader.md#edge-sources)).
 - A run of text with characters is a `.text`, also text drawn invisibly. Its characters come from
   the PDF's fonts, checked against PDFKit; a character nothing could decode is U+FFFD.
+
+### Dashed lines drawn as strokes
+
+Some writers do not use the PDF dash pattern: the Acrobat printer drivers (Distiller most of all)
+draw each dash of a hidden line or a centre line as a short solid stroke of its own. Read as the
+file has it, every dash is a `Continuous` line a millimetre or two long, and nothing says the row
+is one dashed line.
+
+`DrawingLoader` asks OCCTSwiftPDF (0.6.0) to mark them, unless
+`Options.recoversPDFDashedLines` is `false`:
+
+```swift
+let result = try DrawingLoader.read(from: url)
+for line in result.recoveredDashedLines {
+    line.entities      // the range of its strokes in result.drawing.entities
+    line.lineType      // "PDF_2100_1100", the name on each of them
+    line.dashes        // the length of each stroke, in millimetres on the sheet
+    line.gap           // the gap between two strokes
+    line.start, line.end
+}
+let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashedLines: false))
+```
+
+- **What changes is line types, and nothing else.** Every stroke stays the entity it is, at the
+  index it has, with the identity it has (no `:FITTED`): `entities` and `identities` are the same
+  with the option on and off. Each stroke of a recognised row has the row's name in
+  `drawing.entityLineTypes`, and `drawing.lineTypes` has a record of that name. This is
+  OCCTSwiftPDF's `.marked` mode; its `.merged` mode, which puts one `LINE` in place of the
+  strokes, is not used here, so that an entity is always something the file drew.
+- **A stated line type is told from an inferred one by the list.** A stroke in the `entities`
+  range of a `recoveredDashedLines` entry was drawn solid, and its line type is an inference. An
+  entity with a `PDF_` line type in no such range was stroked with that dash pattern in the file.
+  `recoveredDashedLines` holds OCCTSwiftPDF's `PDF.DashedLine` as it is given.
+- **What is taken for a dashed line** is OCCTSwiftPDF's rule (`PDF.DashRecovery`, with its
+  default bounds): at least three straight solid strokes of one layer, colour and line width,
+  one after another in the file with nothing painted between them, along one line, with equal
+  gaps and lengths that repeat as a line type's do, and with ends that other geometry does not
+  meet. Two strokes are never taken.
+- **The name is the measured pattern, to two significant figures**, in whole micrometres as the
+  stated names are (`PDF_2100_1100` for strokes of 2.117 mm with 1.058 mm between them). The
+  writers that draw dashes this way fit one period of the line type to each segment, so the
+  lengths differ from one line to the next and one sheet can have many names for what its
+  author drew with one line type. The name does not say which line type that was; the number of
+  lengths in a period tells a plain dashed line from a chain line.
+- **The edges of the shapes path follow.** `DXFLoader.shapes(of: result.drawing)` makes one edge
+  for each stroke, as before, and `effectiveLineType(ofEntityAt:)` of an edge's `edgeSources`
+  entry is the marked name ([Edge sources](ShapeLoader.md#edge-sources)).
+
+**It is an inference, and it is wrong in both directions.** OCCTSwiftPDF measured it on 326
+sheets that have a DXF of the same drawing to compare with (its 0.6.0 release notes and its
+experiment page, "Dashed lines drawn as strokes"); none of these figures was measured again here.
+
+- *What it finds.* Entities that read solid where the DXF has a dashed entity fell from 164,889
+  to 46,607: 36,401 lines were recovered from 141,581 strokes.
+- *False positives.* 315 strokes, in 124 of the recovered lines, lie on a solid entity of the
+  DXF. 262 of them are on three sheets whose DXF pairs poorly with the sheet (over half of the
+  entities unmatched before any recovery), 37 are rows the DXF holds as separate short lines,
+  which nothing in the page tells from a dashed line, and 16 are in 7 lines where the two
+  disagree. A caller for whom a short solid line read as dashed is worse than a dash read as
+  solid turns the option off.
+- *What it misses.* The dashes of a circle or an arc are not looked for
+  ([OCCTSwiftPDF#44](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/44)): they stay
+  `Continuous`, and are about 24,800 of the 46,607 left. A dashed line of one or two strokes is
+  not taken, nor one whose dashes have something drawn between them, nor one that other lines
+  cross at its dashes; a dot of no length ends a row.
+- *Where it was tuned.* The bounds were chosen on one family of sheets from one drawing
+  application, and two writers in that corpus draw dashes as strokes. How it does on other
+  writers' pages is not measured.
+- *On this repository's own fixtures* it takes nothing: `bracket.pdf` and the nine PDFs of
+  `Fixtures/Pairs` have no line recovered (`DrawingLoaderPDFDashedLineTests` holds that), and
+  their suites pass unchanged.
 - Each optional content group is a layer of its own, and content in no group is on layer `0`. A
   group's layer is its name, unless that is in use (names are compared as a DXF compares them, not
   by case): then it is numbered, `<name>_2`, `<name>_3`, so two groups of one name are two layers
@@ -347,7 +424,9 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0, the floor, is the same as 0.4.0.
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, the floor, and the
+marking of dashed lines that is now on, are not in this table: what that pass adds to a read was
+not timed.**
 
 | OCCTSwiftPDF | Processor time, 590 files | Against 0.3.0 | The 452 read | The 138 refused |
 |---|---:|---:|---:|---:|
@@ -394,8 +473,9 @@ last two columns are the median of the three passes that timed each file.
   chords 7 % (`planChordSplines`). The arcs' own search (`arcPlan`), which was 56 % of the read on
   0.3.0, is 20 %. So the added time is OCCTSwiftPDF's typed recovery, and what would shorten it
   is there ([OCCTSwiftPDF#30](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/30)), not in
-  this package: `DrawingLoader` calls `fittedDrawing()` with its defaults and passes no option
-  that would turn a recovery off.
+  this package: `DrawingLoader` calls `fittedDrawing()` with its defaults for these recoveries
+  and passes no option that would turn one of them off (`recoversPDFDashedLines` turns off the
+  marking of dashed lines only, which came later and is not in these figures).
 - **What was timed.** `DrawingLoader.read(from:)` once for each file, in order, in one process:
   the processor time (user and system, `getrusage`) of each read, and of the whole process
   (`/usr/bin/time`). One pass of each version made a round, with the order of the versions turned

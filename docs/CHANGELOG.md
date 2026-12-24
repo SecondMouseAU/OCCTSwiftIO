@@ -4,6 +4,66 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+One change to `Sources`, and it changes what a PDF reads as: a dashed line that a PDF draws dash
+by dash is marked dashed, by default. One option and one result field are new, both additive.
+
+**A dashed line that a PDF draws as short solid strokes has the dashed line type on every stroke.**
+Some writers (the Acrobat printer drivers, Distiller most of all) do not use the PDF dash
+pattern: each dash of a hidden line is a short solid stroke of its own, which read as
+`Continuous`, so the hidden lines of such a sheet were told from the visible ones by nothing.
+`DrawingLoader` now asks OCCTSwiftPDF 0.6.0 to recognise a row of such strokes and mark it
+(`PDF.ArcFitting.dashedLines`, mode `.marked`).
+
+- **What a caller sees differently.** For a PDF with such rows, the strokes of a recognised row
+  have a `PDF_` name in `drawing.entityLineTypes` where they had `Continuous`, and
+  `drawing.lineTypes` has a record for each such name, so it is longer. **Nothing else moves**:
+  the entities, their order, their count and their identities are those of v2.9.0, since
+  `.marked` keeps every stroke as the entity it is (`.merged`, which puts one `LINE` in place of
+  the strokes, is not used). The edges `DXFLoader.shapes(of:)` makes of the drawing are the same
+  edges, and `effectiveLineType(ofEntityAt:)` of an edge's `edgeSources` entry is the marked
+  name. A caller who filters by line type (drops what is not `Continuous`, or picks hidden lines
+  out) gets more dashed entities than before. A PDF with no such row, a DXF, a DWG and a JWW
+  read as they did.
+- **New, additive: `DrawingResult.recoveredDashedLines`** (`[PDF.DashedLine]`, OCCTSwiftPDF's
+  report as given): each recovered line with the range of its strokes in `drawing.entities`, its
+  line type, its ends, the length of each dash and the gap. A `PDF_` line type on an entity in
+  one of those ranges is an inference; on any other entity it is the dash pattern the file
+  states. Empty for the other formats.
+- **New, additive: `DrawingLoader.Options.recoversPDFDashedLines`**, `true` by default. `false`
+  gives the line types as the file has them, which is what v2.9.0 read (OCCTSwiftPDF checked
+  that 0.6.0 with the recovery off gives the geometry of 0.5.0 over 953 files). It is a `Bool`
+  and not OCCTSwiftPDF's `PDF.DashRecovery`, so that `.merged` and the bounds of the search are
+  not part of this package's surface. It is the last parameter of `Options.init`, with a
+  default, so a call that compiled still does.
+- **It is an inference, and it is on by default by decision**, where OCCTSwiftPDF leaves it off.
+  Measured by OCCTSwiftPDF on 326 sheets that have a DXF of the same drawing, and not measured
+  again here: entities that read solid where the DXF has a dashed one fell from 164,889 to
+  46,607 (36,401 lines recovered from 141,581 strokes). **False positives:** 315 strokes, in 124
+  of the recovered lines, lie on a solid entity of the DXF; 262 of them are on three sheets
+  whose DXF pairs poorly with the sheet, 37 are rows the DXF holds as separate short lines, and
+  16 are in 7 lines where the two disagree. **Not recovered:** the dashes of a circle or an arc
+  ([OCCTSwiftPDF#44](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/44), about 24,800 of
+  the 46,607 left), a dashed line of one or two strokes, and one that other lines cross at its
+  dashes. **Tuned on one family of sheets** from one drawing application; how it does on other
+  writers' pages is not measured.
+- **The name is the measured pattern to two significant figures** (`PDF_2100_1100`). These
+  writers fit one period of a line type to each segment, so one sheet can have many names for
+  one line type of its author's; the name does not say which line type it was.
+- **Floor: OCCTSwiftPDF 0.6.0** (was 0.5.0), for `PDF.ArcFitting.dashedLines` and
+  `PDF.FittedDrawing.dashedLines`.
+- **Tests:** `DrawingLoaderPDFDashedLineTests`, on hand-made pages: a row of eight strokes is
+  marked, listed and has the entities and identities of a read with the option off; two strokes
+  and eight with unequal gaps stay `Continuous`; the option off gives `Continuous`; and each
+  edge of the row names an entity with the marked line type. No PDF of the existing fixtures has
+  a line recovered, which the suite holds too, and the existing suites pass unchanged.
+- **Not measured:** what the pass adds to the time of a read (the figures in the reference's
+  "What a read costs" are of 0.5.0 and earlier), and the recovery on real drawings through this
+  package.
+  The rules are in
+  [the DrawingLoader reference](reference/DrawingLoader.md#dashed-lines-drawn-as-strokes).
+
 ## v2.9.0 (2026-12-24)
 
 Three changes to `Sources`: a face bounded by an ellipse or a spline has that curve as its edge
