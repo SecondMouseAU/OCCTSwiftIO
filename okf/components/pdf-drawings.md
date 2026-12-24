@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.4.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.5.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing().drawing` with its default fitting, which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
 `.arc`, an ellipse or an elliptical arc is an `.ellipse`, a chain of smooth Bezier curves is one
@@ -26,6 +26,18 @@ and its limits are OCCTSwiftPDF's (its 0.4.0 release notes, and the shares measu
 `Fixtures/Pairs/README.md`): a short Bezier curve of an ellipse or a spline can pass for an arc, a
 run can come back in several pieces, and a chord writer's curves are in part still chords. The
 options are OCCTSwiftPDF's to change, not passed on from here.
+Line types (OCCTSwiftPDF 0.5.0, which is why the floor is 0.5.0): the drawing comes with
+`entityLineTypes`, index for index with `entities`, and `lineTypes` records, and
+`DrawingLoader` passes both on as read. A solid stroke is `PDF.continuousLineType`
+(`Continuous`), a dashed one the name `PDF.lineTypeName(ofDash:)` makes of its pattern (`PDF_`
+and the lengths of one period in micrometres on the sheet, `PDF_1058_706`), and a text has none.
+Nothing here names, maps or scales a line type; whether `PDF_1058_706` is a hidden line is the
+caller's to decide. `DrawingLoaderPDFLineTypeTests` holds this on one `PDFFixture` page with a
+solid and a dashed line and circle (`PDFFixture.dashed`), and fails when the dash is taken off
+the page. **The edges do not carry it**: `DXFLoader.shapes(of:)` makes an edge of each entity
+and keeps no line type, for a drawing of any format, and where an edge would hold one is a
+design decision that is open
+([#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)).
 Page: `Options.pdfPage`, else the first whose `PDF.Page.kind` is not `.empty`, else the first with
 an image, else page 1. `pdfPage: N` is one `PDF.read(contentsOf:pages: [N])`, which gives the page
 and `pageCount` and interprets no other page (a number outside the file gives no page, so
@@ -63,13 +75,16 @@ one of chords, compared by OCCT's curve type and by centre, radius, semi-axes an
 sheet (`Support/PairEdge.swift`, `Support/PairFixture.swift`). What each pair holds, the
 registration and the measured shares are in `Fixtures/Pairs/README.md`. Its floors are what
 OCCTSwiftPDF 0.4.0's recovery of ellipses and of one spline for each smooth run reaches, which
-is why the floor in `Package.swift` is 0.4.0 (on 0.3.0 the suite failed with 24 issues): change a
+is why the floor in `Package.swift` was 0.4.0 before it was 0.5.0 (on 0.3.0 the suite failed
+with 24 issues): change a
 floor of the suite only with a measurement, and write the new share in that README. The truth is
 the DXF, so a fault in it reads as a fault of the PDF path: two of the drawings were regenerated
 for [#141](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/141) because their DXF held
 circles and circular arcs as `SPLINE`, which had shown as eight whole circles the PDFs had and
 the DXFs had not and as low spline shares (0.16 to 0.66 over the pairs, now 0.25 to 0.80). One
-such circle is left, in the right place (three arcs of the DXF that make one circle, one of them
-a hidden arc the page draws dashed, which the read joins with the solid ones:
-[OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)), and the
-suite now allows no other and no `.degenerate` or `.notBuilt` warning for any file.
+such circle was left on OCCTSwiftPDF 0.4.0 (three arcs of the DXF that make one circle, one of
+them a hidden arc the page draws dashed, which the read joined with the solid ones:
+[OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)). 0.5.0 joins arcs of
+one circle only where they are stroked alike, so that circle is a solid arc and a dashed one,
+and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for every pair) and no
+`.degenerate` or `.notBuilt` warning for any file.

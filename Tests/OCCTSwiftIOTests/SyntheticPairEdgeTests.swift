@@ -37,6 +37,10 @@ struct SyntheticPairEdgeTests {
         let splines: Int?
         /// The whole circles the PDF has and the DXF has not: each an outline the DXF holds as
         /// several arcs of one circle, which between them cover the whole turn.
+        ///
+        /// No pair has one. OCCTSwiftPDF 0.4.0 gave one for the CoreGraphics PDF of
+        /// `lofted-freeform`, where it joined a dashed arc with two solid ones; 0.5.0 joins arcs
+        /// of one circle only where they are stroked alike.
         var extraCircles = 0
 
         var testDescription: String { pair.testDescription }
@@ -64,9 +68,9 @@ struct SyntheticPairEdgeTests {
     /// The widest stretch, in degrees, that the DXF's arcs may leave bare of a whole circle the PDF
     /// has and the DXF has not.
     ///
-    /// The arcs of the one such circle meet end to end, and the widest measured is 0.0000
-    /// degrees. A hundredth of a degree is 0.004 mm on that circle, of radius 22,
-    /// under a tenth of the place tolerance.
+    /// No pair has such a circle now. The arcs of the one there was (OCCTSwiftPDF 0.4.0) met end
+    /// to end, and the widest stretch measured was 0.0000 degrees. A hundredth of a degree is
+    /// 0.004 mm on that circle, of radius 22, under a tenth of the place tolerance.
     static let widestGap = 0.01
 
     /// The pairs, with their floors and limits.
@@ -108,8 +112,7 @@ struct SyntheticPairEdgeTests {
             pair: PairFixture(drawing: "lofted-freeform-first-std-plain", producer: "coregraphics"),
             chords: false,
             dxf: [.line: 34, .circle: 2, .arc: 6, .ellipticalArc: 6, .spline: 10],
-            floors: [.arc: 0.97, .ellipticalArc: 0.73, .spline: 0.78], curved: 0.99, splines: 20,
-            extraCircles: 1),
+            floors: [.arc: 0.97, .ellipticalArc: 0.73, .spline: 0.78], curved: 0.99, splines: 20),
         Case(
             pair: PairFixture(
                 drawing: "lofted-freeform-first-std-plain", producer: "occtswift-0.01"),
@@ -202,8 +205,9 @@ struct SyntheticPairEdgeTests {
                 #expect(taken.insert(index).inserted, "one edge of the PDF for two of the DXF")
             }
         }
-        // What the PDF has whole beyond those: no ellipse, and the circles the case names, each
-        // of which the DXF holds as arcs of that circle that cover the whole turn between them.
+        // What the PDF has whole beyond those: no ellipse, and the circles the case names (none
+        // today), each of which the DXF holds as arcs of that circle that cover the whole turn
+        // between them.
         #expect(pdf.count(.ellipse) == dxf.count(.ellipse))
         #expect(pdf.count(.circle) == dxf.count(.circle) + item.extraCircles)
         let extra = pdf.edges.indices.filter {

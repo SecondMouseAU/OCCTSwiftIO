@@ -6,7 +6,52 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-Tests only: nothing in `Sources` changes.
+Tests, documents and one dependency floor: nothing in `Sources` changes.
+
+**OCCTSwiftPDF's floor is 0.5.0, and a PDF's entities come with their line types (#143, the entities only).**
+`Package.swift` asks `from: "0.5.0"` (it was `from: "0.4.0"`). With
+[OCCTSwiftPDF 0.5.0](https://github.com/SecondMouseAU/OCCTSwiftPDF/releases/tag/v0.5.0) the
+drawing `DrawingLoader` gives for a PDF has `entityLineTypes`, index for index with `entities`,
+and `lineTypes` records, where on 0.4.0 both were empty. A solid stroke is `Continuous`
+(`PDF.continuousLineType`); a dashed one has the name `PDF.lineTypeName(ofDash:)` makes of its
+pattern, `PDF_` and the lengths of one period, drawn then skipped, in whole micrometres on the
+sheet (`PDF_1058_706` draws 1.058 mm and skips 0.706 mm); a text has none. `lineTypes` holds
+`Continuous` and one record for each dashed name in use, with the pattern in millimetres (a dash
+positive, a gap negative). `DrawingLoader` passes both on as read: no signature changes, no enum
+gains a case, and nothing here names or maps a line type. What a caller sees change is that
+`drawing.lineTypeName(ofEntityAt:)` and `drawing.effectiveLineType(ofEntityAt:)` now answer for
+a PDF.
+
+**BRep edges do not carry a line type.** The shapes path builds an edge of each entity and keeps
+no line type, for a drawing of any format, so the edges of a PDF's drawing do not say which of
+them were dashed. That half of
+[#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143) is open: where an edge would
+hold a line type is a design decision that has not been made.
+
+`DrawingLoaderPDFLineTypeTests` (3 tests) reads one hand-made page through `DrawingLoader`: a
+line and a circle of four Bezier curves stroked solid, a line and a circle stroked `[3 2] 0 d`,
+and a text. It asks for `Continuous` on the solid two, `PDF_1058_706` on the dashed two and no
+line type on the text; for the records `Continuous` and `PDF_1058_706`, in that order, the
+second with the pattern 1.058 and -0.706 and a period of 1.764 mm; and, of the same page with no
+dash, for `Continuous` on every stroke and one record. `PDFFixture` gains
+`dashed(_:on:off:)`; no file is added. With the dash operator taken out of `dashed` two of the
+three tests fail (three expectations: the names on the entities, the list of records and the
+dashed record), and the page with no dash still passes.
+
+**No PDF of the pairs has a whole circle its DXF has not ([OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)).**
+OCCTSwiftPDF 0.5.0 joins arcs of one circle only where they are stroked alike. On
+`lofted-freeform` from CoreGraphics, the circle of radius 22 that 0.4.0 gave whole, with a hidden
+arc the page draws dashed joined to two solid ones, is two arcs: the solid ones as one arc of
+312.35 degrees (`Continuous`) and the dashed one of 47.66 degrees (`PDF_3000_2000`). That PDF's
+edges are 34 lines, 2 circles, 10 arcs, 3 elliptical arcs and 16 splines (3 circles and 8 arcs
+on 0.4.0), and the chord PDF of the same drawing has 3 arcs (2 on 0.4.0); the edge counts of the
+other seven PDFs and every share in `Fixtures/Pairs/README.md` measure as they did, to the three
+places written there. `SyntheticPairEdgeTests` allowed that pair one circle beyond its DXF's
+(`extraCircles: 1`); the allowance is removed, so every pair is held to none, and the suite
+passes with no other change (7 tests, 59 cases).
+
+**What was checked.** Run serially on a fresh resolve (OCCTSwiftPDF 0.5.0, OCCTSwift 4.1.0,
+SwiftDXF 0.7.1), `OCCTSwiftIOTests` is 294 tests in 30 suites and passes.
 
 **The entities a PDF gives are tested as entities (#134).** `SyntheticPairEdgeTests` holds a PDF's
 BRep edges to its DXF's, so a change that still gave edges in the right places could pass it.
@@ -77,7 +122,8 @@ gains a floor of 0.73 for its elliptical arcs; and the spline limits of the two 
 are 53 and 20 (55 and 21). The suite is still 7 tests and 59 cases.
 
 **iOS builds against OCCTSwiftPDF 0.4.0; visionOS does not, for want of a kernel library (#138, #139).**
-`okf/references/platforms.md` records both builds.
+`okf/references/platforms.md` records both builds. The iOS build was run again on OCCTSwiftPDF
+0.5.0, the floor now, and succeeds; visionOS was not built again.
 
 ## v2.8.0 (2026-12-23)
 
