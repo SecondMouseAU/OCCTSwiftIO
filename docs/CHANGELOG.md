@@ -69,7 +69,9 @@ floor and passes the report on.
   and radius and not in `recoveredDashedLines`; six dashes part of the way round are listed as
   an arc from 30 to 200 degrees; three dashes stay `Continuous` and four are taken; the option
   off gives `Continuous` and both lists empty; a straight row is listed as a line and not as an
-  arc. No PDF of the existing fixtures has a circle or an arc recovered, which the suite holds
+  arc; a page with a dashed row and a dashed circle has each in its own list, no entity in
+  both, and every name the file does not state on an entity of one list. A straight row that
+  is a piece of an arc is not built by any test here. No PDF of the existing fixtures has a circle or an arc recovered, which the suite holds
   too, and the existing suites pass unchanged on 0.7.0.
 - **Not measured:** what the pass adds to the time of a read (the figures in the reference's
   "What a read costs" are of 0.5.0 and earlier; neither 0.6.0 nor 0.7.0 was timed), and the

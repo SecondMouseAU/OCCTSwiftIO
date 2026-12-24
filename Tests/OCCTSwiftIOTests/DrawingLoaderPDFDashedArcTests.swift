@@ -201,4 +201,31 @@ struct DrawingLoaderPDFDashedArcTests {
         #expect(result.recoveredDashedLines.count == 1)
         #expect(result.recoveredDashedArcs.isEmpty)
     }
+
+    @Test("a dashed line and a dashed circle on one page are each in their own list")
+    func both() throws {
+        let content = [DrawingLoaderPDFDashedLineTests.strokes(8), Self.strokes(12)]
+            .joined(separator: "\n")
+        let result = try DrawingLoaderPDFTests.read(DrawingLoaderPDFDashedLineTests.page(content))
+        let drawing = result.drawing
+        try #require(result.recoveredDashedLines.count == 1)
+        try #require(result.recoveredDashedArcs.count == 1)
+        let line = result.recoveredDashedLines[0].entities
+        let arc = result.recoveredDashedArcs[0].entities
+        #expect(line.count == 8)
+        #expect(arc.count == 12)
+        // No entity is in both, the arc's are the strokes of the circle and no others, and a
+        // name the file does not state is on an entity of one list or the other.
+        for index in drawing.entities.indices {
+            #expect(!(line.contains(index) && arc.contains(index)))
+            #expect(arc.contains(index) == Self.isOnCircle(drawing.entities[index]))
+            let name = drawing.lineTypeName(ofEntityAt: index)
+            let isStated = name == PDF.continuousLineType || name == Self.statedName
+            #expect((line.contains(index) || arc.contains(index)) == !isStated)
+        }
+        // Each list is what the page with its row alone gives, where the row comes first.
+        let alone = try DrawingLoaderPDFTests.read(
+            DrawingLoaderPDFDashedLineTests.page(DrawingLoaderPDFDashedLineTests.strokes(8)))
+        #expect(result.recoveredDashedLines == alone.recoveredDashedLines)
+    }
 }
