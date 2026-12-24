@@ -4,6 +4,95 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (doc comments only), and no change to the API. The
+OCCTSwiftPDF floor moves to 0.8.0, which changes what a PDF with dashes drawn as strokes reads
+as on a kept `Package.resolved`.
+
+**A stroke of no length beside the dashes of a PDF's line, circle or arc is part of the dashed
+entity.** A writer that draws its dashes one by one also draws a move and a line to one point
+where a dash is cut to nothing and where the dashed entity ends. OCCTSwiftPDF 0.7.0 ended the
+row there and left each such stroke `Continuous` beside the recovered line or arc. OCCTSwiftPDF
+0.8.0 takes a stroke of no length that follows a row into the row
+(`PDF.DashRecovery.zeroLengthStrokes`, on by default within the mode `DrawingLoader` asks for,
+and not set here;
+[OCCTSwiftPDF#50](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/50)). v2.11.0 requires
+OCCTSwiftPDF `from: "0.7.0"`, so a fresh resolve of v2.11.0 already takes 0.8.0, and its
+documents describe the read of 0.7.0. This raises the floor and says what is read.
+
+- **What a caller on v2.11.0 sees differently.** With v2.11.0 resolved to 0.8.0 (a fresh
+  resolve): nothing. With v2.11.0 resolved to OCCTSwiftPDF 0.7.0 (a kept `Package.resolved`),
+  for a PDF with such strokes and with `Options.recoversPDFDashedLines` on, which is the
+  default:
+  - a stroke of no length that follows a row of dashes has the row's `PDF_` line type in
+    `drawing.entityLineTypes` where it had `Continuous`, and is in the `entities` range of the
+    row's entry in `recoveredDashedLines` or `recoveredDashedArcs`, so the range is longer;
+  - the entry's `end` can lie on that point, past the last dash, and its `length` and an
+    arc's `sweepDeg` with it. For an arc that end is `endDeg`, or `startDeg` where the arc was
+    drawn clockwise, since the two angles are given counter-clockwise. A point on the row's
+    start ends the row and moves no end;
+  - the entry's `strokes` can be longer than its `dashes`: a point on the end of the last
+    dash, or one that ends the entity, is a stroke and no dash. A point one gap ahead of the
+    last dash is a dash of length 0;
+  - a line type name can carry a `0` (`PDF_2100_1100_0_1100`), with a dash of no length in its
+    record in `drawing.lineTypes`, which a DXF's `LTYPE` reads as a dot;
+  - two dashes and a point exactly one gap past them are a dashed line, where two strokes
+    were none. A point starts no row, and a line still needs two strokes with length (a
+    circle or arc four dashes with length);
+  - some strokes with length are newly dashed and a few have another `PDF_` name (upstream's
+    counts are below). None loses a line type.
+
+  The entities, their order, their count and their identities do not move, as before: the
+  point is still the `.line` of no length the file drew (`.merged` is still not used). A PDF
+  with no such stroke, a PDF read with the option off, a DXF, a DWG and a JWW read as they
+  did.
+- **The edges of the shapes path do not change.** `DXFLoader.shapes(of:)` makes no edge of a
+  `LINE` whose two ends are one point and counts it in a `.degenerate` warning; it did so when
+  the stroke read `Continuous`, and it does now. The same edges, edge sources and warnings come
+  out with the option on and off. What is new is that an entry's `entities` range can name an
+  entity that has no edge.
+- **No option is added.** `zeroLengthStrokes` is left at OCCTSwiftPDF's default and is not
+  exposed, as `DashRecovery.arcs` and the bounds are not: it is part of the one inference
+  `recoversPDFDashedLines` turns on and off. A caller who needs 0.7.0's read reads the page
+  with OCCTSwiftPDF (`DashRecovery(mode: .marked, zeroLengthStrokes: false)`).
+- **It is an inference, with limits.** Measured by OCCTSwiftPDF on 326 sheets that have a DXF
+  of the same drawing (its 0.8.0 release notes), and not measured again here: those sheets
+  have 4,314 strokes of no length, in 183 of them. With `.marked`, 1,281 are taken, 1,269 of
+  them with a dashed entity of the DXF at the point; entities that read solid where the DXF
+  has a dashed one fell from 29,188 to 28,923; 314 strokes with length are newly dashed and 6
+  change name; circles and arcs from dashes rose from 2,230 to 2,240, and the ten new ones
+  each match one of the DXF. 3,033 strokes of no length stay `Continuous`, 139 of them left by
+  the typed read beside a fitted arc or curve and not drawn by the file
+  ([OCCTSwiftPDF#56](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/56)). One new row of
+  two strokes reads dashed on a solid line of the DXF, on a sheet whose DXF pairs poorly. A
+  recovered arc's end is nearer the DXF's for 359 arcs and further for 11, four of them by
+  more than 0.5 mm
+  ([OCCTSwiftPDF#59](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/59)). **One family
+  of sheets, and in effect one writer:** 1,206 of the 1,281 strokes taken are Acrobat
+  Distiller's, and no other writer that draws dashes as strokes was measured.
+- **Floor: OCCTSwiftPDF 0.8.0** (was 0.7.0). It adds no name this package calls: the package
+  compiles on 0.7.0, and the floor is raised so that what is documented and tested is what is
+  resolved.
+- **Tests:** `DrawingLoaderPDFDashedPointTests`, on hand-made pages, eight tests. After a row
+  of eight dashes, a point one gap past the last has the row's line type, is the last entity
+  of the entry's range and a dash of length 0, and the entry ends on it; a point on the end of
+  the last dash is marked and in the range, with nine strokes and eight dashes; a point half a
+  gap past is marked and is where the entry ends; two dashes and a point a gap past are a
+  dashed line, and a point drawn a gap before a row is not in it; dashes and points in turn
+  are `PDF_2100_1100_0_1100`, with a 0 in the record; a point a gap past six dashes of an arc
+  is in the arc's range, which ends on it at 210 degrees; with the option off everything is
+  `Continuous` and both lists are empty; and the shapes path makes ten edges of the page with
+  the row and a point, none of them of the point, with one `.degenerate` warning for one
+  `LINE`, the same with the option on and off. With OCCTSwiftPDF pinned to 0.7.0 seven of the
+  eight fail (28 expectations) and the option-off test passes; in the edge test only the
+  point's line type fails there, so the edges and warnings are 0.7.0's. The existing suites
+  pass unchanged on 0.8.0.
+- **Not measured:** the recovery on real drawings through this package (no real drawing was
+  read through `DrawingLoader` with this on), and what the pass adds to the time of a read.
+  The rules are in
+  [the DrawingLoader reference](reference/DrawingLoader.md#dashed-lines-drawn-as-strokes).
+
 ## v2.11.0 (2026-12-24)
 
 One change to `Sources`, and it settles what a PDF reads as on a fresh resolve: the dashed

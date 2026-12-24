@@ -137,7 +137,7 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.7.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.8.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. The recovery is partial (see the reference). Each stroked entity has a line
@@ -147,7 +147,9 @@ stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1
 circle or arc drawn dash by dash is marked dashed**: some writers (the Acrobat printer drivers
 most of all) draw each dash of a hidden line as a short solid stroke of its own, and a row of
 them that OCCTSwiftPDF takes for one dashed line, circle or arc keeps every stroke as its own
-entity and has the `PDF_` name of the measured pattern on each. `result.recoveredDashedLines`
+entity and has the `PDF_` name of the measured pattern on each, and so has a stroke of no
+length that follows the row, which such a writer draws where the dashed entity ends.
+`result.recoveredDashedLines`
 lists each such line and `result.recoveredDashedArcs` each such circle or arc (with its centre
 and radius), so a line type the file states is told from one inferred: read both.
 `Options(recoversPDFDashedLines: false)` gives the line types as the file has them, for lines,
