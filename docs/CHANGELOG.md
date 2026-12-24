@@ -33,7 +33,8 @@ pattern: each dash of a hidden line is a short solid stroke of its own, which re
   states. Empty for the other formats.
 - **New, additive: `DrawingLoader.Options.recoversPDFDashedLines`**, `true` by default. `false`
   gives the line types as the file has them, which is what v2.9.0 read (OCCTSwiftPDF checked
-  that 0.6.0 with the recovery off gives the geometry of 0.5.0 over 953 files). It is a `Bool`
+  that 0.6.0 with the recovery off gives the fitted read of 0.5.0 over its 326 paired drawings,
+  and the unfitted read over 953 files, which is not the read used here). It is a `Bool`
   and not OCCTSwiftPDF's `PDF.DashRecovery`, so that `.merged` and the bounds of the search are
   not part of this package's surface. It is the last parameter of `Options.init`, with a
   default, so a call that compiled still does.

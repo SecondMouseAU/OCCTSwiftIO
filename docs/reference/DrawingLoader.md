@@ -70,7 +70,7 @@ For a DXF and a DWG read with the default options, and for a PDF, the five befor
 empty (`inferredScale` is `nil`), and `layerGroupScales` is empty for all three: only a JWW
 states its scales. `recoveredDashedLines` is a PDF's alone
 ([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). The initialiser takes the last
-five as defaulted parameters.
+six as defaulted parameters.
 
 ```swift
 extension DrawingResult {
