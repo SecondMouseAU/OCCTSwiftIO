@@ -61,10 +61,11 @@ public struct ShapeLoadResult: @unchecked Sendable {
   gives no edge, so is not in the compound: text, dimensions, hatches, leaders, tolerance frames,
   solid fills, wipeouts and 3D faces. Drawable geometry that makes none is `.degenerate` (no size:
   a zero-length line, a zero-radius circle, a polyline with no vertices, an ellipse with no axis or
-  sweep, a spline of one point) or `.notBuilt` (OCCT would not build it). `.notBuilt` also counts an
-  ellipse or a spline whose own curve OCCT would not build, which is in the compound as lines and
-  arcs fitted to it (see [Ellipses and splines](#ellipses-and-splines)). `DrawingLoader` gives none
-  of the three; it returns the entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
+  sweep, a spline of one point) or `.notBuilt` (OCCT would not build it), and is not in the
+  compound. An ellipse or a spline whose own curve OCCT would not build is in the compound as lines
+  and arcs fitted to it, and is `.fitted` (see [Ellipses and splines](#ellipses-and-splines);
+  it was `.notBuilt` until [#135](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/135)).
+  `DrawingLoader` gives none of the four; it returns the entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
   the JWW warnings (a layer group with no scale, groups at different scales, dimension values no
   rebuilt dimension explains, strings that are not all CP932; see [DrawingLoader](DrawingLoader.md#jww),
   [#67](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/67)).
@@ -101,7 +102,7 @@ fitted to it. The edges lie in the `Z = 0` plane, as every edge of this path doe
   gives).
 - **Where OCCT will not build the curve** (or builds one that is not what SwiftDXF evaluates), the
   entity is lines and circular arcs fitted within one ten-thousandth of the drawing's diagonal, in
-  the drawing's own units, as it was from #75 to this change, and a `.notBuilt` warning counts it:
+  the drawing's own units, as it was from #75 to this change, and a `.fitted` warning counts it:
   `N SPLINE entities on layer L could not be built by OCCT as the curve itself, so they are in the
   compound as lines and arcs fitted to them`. The count is of entities; nothing is approximated
   without one. An ellipse or a spline with no size is `.degenerate`, as before.

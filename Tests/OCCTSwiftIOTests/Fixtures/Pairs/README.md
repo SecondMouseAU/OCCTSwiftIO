@@ -110,8 +110,8 @@ two of those 18 places on one edge is not seen, and neither is an edge that lies
 taken out of each PDF the test failed on four pairs, for an edge of 0.57 mm and more, and passed
 on five. What the shares measure is the type.
 
-No PDF draws something that is no edge: the shapes path gives no `.degenerate` and no `.notBuilt`
-warning for any file, and the test expects none. (Before #141 the chord PDF of `lofted-freeform`
+No PDF draws something that is no edge or is built as a fit: the shapes path gives no
+`.degenerate`, no `.notBuilt` and no `.fitted` warning for any file, and the test expects none. (Before #141 the chord PDF of `lofted-freeform`
 repeated a point 19 times, and its 19 chords of no length were expected by number.)
 
 No PDF has a whole circle or a whole ellipse its DXF has not: `extraCircles` is 0 for every pair,

@@ -87,7 +87,7 @@ them a hidden arc the page draws dashed, which the read joined with the solid on
 [OCCTSwiftPDF#36](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/36)). 0.5.0 joins arcs of
 one circle only where they are stroked alike, so that circle is a solid arc and a dashed one,
 and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for every pair) and no
-`.degenerate` or `.notBuilt` warning for any file.
+`.degenerate`, `.notBuilt` or `.fitted` warning for any file.
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0

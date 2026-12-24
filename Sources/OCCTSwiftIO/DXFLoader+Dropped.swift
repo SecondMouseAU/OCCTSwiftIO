@@ -2,16 +2,17 @@
 // OCCTSwiftIO
 //
 // What the shapes path could not make an edge of, though it is a drawable entity: geometry with no
-// size, and geometry OCCT or the curve fit would not turn into an edge, and the ellipses and
-// splines built as fitted lines and arcs because OCCT would not build the curve itself. Counted as
-// the loader goes, so that nothing it drops or approximates is dropped or approximated without a
-// word.
+// size (`.degenerate`), and geometry OCCT or the curve fit would not turn into an edge
+// (`.notBuilt`), and the ellipses and splines built as fitted lines and arcs because OCCT would not
+// build the curve itself (`.fitted`). Counted as the loader goes, so that nothing it drops or
+// approximates is dropped or approximated without a word.
 
 import SwiftDXF
 
 extension DXFLoader {
 
-    /// The drawable geometry the shapes path made no edge of, counted by cause, type and layer.
+    /// The drawable geometry the shapes path made no edge of, or made a fit of, counted by cause,
+    /// type and layer.
     struct DroppedTally {
 
         /// Why no edge was made, or why the edges are not the curve's own.
@@ -20,12 +21,13 @@ extension DXFLoader {
 
             /// `.degenerate` when the drawing's own numbers give it no size, which includes a fit
             /// that gives no pieces (SwiftDXF returns none for degenerate input); `.notBuilt` when
-            /// they have a size and OCCT would not make an edge of them, or would not build an
-            /// ellipse's or a spline's curve, so that it is fitted lines and arcs.
+            /// they have a size and OCCT would not make an edge of them; `.fitted` when OCCT would
+            /// not build an ellipse's or a spline's curve, so that it is fitted lines and arcs.
             var kind: DrawingWarning.Kind {
                 switch self {
                 case .noLength, .noRadius, .noVertices, .noSize, .noFit: return .degenerate
-                case .notBuilt, .fitted: return .notBuilt
+                case .notBuilt: return .notBuilt
+                case .fitted: return .fitted
                 }
             }
 

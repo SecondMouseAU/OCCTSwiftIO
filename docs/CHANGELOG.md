@@ -6,8 +6,42 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-Tests, documents, measurements, one dependency floor and the platform declaration: nothing in
-`Sources` changes.
+One change to `Sources`, the `.fitted` warning kind (#135), which is first below. The entries
+after it are of tests, documents, measurements, one dependency floor and the platform declaration,
+and change nothing in `Sources`.
+
+**An ellipse or a spline built as a fit is `.fitted`, and `.notBuilt` is again only what is not in
+the compound (#135).** Where OCCT will not build an `ELLIPSE`'s or a `SPLINE`'s own curve, the
+shapes path (`ShapeLoader`, `DXFLoader.load`, `DWGLoader`, `JWWLoader`) puts the lines and circular
+arcs fitted to it in the compound and counts the entity. Since v2.8.0 that count was a `.notBuilt`
+warning, the kind of geometry that made no edge, so a caller that read `.notBuilt` as "missing
+from the compound" was wrong about these, and only the message said otherwise. It is now the new
+`DrawingWarning.Kind.fitted`, with the same `type`, `layer`, `count` (entities) and message as
+before. `.notBuilt` counts only what has a size and is not in the compound: an entity, a polyline's
+segment or a fit's piece that OCCT made no edge of, and, with no `type`, edges that could not be
+joined. An entity whose fit has no piece that OCCT builds is not `.fitted`: its pieces are
+`.notBuilt`. A caller that looked for the fallback under `.notBuilt` must look under `.fitted`.
+`DrawingLoader` gives neither, as before. Nothing else about the read changes: the same edges are
+in the compound.
+
+**New public API surface, so the next release is a minor.** `DrawingWarning.Kind.fitted`.
+
+**A source break for one kind of caller.** A `switch` over `DrawingWarning.Kind` with no `default`
+stops compiling, because a case was added to a public enum, the same shape as the cases of v2.3.0,
+v2.6.0 and v2.7.0. `Kind`'s doc comment has said since v2.3.0 that a case is added in a minor
+release and that a `switch` over it takes a `default`. Nothing in this package's `Sources` switches
+over `Kind`; whether any consumer does without a `default` was not checked.
+
+**What was checked.** `ShapeFitTests`: a forced fallback of a spline and of an ellipse, and a spline
+OCCT 8.0.2 itself refuses, each give one `.fitted` warning with the type, layer and count and no
+`.notBuilt`; a new test reads an ellipse forced to its fit beside a line with an infinite
+coordinate and finds the ellipse under `.fitted` alone and the line under `.notBuilt` alone.
+`ShapeDroppedWarningTests` holds the tally's kind for the cause. The tests' list of the kinds only
+the shapes path gives (`DrawingWarning.isShapesPathOnly`) and the pair fixtures' count of what was
+not built as drawn (`PairEdges.unbuilt`) take in `.fitted`, so the pair suite still expects no
+fallback in any file. Run serially (`OCCT_SERIAL=1 swift test --parallel --num-workers 1`) on a
+fresh resolve (OCCTSwiftPDF 0.5.0), `OCCTSwiftIOTests` is 299 tests in 31 suites (the 298 of the
+entry below and the new one) and `MeshIOTests` 20 in 3, all passing.
 
 **OCCTSwiftPDF's floor is 0.5.0, and a PDF's entities come with their line types (#143, the entities only).**
 `Package.swift` asks `from: "0.5.0"` (it was `from: "0.4.0"`). With

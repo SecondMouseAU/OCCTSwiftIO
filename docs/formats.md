@@ -59,9 +59,9 @@ The MeshIO rows are the mesh-only path, with no OCCT. OCCTSwiftIO also reads STL
   was left out (the same `DrawingWarning`s `DrawingLoader` gives) and, in a `.noEdges` warning for
   each type and layer, what was read and has no edges: text, dimensions, hatches, leaders, tolerance
   frames, solid fills, wipeouts and 3D faces. Geometry with no size (a zero-length line, a
-  zero-radius circle) is `.degenerate`, and geometry OCCT will not build is `.notBuilt`, which
-  also counts an ellipse or a spline OCCT would not build as its own curve, so that it is in the
-  compound as fitted lines and arcs. A DWG's
+  zero-radius circle) is `.degenerate`, and geometry OCCT will not build is `.notBuilt`; neither
+  is in the compound. An ellipse or a spline OCCT would not build as its own curve is in the
+  compound as fitted lines and arcs, and is `.fitted`. A DWG's
   limits are in
   [DWGLoader](reference/DWGLoader.md#limits-that-matter-to-a-caller).
 - **PDF** is read by `DrawingLoader` only (`ShapeLoader` and `CADFileFormat` do not have it). It
