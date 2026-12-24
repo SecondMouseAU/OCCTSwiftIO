@@ -34,6 +34,14 @@ struct PDFFixture {
         "\(a.0) \(a.1) m \(b.0) \(b.1) l S"
     }
 
+    /// `content` stroked with a dash pattern: `on` points drawn, then `off` points skipped, from
+    /// the start of each path (`[on off] 0 d`).
+    ///
+    /// The pattern is set inside `q` and `Q`, so what follows on the page is solid again.
+    static func dashed(_ content: String, on: Double, off: Double) -> String {
+        "q [\(on) \(off)] 0 d\n\(content)\nQ"
+    }
+
     /// A circle of four Bezier curves, one for each quarter, as PDF writers draw one: a PDF has
     /// no circle operator.
     static func circle(center c: (Double, Double), radius r: Double) -> String {
