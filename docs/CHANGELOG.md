@@ -10,25 +10,26 @@ No change to what `Sources` does (one comment), and no change to the API. The OC
 moves to 0.10.1, which changes what a PDF reads as where a run of seven chords stood on the
 chords of a longer arc, with `Options.recoversPDFDashedLines` on or off.
 
-**An arc of more than seven chords is no longer read as a shorter arc of another radius.**
+**A run of seven chords no longer takes chords from a longer arc the search finds.**
+On 0.10.0 such an arc was read as a shorter arc of another radius, or as up to three arcs.
 v2.14.0 requires OCCTSwiftPDF `from: "0.10.0"`, so a fresh resolve of v2.14.0 already takes
 0.10.1 and reads as below, and its documents list this as an open limit. This raises the floor
 and says what is read.
 
 - **What a caller on v2.14.0 sees differently.** With v2.14.0 resolved to 0.10.1 (a fresh
   resolve): nothing. With v2.14.0 resolved to OCCTSwiftPDF 0.10.0 (a kept `Package.resolved`):
-  - A run of chords that one arc fits over eight chords or more is that `.arc`, where a run of
-    seven of its chords could be taken first and leave a shorter arc of another radius and a
-    `.polyline` of the chords beside it
+  - An arc the search with eight chords as the least finds is that `.arc`, where a run of
+    seven of its chords could be taken first. That left a shorter arc of another radius and a
+    `.polyline` of the chords beside it, or one to three arcs on other circles
     ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78), closed).
     0.10.1 runs the whole read with eight chords as the least first, and looks for shorter
     runs only in the chords that read left. So `drawing.entities` can hold fewer polylines
-    and another arc for such a stroke, and every later index moves with it.
+    and another arc for such a stroke, or fewer arcs, and every later index moves with it.
   - On the shapes path such a stroke is one arc edge, where it was a shorter arc edge and
-    straight edges.
-  - A run of seven chords that stands on no longer arc's chords is the arc it was on 0.10.0.
-    Upstream counts 3,983 of the 4,005 arcs of seven chords that 0.10.0 added as kept, and 23
-    that stood on a longer arc's chords as gone.
+    straight edges, or more than one arc edge.
+  - A run of seven chords that stands on no longer arc's chords is still an arc. Upstream
+    counts the arcs of seven chords going from 4,005 to 3,983: 23 that stood on a longer
+    arc's chords are gone, one is new and one moved.
   - Short runs on one circle are joined with one another, and a short run on the circle of a
     longer arc is joined to it. Upstream found no such join on its paired sheets.
   - A read with `minimumLineSegments: 8`, which this package does not offer, is unchanged.

@@ -279,7 +279,8 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   and `minimumLineSegments: 8`. **A run of seven takes no chord that a longer arc needs
   (OCCTSwiftPDF 0.10.1, the floor).** On 0.10.0, on three of the 326 sheets upstream compares
   with a DXF, 27 arcs of 8 to 17 chords that 0.9.0 fitted whole were a shorter arc of another
-  radius, with the chords it left as a polyline beside it
+  radius with the chords it left as a polyline beside it (15 of them), or one to three arcs
+  on other circles (12)
   ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78)). From 0.10.1
   the arcs of eight chords or more are found first, and a run of seven only in the chords none
   of them took, so those 27 are the longer arc again (`DrawingLoaderPDFLongerArcTests` holds
@@ -293,8 +294,8 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   [#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)); and the search for arcs
   of eight chords or more can rule out a longer run from a first eight that do not fit
   ([#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)). The 4,005 arcs of seven
-  chords that 0.10.0 added over all 326 sheets are all from one writer, and 3,983 of them
-  stay on 0.10.1.
+  chords that 0.10.0 added over all 326 sheets are all from one writer, and 0.10.1 has
+  3,983 (23 gone, one new).
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two
