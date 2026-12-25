@@ -26,6 +26,8 @@ extension DrawingLoader {
         var dashedLines: [PDF.DashedLine] = []
         /// The dashed circles and arcs recovered from short solid strokes, under the same option.
         var dashedArcs: [PDF.DashedArc] = []
+        /// The whole dashed ellipses recovered from short solid strokes, under the same option.
+        var dashedEllipses: [PDF.DashedEllipse] = []
     }
 
     /// Where a PDF's header, `%PDF-` and a version digit, is: readers accept one anywhere in the
@@ -50,8 +52,8 @@ extension DrawingLoader {
 
     /// Reads one page of the PDF at `url`, whose bytes are `data`.
     ///
-    /// `dashedLines` is what is done with a dashed line, circle or arc the page draws dash by
-    /// dash, as short solid strokes: `DrawingLoader` asks for `.marked` unless
+    /// `dashedLines` is what is done with a dashed line, circle, arc or ellipse the page draws
+    /// dash by dash, as short solid strokes: `DrawingLoader` asks for `.marked` unless
     /// ``Options/recoversPDFDashedLines`` is off.
     ///
     /// - Throws: ``LoadError/scannedPDF(fileName:page:pageCount:)``,
@@ -74,7 +76,9 @@ extension DrawingLoader {
         // have marked. Marking leaves every entity and identity as it is and changes line types
         // only. The circles and arcs are OCCTSwiftPDF's `DashRecovery.arcs`, on within the mode,
         // and so is `DashRecovery.zeroLengthStrokes` (0.8.0): a stroke of no length that follows
-        // a run of dashes is marked with it and is in its report's range.
+        // a run of dashes is marked with it and is in its report's range. So is
+        // `DashRecovery.ellipses` (0.9.0): dashes all the way round one ellipse are reported as
+        // one dashed ellipse, and stay the strokes they are.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {
@@ -91,7 +95,8 @@ extension DrawingLoader {
             drawing: drawing, version: pdfVersion(data), page: page.number,
             pageCount: document.pageCount,
             warnings: pdfWarnings(for: page, pageCount: document.pageCount),
-            dashedLines: fitted.dashedLines, dashedArcs: fitted.dashedArcs)
+            dashedLines: fitted.dashedLines, dashedArcs: fitted.dashedArcs,
+            dashedEllipses: fitted.dashedEllipses)
     }
 
     /// The document, and the page to read from it: `requested`, else the first page that is not
