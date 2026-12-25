@@ -30,8 +30,9 @@ passes the report on.
   `recoveredDashedArcs`, `recoveredDashedEllipses` or `recoveredDashedStrokes`. So a `PDF_`
   line type on an entity in none of the four is one the file states, and a second read with
   the option off is no longer needed to tell.
-- **No shape is given, and none is built.** An entry says that its strokes are the dashes of
-  one curve and does not say what the curve is. The circle in it is the one that was refused,
+- **No shape is given, and none is built.** An entry says that its strokes are one run of
+  dashes and does not say what curve they lie on: a piece of an ellipse, or dashes that run
+  from one curve on to the next. The circle in it is the one that was refused,
   not the shape of the run. The strokes stay the lines and polylines they are, and
   `DXFLoader.shapes(of:)` makes the same straight edges of them as before. Nothing in this
   package reads the list: it is carried from `PDF.FittedDrawing.dashedStrokes` as it is.

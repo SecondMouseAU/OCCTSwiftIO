@@ -125,8 +125,9 @@ public struct DrawingResult: Sendable {
     /// line type and no shape, in the order of their entities.
     ///
     /// The same option governs them (``DrawingLoader/Options/recoversPDFDashedLines``). Each is
-    /// a run of strokes that OCCTSwiftPDF took for the dashes of one curve without saying what
-    /// the curve is (OCCTSwiftPDF 0.11.0): `entities` is the range of its strokes in
+    /// a run of strokes that OCCTSwiftPDF took for one run of dashes without saying what curve
+    /// they lie on (OCCTSwiftPDF 0.11.0), which may be a piece of an ellipse, or dashes that
+    /// run from one curve on to the next: `entities` is the range of its strokes in
     /// `drawing.entities`, `lineType` the name written on each of them, `strokes` their
     /// identities, and `dashes`, `gap` and `measured` what was measured. `reason` says why no
     /// shape is given. The one reason there is today is `ellipseFitsBetter`: one circle passes

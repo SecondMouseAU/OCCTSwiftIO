@@ -383,7 +383,7 @@ for ellipse in result.recoveredDashedEllipses {
     ellipse.dashes, ellipse.gap
 }
 for run in result.recoveredDashedStrokes {
-    run.entities       // the range of its strokes: dashes of one curve, and no curve is given
+    run.entities       // the range of its strokes: one run of dashes, and no curve is given
     run.reason         // why there is no shape: .ellipseFitsBetter
     run.lineType       // the one name on every stroke of it
     run.strokes        // the identity of each of them
