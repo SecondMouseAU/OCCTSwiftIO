@@ -253,7 +253,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.10.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.10.1 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -276,16 +276,26 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   eight, and seven chords were a `.polyline` and seven straight edges. Six chords are still a
   polyline. The number is OCCTSwiftPDF's `PDF.ArcFitting.minimumLineSegments`, which is not
   set or exposed here: a caller who needs the search of 0.9.0 reads the page with OCCTSwiftPDF
-  and `minimumLineSegments: 8`. **It has limits, which are open upstream and were not measured
-  here.** On three of the 326 sheets upstream compares with a DXF, 27 arcs of 8 to 17 chords
-  that 0.9.0 fitted whole are now a shorter arc of another radius
-  ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78)); a quarter
+  and `minimumLineSegments: 8`. **A run of seven takes no chord that a longer arc needs
+  (OCCTSwiftPDF 0.10.1, the floor).** On 0.10.0, on three of the 326 sheets upstream compares
+  with a DXF, 27 arcs of 8 to 17 chords that 0.9.0 fitted whole were a shorter arc of another
+  radius with the chords it left as a polyline beside it (15 of them), or one to three arcs
+  on other circles (12)
+  ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78)). From 0.10.1
+  the arcs of eight chords or more are found first, and a run of seven only in the chords none
+  of them took, so those 27 are the longer arc again (`DrawingLoaderPDFLongerArcTests` holds
+  two such strokes, and fails on 0.10.0). Upstream measured about 16% more processor time for
+  a sheet of the one writer affected and no change for other sheets; it was not timed here.
+  **It has limits, which are open upstream and were not measured here.** A small circle of
+  about 30 chords, which those arcs are pieces of, is still read as two or three arcs and not
+  as one circle ([#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)); a quarter
   circle of seven chords cut at equal angles and rounded to a grid can be read as the wrong
   circle (68 degrees at 0.77 mm for 90 degrees at 0.59 mm in upstream's case,
-  [#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)); and a short run that does
-  not fit rules out a longer one
+  [#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)); and the search for arcs
+  of eight chords or more can rule out a longer run from a first eight that do not fit
   ([#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)). The 4,005 arcs of seven
-  chords it adds over all 326 sheets are all from one writer.
+  chords that 0.10.0 added over all 326 sheets are all from one writer, and 0.10.1 has
+  3,983 (23 gone, one new).
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two
@@ -580,7 +590,7 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0 and 0.10.0 (the floor), and the
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0 and 0.10.1 (the floor), and the
 marking of dashed lines, circles, arcs and ellipses that is now on, are not in this table: what that pass
 adds to a read was not timed.**
 
