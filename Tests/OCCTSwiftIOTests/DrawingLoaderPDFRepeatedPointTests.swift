@@ -69,6 +69,10 @@ struct DrawingLoaderPDFRepeatedPointTests {
         let end = try #require(Entities.path.last).end
         #expect(Entities.distance(first, Entities.millimetres(Entities.start)) < Entities.position)
         #expect(Entities.distance(last, Entities.millimetres(end)) < Entities.position)
+        // So the shapes path builds one edge of the path, and has nothing of no size to count.
+        let shapes = DXFLoader.shapes(of: drawing)
+        #expect(shapes.shapes.first?.subShapes(ofType: .edge).count == 1)
+        #expect(!shapes.warnings.contains { $0.isShapesPathOnly })
     }
 
     @Test("a point repeated at either end of the chain is no entity either", arguments: [0, 3])

@@ -48,7 +48,7 @@ at; with `recoversDimensions` the dimensions they keep as loose pieces are recov
 | `recoversDimensions` | `false` | Recover the dimensions a DXF or a DWG keeps as loose pieces, and the scale they imply ([#72](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/72)). Off by default because it is an inference. It also adds time: 1.02 to 2.01 times the read on 14 real DWGs where it recovered nothing (at most 62 ms more), 2.13 times on a DXF that SwiftJWW wrote from the 2120 (not Jw_cad's export) where it recovered 29 dimensions, and more on hand-made drawings of thousands (see [What it costs](#what-it-costs)). A JWW and a PDF ignore it. See [Dimensions recovered from a DXF or a DWG](#dimensions-recovered-from-a-dxf-or-a-dwg). |
 | `dimensionNumbers` | `nil` | How the drawing writes numbers, which the recovery needs to read a comma in a value: `.commaSeparatesThousands` (Jw_cad: `10,439` is 10439), `.commaIsDecimalMark` (`0,125` is 0.125) or `.plain`. `nil` lets the geometry choose. Used only with `recoversDimensions`. |
 | `pdfPage` | `nil` | The page of a PDF to read, from 1. `nil` reads the first page that is not empty ([which page](#which-page)). The other formats ignore it. |
-| `recoversPDFDashedLines` | `true` | Give a dashed line, circle or arc that a PDF draws dash by dash, as short solid strokes, the line type of its pattern on every stroke, and list it in `recoveredDashedLines` (a line) or `recoveredDashedArcs` (a circle or an arc). No entity is added, removed or moved. It is an inference with measured false positives; `false` gives the line types as the file has them ([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). The other formats ignore it. |
+| `recoversPDFDashedLines` | `true` | Give a dashed line, circle, arc or whole ellipse that a PDF draws dash by dash, as short solid strokes, the line type of its pattern on every stroke, and list it in `recoveredDashedLines` (a line), `recoveredDashedArcs` (a circle or an arc) or `recoveredDashedEllipses` (a whole ellipse). No entity is added, removed or moved. It is an inference with measured false positives; `false` gives the line types as the file has them ([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). The other formats ignore it. |
 
 ## `DrawingResult`
 
@@ -64,14 +64,15 @@ public struct DrawingResult: Sendable {
     public var inferredScale: Double?                                  // the one scale, when the groups agree
     public var recoveredDashedLines: [PDF.DashedLine]                  // PDF only: dashed lines drawn as strokes
     public var recoveredDashedArcs: [PDF.DashedArc]                    // PDF only: dashed circles and arcs, likewise
+    public var recoveredDashedEllipses: [PDF.DashedEllipse]            // PDF only: whole dashed ellipses, likewise
 }
 ```
 
-For a DXF and a DWG read with the default options, and for a PDF, the five before the last two
+For a DXF and a DWG read with the default options, and for a PDF, the five before the last three
 are empty (`inferredScale` is `nil`), and `layerGroupScales` is empty for all three: only a JWW
-states its scales. `recoveredDashedLines` and `recoveredDashedArcs` are a PDF's alone
-([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). The initialiser takes the last
-seven as defaulted parameters.
+states its scales. `recoveredDashedLines`, `recoveredDashedArcs` and `recoveredDashedEllipses`
+are a PDF's alone ([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). The
+initialiser takes the last eight as defaulted parameters.
 
 ```swift
 extension DrawingResult {
@@ -252,7 +253,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.8.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.9.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -261,6 +262,15 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   `recoversPDFDashedLines`). `ShapeLoader` has no
   PDF, so a PDF's curves reach OCCT only through the entities, which `DXFLoader`'s shapes path
   builds as circle, ellipse and B-spline edges.
+- **A point a path repeats is no entity (OCCTSwiftPDF 0.9.0).** A `lineto` to where the pen
+  already is, in a subpath that draws more, was a `.line` of no length on 0.8.0, and one
+  between two curves cut their spline or ellipse in two. It is now no entity, takes no piece
+  number in the identities (later pieces of that path are numbered one lower than on 0.8.0), is
+  one sample of a fit and not two, and a chain of curves or an ellipse runs through it. A
+  stroke of no length that is a path of its own (a move and a line to one point, and nothing
+  more) is still a `.line` of no length
+  ([below](#dashed-lines-drawn-as-strokes)). This is so with `recoversPDFDashedLines` on and
+  off.
 - **The recovery is partial.** Measured on nine pairs of a synthetic drawing and its typed DXF
   (`Tests/OCCTSwiftIOTests/Fixtures/Pairs/README.md`): every line, whole circle and whole ellipse
   came back as itself, and nothing was missing or added within 0.05 mm. No PDF gave a whole
@@ -287,8 +297,8 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   in millimetres as a DXF's `LTYPE` has it (a dash positive, a gap negative). A PDF has no named
   line types, so the name says what the stroke looks like and not what a standard calls it: a
   hidden line and a centre line are told apart only by their patterns. A text has no line type
-  (`nil`), and the phase of a dash pattern is not read. A dashed line, circle or arc that a writer draws
-  as short solid strokes has a `PDF_` name too, on each stroke, where it is recognised
+  (`nil`), and the phase of a dash pattern is not read. A dashed line, circle, arc or whole
+  ellipse that a writer draws as short solid strokes has a `PDF_` name too, on each stroke, where it is recognised
   ([Dashed lines drawn as strokes](#dashed-lines-drawn-as-strokes)). **A BRep edge does not carry
   it, and its source does**: `ShapeLoader` has no PDF, so for a PDF a caller passes
   `result.drawing` to `DXFLoader.shapes(of:)` to get the edges with their sources, and asks the
@@ -303,11 +313,12 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
 Some writers do not use the PDF dash pattern: the Acrobat printer drivers (Distiller most of all)
 draw each dash of a hidden line or a centre line as a short solid stroke of its own. Read as the
 file has it, every dash is a `Continuous` line a millimetre or two long, and nothing says the row
-is one dashed line. A hidden circle or arc is drawn the same way, each dash a chord or a few.
+is one dashed line. A hidden circle, arc or ellipse is drawn the same way, each dash a chord or a
+few.
 
 `DrawingLoader` asks OCCTSwiftPDF to mark them, unless `Options.recoversPDFDashedLines` is
-`false`. The one option governs lines (OCCTSwiftPDF 0.6.0), circles and arcs (0.7.0) and the
-strokes of no length beside either (0.8.0, the floor):
+`false`. The one option governs lines (OCCTSwiftPDF 0.6.0), circles and arcs (0.7.0), the
+strokes of no length beside either (0.8.0) and whole ellipses (0.9.0, the floor):
 
 ```swift
 let result = try DrawingLoader.read(from: url)
@@ -326,6 +337,14 @@ for arc in result.recoveredDashedArcs {
     arc.startDeg, arc.endDeg        // of an arc, counter-clockwise; 0 and 360 for a circle
     arc.lineType, arc.dashes, arc.gap   // as a line's, the lengths measured along the circle
 }
+for ellipse in result.recoveredDashedEllipses {
+    ellipse.entities   // the range of its strokes, lines and open polylines
+    ellipse.center, ellipse.majorAxis        // the ellipse fitted to the row, in millimetres
+    ellipse.semiMajor, ellipse.semiMinor     // on the sheet; always a whole ellipse
+    ellipse.lineType   // the one name on every stroke of it
+    ellipse.spacing    // .parameter or .length: what dashes and gap are measured along
+    ellipse.dashes, ellipse.gap
+}
 let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashedLines: false))
 ```
 
@@ -336,17 +355,25 @@ let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashed
   OCCTSwiftPDF's `.marked` mode; its `.merged` mode, which puts one `LINE`, `CIRCLE` or `ARC` in
   place of the strokes, is not used here, so that an entity is always something the file drew.
   The strokes of a dashed circle stay lines and polylines: the circle is in the report
-  (`center`, `radius`), not in `entities`.
-- **A stated line type is told from an inferred one by the two lists.** A stroke in the
-  `entities` range of a `recoveredDashedLines` or a `recoveredDashedArcs` entry was drawn solid,
-  and its line type is an inference. An entity with a `PDF_` line type in no such range was
-  stroked with that dash pattern in the file. Read both lists: a circle or an arc is never in
-  `recoveredDashedLines`. They hold OCCTSwiftPDF's `PDF.DashedLine` and `PDF.DashedArc` as
-  they are given.
-- **One option, not two.** `recoversPDFDashedLines` turns on and off the lines, the circles and
-  the arcs together, as OCCTSwiftPDF's one `dashedLines` mode does (its `DashRecovery.arcs`,
-  which is on within the mode, is left at its default and is not exposed here, as none of its
-  bounds is). It is the same inference about the same writers, a hidden circle is as much a
+  (`center`, `radius`), not in `entities`. So do the strokes of a dashed ellipse: the ellipse
+  is in the report (`center`, `majorAxis`, `semiMajor`, `semiMinor`), and no `.ellipse` is in
+  `entities` for it.
+- **A stated line type is told from an inferred one by the three lists, with one exception.**
+  A stroke in the `entities` range of a `recoveredDashedLines`, a `recoveredDashedArcs` or a
+  `recoveredDashedEllipses` entry was drawn solid, and its line type is an inference. Read all
+  three: a circle or an arc is never in `recoveredDashedLines`, and an ellipse is in neither of
+  the other two. They hold OCCTSwiftPDF's `PDF.DashedLine`, `PDF.DashedArc` and
+  `PDF.DashedEllipse` as they are given. **The exception (OCCTSwiftPDF 0.9.0):** dashes that
+  one circle fits within the tolerance but an ellipse fits markedly better are refused as an
+  arc, keep the dashed line type and are reported in no list. So an entity with a `PDF_` line
+  type in no range was, as a rule, stroked with that dash pattern in the file, and can be one
+  of these. Nothing in the result tells the two apart; a read with the option off does, since
+  a stated name is the same in both reads and an inferred one is `Continuous` there.
+- **One option, not several.** `recoversPDFDashedLines` turns on and off the lines, the circles,
+  the arcs and the ellipses together, as OCCTSwiftPDF's one `dashedLines` mode does (its
+  `DashRecovery.arcs` and `DashRecovery.ellipses`, which are on within the mode, are left at
+  their defaults and are not exposed here, as none of its bounds is, `minimumEllipseDashes`
+  among them). It is the same inference about the same writers, a hidden circle is as much a
   dashed entity as a hidden line, and a second switch would give only the read of OCCTSwiftPDF
   0.6.0; a caller who needs that reads the page with OCCTSwiftPDF.
 - **What is taken for a dashed line** is OCCTSwiftPDF's rule (`PDF.DashRecovery`, with its
@@ -378,6 +405,17 @@ let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashed
   start of the first dash to the end of the last. Three dashes are never taken. A straight
   dashed line that lies wholly within such a row is a piece of the arc and is not listed as a
   line.
+- **What is taken for a dashed ellipse (OCCTSwiftPDF 0.9.0)** is OCCTSwiftPDF's rule too: a row
+  of that kind that one ellipse fits within the tolerance at every vertex and at the middle of
+  every chord, where no circle does; a minor axis between a quarter and 0.97 of the major; at
+  least six dashes (`minimumEllipseDashes`), all the way round, once; each gap within half as
+  much again of the gap before it; and lengths that show a line type, measured round the circle
+  the ellipse is a squashed copy of (`spacing` is `.parameter`) or, failing that, along the
+  strokes (`.length`). It is always a whole ellipse: **dashes along an arc of an ellipse are
+  not taken.** The circular arcs and lines that the same strokes would make in pieces are not
+  listed beside it, and every stroke of it has one line type, where 0.8.0 gave the pieces
+  several names or none. On 0.8.0 the twelve strokes of this repository's test ellipse all
+  read `Continuous`.
 - **The name is the measured pattern, to two significant figures**, in whole micrometres as the
   stated names are (`PDF_2100_1100` for strokes of 2.117 mm with 1.058 mm between them). The
   writers that draw dashes this way fit one period of the line type to each segment, so the
@@ -388,10 +426,14 @@ let asDrawn = try DrawingLoader.read(from: url, options: .init(recoversPDFDashed
   for each stroke, as before, and `effectiveLineType(ofEntityAt:)` of an edge's `edgeSources`
   entry is the marked name ([Edge sources](ShapeLoader.md#edge-sources)). A stroke of no
   length has no edge, marked or not: it is counted in a `.degenerate` warning (`LINE`, "have
-  no length"), so a row's report can name more entities than the row has edges.
+  no length"), so a row's report can name more entities than the row has edges. **No ellipse
+  edge is built of a dashed ellipse**: its strokes are lines and polylines, so its edges are
+  straight (one for each chord), and `recoveredDashedEllipses` is what says which of them are
+  one ellipse and what ellipse that is. A caller who wants the curve builds it from the
+  entry's `center`, `majorAxis` and `semiMinor`.
 
 **It is an inference, and it is wrong in both directions.** OCCTSwiftPDF measured it on 326
-sheets that have a DXF of the same drawing to compare with (its 0.6.0, 0.7.0 and 0.8.0 release notes
+sheets that have a DXF of the same drawing to compare with (its 0.6.0, 0.7.0, 0.8.0 and 0.9.0 release notes
 and its experiment page, "Dashed lines drawn as strokes"); none of these figures was measured
 again here.
 
@@ -414,7 +456,21 @@ again here.
   comes from one family of sheets and in effect one writer**: 1,206 of the 1,281 are Acrobat
   Distiller's, and no other writer that draws dashes as strokes was measured. No real drawing
   was read through this package with it on.
-- *Circles and arcs that match nothing.* 87 of the 2,230 match no circle or arc of the DXF: 70
+- *What it finds, ellipses (0.9.0).* With `.merged`, which this package does not use, 56
+  ellipses were recovered from 837 strokes, each confirmed by 36 chord ends of the DXF lying on
+  it; the DXF holds each as short dashed lines, so it confirms the shape and not an `ELLIPSE`
+  entity. Circles and arcs from dashes that match nothing fell from 87 to 35, and matched ones
+  went from 2,153 to 2,150. With `.marked`, which this package uses, entities that read dashed
+  on a dashed entity of the DXF rose from 137,951 to 138,398, and those dashed on a solid one
+  stayed at 319; no stroke loses a line type. A net 6 centre marks of three dashes are lost,
+  where the circle they cross moved by under a micron
+  ([OCCTSwiftPDF#64](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/64)). **All 56
+  ellipses are from one family of sheets through one writer, Acrobat Distiller.** The fixes
+  found in review of the ellipse search are shown by hand-made PDFs only. Not recovered
+  ([OCCTSwiftPDF#69](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/69)): five pieces of
+  an ellipse that stay circular arcs, dashed arcs of ellipses, ellipses with a semi-minor axis
+  under three tolerances, and an ellipse between two dashed lines of its style.
+- *Circles and arcs that match nothing (measured on 0.7.0).* 87 of the 2,230 match no circle or arc of the DXF: 70
   lie on dashed lines of the DXF, so the line type agrees and the shape is unconfirmed, 7 are
   more than 0.5 mm off an arc of the DXF, 3 are ambiguous and 7 are on two sheets whose DXF
   pairs poorly. A row that is taken only without its end dashes is unmatched about a third of
@@ -427,9 +483,11 @@ again here.
   which nothing in the page tells from a dashed line, and 16 are in 7 lines where the two
   disagree. A caller for whom a short solid line read as dashed is worse than a dash read as
   solid turns the option off.
-- *What it misses.* 29,188 entities still read solid where the DXF has a dashed one. A dashed
-  ellipse or spline is not looked for (its dashes stay `Continuous`, unless one circle fits
-  them all), nor a dash that was drawn as a curve. A dashed line of one or two strokes is not
+- *What it misses.* 29,188 entities still read solid where the DXF has a dashed one (0.7.0's
+  count; 28,923 on 0.8.0). The dashes of an arc of an ellipse and of a spline are not looked
+  for as one curve (they stay `Continuous`, unless a line or one circle fits some of them, or
+  they are refused as an arc and marked with no report), nor a dash that was drawn as a
+  curve. A dashed line of one or two strokes is not
   taken, nor a circle or an arc of fewer than four dashes, nor a row whose dashes have
   something drawn between them, nor a line that other lines cross at its dashes; a dot of no
   length ends a row.
@@ -438,8 +496,9 @@ again here.
   recovered on the paired sheets comes from one writer, Acrobat Distiller**; 62 found in files
   from other writers are unchecked. How it does on other writers' pages is not measured.
 - *On this repository's own fixtures* it takes nothing: `bracket.pdf` and the nine PDFs of
-  `Fixtures/Pairs` have no line, circle or arc recovered (`DrawingLoaderPDFDashedLineTests` and
-  `DrawingLoaderPDFDashedArcTests` hold that), and their suites pass unchanged.
+  `Fixtures/Pairs` have no line, circle, arc or ellipse recovered
+  (`DrawingLoaderPDFDashedLineTests`, `DrawingLoaderPDFDashedArcTests` and
+  `DrawingLoaderPDFDashedEllipseTests` hold that), and their suites pass unchanged.
 - Each optional content group is a layer of its own, and content in no group is on layer `0`. A
   group's layer is its name, unless that is in use (names are compared as a DXF compares them, not
   by case): then it is numbered, `<name>_2`, `<name>_3`, so two groups of one name are two layers
@@ -497,8 +556,8 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0 and 0.8.0 (the floor), and the
-marking of dashed lines, circles and arcs that is now on, are not in this table: what that pass
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0 and 0.9.0 (the floor), and the
+marking of dashed lines, circles, arcs and ellipses that is now on, are not in this table: what that pass
 adds to a read was not timed.**
 
 | OCCTSwiftPDF | Processor time, 590 files | Against 0.3.0 | The 452 read | The 138 refused |

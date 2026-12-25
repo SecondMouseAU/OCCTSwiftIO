@@ -61,6 +61,42 @@ struct DrawingLoaderPDFDashedEllipseTests {
         }.joined(separator: "\n")
     }
 
+    /// Six dashes along the flat side of an ellipse of 60 by 40 points about the same centre.
+    ///
+    /// They run from 60 to about 120 degrees of its parameter: each is four chords over 8
+    /// points of the curve, with 2.58 points skipped after it. One circle passes within 0.016 mm of them
+    /// all, and an ellipse fits them far better. It is the page OCCTSwiftPDF's own tests use.
+    static func flatSide() -> String {
+        let (major, minor, chords) = (60.0, 40.0, 4)
+        /// The parameter, in radians, `length` further along the ellipse than `from`.
+        func parameter(_ length: Double, past from: Double) -> Double {
+            let step = 0.0005
+            var (t, left) = (from, length)
+            while left > 0 {
+                let middle = t + step / 2
+                let speed = hypot(major * sin(middle), minor * cos(middle))
+                if speed * step >= left { return t + left / speed }
+                left -= speed * step
+                t += step
+            }
+            return t
+        }
+        var at = 60 * Double.pi / 180
+        var out: [String] = []
+        for _ in 0..<6 {
+            let end = parameter(8, past: at)
+            let points = (0...chords).map { vertex -> String in
+                let t = at + (end - at) * Double(vertex) / Double(chords)
+                let x = PDFFixture.number(center.x + major * cos(t))
+                let y = PDFFixture.number(center.y + minor * sin(t))
+                return "\(x) \(y) \(vertex == 0 ? "m" : "l")"
+            }
+            out.append(points.joined(separator: " ") + " S")
+            at = parameter(2.58, past: end)
+        }
+        return out.joined(separator: "\n")
+    }
+
     /// Whether `entity` is a stroke of the ellipse: a polyline whose vertices are all on it.
     static func isOnEllipse(_ entity: DXF.Entity) -> Bool {
         guard case .polyline(let vertices, _, _, _) = entity, !vertices.isEmpty else {
@@ -193,6 +229,35 @@ struct DrawingLoaderPDFDashedEllipseTests {
             let name = drawing.lineTypeName(ofEntityAt: index)
             let isStated = name == PDF.continuousLineType || name == Lines.statedName
             #expect((listed == 1) == !isStated)
+        }
+    }
+
+    @Test("dashes of an arc of an ellipse that pass for a circle's are marked and in no list")
+    func refusedArc() throws {
+        // OCCTSwiftPDF refuses the circular arc, since an ellipse fits better, and reports no
+        // ellipse, since the dashes do not go all the way round. The strokes keep the dashed
+        // line type all the same, so these six have an inferred name that no list accounts
+        // for: the one case where the three lists do not say which names were inferred.
+        let fixture = Lines.page(Self.flatSide())
+        let result = try DrawingLoaderPDFTests.read(fixture)
+        let drawing = result.drawing
+        #expect(DrawingLoaderPDFTests.counts(drawing) == ["LINE": 2, "POLYLINE": 6])
+        #expect(result.recoveredDashedEllipses.isEmpty)
+        #expect(result.recoveredDashedArcs.isEmpty)
+        #expect(result.recoveredDashedLines.isEmpty)
+        let strokes = drawing.entities.indices.filter {
+            drawing.entities[$0].typeName == "POLYLINE"
+        }
+        let names = Set(strokes.map { drawing.lineTypeName(ofEntityAt: $0) })
+        try #require(names.count == 1)
+        let name = try #require(names.first ?? nil)
+        #expect(name.hasPrefix("PDF_"))
+        #expect(name != Lines.statedName)
+        // A read with the option off is what tells such a name from one the file states.
+        let plain = try DrawingLoaderPDFTests.read(fixture, options: Lines.off).drawing
+        #expect(drawing.entities.map { "\($0)" } == plain.entities.map { "\($0)" })
+        for index in strokes {
+            #expect(plain.lineTypeName(ofEntityAt: index) == PDF.continuousLineType)
         }
     }
 

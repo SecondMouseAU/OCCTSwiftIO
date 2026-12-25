@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO
 tags: [index]
 description: Public modules / API surfaces exposed by OCCTSwiftIO.
-timestamp: 2026-12-24
+timestamp: 2026-12-25
 ---
 
 # Components
@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.8.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.9.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -61,13 +61,17 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     `import OCCTSwiftIO` re-exports the `PDF` namespace. Each stroked entity has a line type in
     `drawing.entityLineTypes` (`Continuous`, or `PDF_` and the dash pattern in micrometres) with a
     record in `drawing.lineTypes`; no BRep edge carries one, and `edgeSources` names the entity
-    of each (#143). A dashed line, circle or arc drawn dash by dash, as short solid strokes, has
-    the `PDF_` name of its measured pattern on every stroke (`Options.recoversPDFDashedLines`, on
-    by default, the one switch for all three; OCCTSwiftPDF's `.marked`, so no entity is added,
-    removed or moved; a stroke of no length that follows the row is part of it, OCCTSwiftPDF
-    0.8.0). `DrawingResult.recoveredDashedLines` lists each line and
-    `DrawingResult.recoveredDashedArcs` each circle or arc (#153), which together tell a stated
-    line type from an inferred one. `ShapeLoader` does not read PDF. The
+    of each (#143). A dashed line, circle, arc or whole ellipse drawn dash by dash, as short
+    solid strokes, has the `PDF_` name of its measured pattern on every stroke
+    (`Options.recoversPDFDashedLines`, on by default, the one switch for all four; OCCTSwiftPDF's
+    `.marked`, so no entity is added, removed or moved; a stroke of no length that follows the
+    row is part of it, OCCTSwiftPDF 0.8.0). `DrawingResult.recoveredDashedLines` lists each line,
+    `DrawingResult.recoveredDashedArcs` each circle or arc (#153) and
+    `DrawingResult.recoveredDashedEllipses` each whole ellipse (OCCTSwiftPDF 0.9.0), which
+    together say which line types were inferred, but for one case: dashes that pass for an arc
+    of a circle and fit an ellipse better are marked and are in no list. The strokes of a dashed
+    ellipse stay strokes, so no ellipse edge is built of one. A point a path repeats is no
+    entity and cuts no spline or ellipse in two (0.9.0). `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

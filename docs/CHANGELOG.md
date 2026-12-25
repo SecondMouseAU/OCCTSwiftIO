@@ -4,6 +4,115 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+One result field is new and additive, `DrawingResult.recoveredDashedEllipses`. The OCCTSwiftPDF
+floor moves to 0.9.0, which changes what a PDF reads as in two ways: one for every PDF read,
+and one for a PDF with a dashed ellipse drawn as strokes.
+
+**A point a PDF path repeats is no entity, and a whole dashed ellipse drawn dash by dash is
+listed.** v2.12.0 requires OCCTSwiftPDF `from: "0.8.0"`, so a fresh resolve of v2.12.0 already
+takes 0.9.0 and reads as below, but for the list: the strokes of a dashed ellipse have one
+`PDF_` line type there with no entry in `recoveredDashedLines` or `recoveredDashedArcs`, so
+nothing says the name was inferred. This raises the floor, passes the report on and says what
+is read.
+
+- **New, additive: `DrawingResult.recoveredDashedEllipses`** (`[PDF.DashedEllipse]`,
+  OCCTSwiftPDF's own type, as `recoveredDashedLines` and `recoveredDashedArcs` hold its
+  `PDF.DashedLine` and `PDF.DashedArc`). Each entry is one whole dashed ellipse that the page
+  drew as short solid strokes: `entities` is the range of its strokes in `drawing.entities`,
+  `lineType` the one name on every one of them, `center`, `majorAxis`, `semiMajor` and
+  `semiMinor` the ellipse fitted to the row, and `spacing` what the dashes and gaps were
+  measured along. An ellipse is in this list alone. Empty for the other formats and for a PDF
+  read with `Options.recoversPDFDashedLines` off. The initialiser takes it as a defaulted
+  last parameter.
+- **What changes for every PDF read, with the option on or off (the typed read of 0.9.0).**
+  - A `lineto` to where the pen already is, in a subpath that draws more, gives no entity. It
+    was a `.line` of no length. So `drawing.entities` can be shorter, every later index moves
+    down, and the later pieces of that path are numbered one lower in their identities.
+    Upstream counts 154 such lines gone over 326 paired drawings
+    ([OCCTSwiftPDF#56](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/56)).
+  - A chain of curves or an ellipse with such a point between two of its curves is one
+    `.spline` or `.ellipse` where it was two entities
+    ([OCCTSwiftPDF#62](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/62)).
+  - A doubled vertex is one sample of an arc fit and no segment
+    ([OCCTSwiftPDF#61](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/61)): the radius
+    and centre of such a circle move by under a micron, and an arc of six or seven chords that
+    reached the minimum only through a doubled vertex is a polyline again (55 matched arcs on
+    three sheets of upstream's paired drawings,
+    [OCCTSwiftPDF#65](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/65)).
+  - A stroke of no length that is a path of its own is still a `.line` of no length.
+  - On the shapes path a repeated point made no edge and was counted in a `.degenerate`
+    warning; now there is no entity to count, so that warning's count falls or the warning
+    goes, and where a chain is whole there is one B-spline edge where there were two.
+- **What changes with `Options.recoversPDFDashedLines` on, which is the default, for a PDF with
+  a dashed ellipse drawn as strokes.**
+  - Dashes that go all the way round one ellipse are one entry of `recoveredDashedEllipses`,
+    and every stroke has the entry's one `PDF_` line type.
+  - The circular arcs and lines that were pieces of such an ellipse leave
+    `recoveredDashedArcs` and `recoveredDashedLines`, and their strokes can change name.
+  - A run that one circle fits within the tolerance but an ellipse fits markedly better is no
+    longer an entry of `recoveredDashedArcs`. Its strokes keep the dashed line type and are
+    **in no list**. Until now an entity with a `PDF_` line type in no list was stroked with
+    that pattern in the file; for these strokes that no longer holds, and nothing in the
+    result tells them from stated ones. A read with the option off does: a stated name is the
+    same there and an inferred one is `Continuous`.
+  - No stroke loses a line type. The entities, their order, count and identities are those of
+    a read with the option off, as before (`.merged` is still not used).
+- **No ellipse edge is built of a dashed ellipse.** Under `.marked` the strokes stay the lines
+  and polylines they are, so `DXFLoader.shapes(of:)` makes a straight edge of each chord, as it
+  did. The list says which strokes are one ellipse, and what ellipse; a caller who wants the
+  curve builds it from the entry.
+- **No option is added.** `DashRecovery.ellipses` and `minimumEllipseDashes` are left at
+  OCCTSwiftPDF's defaults and are not exposed, as `arcs`, `zeroLengthStrokes` and the bounds
+  are not. A caller who needs 0.8.0's dash read reads the page with OCCTSwiftPDF
+  (`DashRecovery(mode: .marked, ellipses: false)`); the change to repeated points has no
+  switch.
+- **It is an inference, with limits.** Measured by OCCTSwiftPDF on 326 sheets that have a DXF
+  of the same drawing (its 0.9.0 release notes), and not measured again here. With `.merged`,
+  which this package does not use, 56 ellipses were recovered from 837 strokes, each confirmed
+  by 36 chord ends of the DXF on it; the DXF holds each as short dashed lines, so it confirms
+  the shape and not an `ELLIPSE` entity. Circles and arcs from dashes that match nothing fell
+  from 87 to 35, and matched ones went from 2,153 to 2,150. With `.marked`, entities dashed on
+  a dashed entity of the DXF rose from 137,951 to 138,398 and those dashed on a solid one
+  stayed at 319. A net 6 centre marks of three dashes are lost
+  ([OCCTSwiftPDF#64](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/64)). **All 56
+  ellipses are from one family of sheets through one writer, Acrobat Distiller**, and the
+  fixes found in review of the ellipse search are shown by hand-made PDFs only. Not recovered
+  ([OCCTSwiftPDF#69](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/69)): dashes along
+  an arc of an ellipse, five pieces of an ellipse that stay circular arcs, an ellipse with a
+  semi-minor axis under three tolerances, and an ellipse between two dashed lines of its
+  style. For the typed read with dash recovery off, upstream's fits went from 257,793 to
+  257,745 and matched ones from 246,291 to 246,241.
+- **Floor: OCCTSwiftPDF 0.9.0** (was 0.8.0). `PDF.DashedEllipse` and
+  `PDF.FittedDrawing.dashedEllipses` do not exist on 0.8.0, so this package does not compile
+  there.
+- **Tests:** `DrawingLoaderPDFDashedEllipseTests`, on hand-made pages, eight tests. An ellipse
+  of twelve polyline dashes has `PDF_7400_3700` on every stroke, with the entities and
+  identities of a read with the option off; it is listed once, with its centre, axes and
+  `spacing`, its range is its strokes and no others, and it is in neither other list; a dashed
+  circle is still a circle among the arcs and no ellipse; a dashed line, circle and ellipse on
+  one page are each in one list; six dashes of an arc of an ellipse that pass for a circle's
+  are marked and in no list (the case above, held as it is); with the option off everything is
+  `Continuous` and the three lists are empty; no PDF of the fixtures has an ellipse recovered;
+  and the shapes path makes 62 straight edges of the page, 60 of them of the ellipse's
+  strokes, none an ellipse, the same from the same entities with the option off.
+  `DrawingLoaderPDFRepeatedPointTests`, four tests: a point repeated between two curves of a
+  chain of three leaves one `.spline`, the one read without the point, and one edge; a point
+  at either end of the chain is no entity; a point before or after a single curve gives no
+  `.line` of no length and no `.degenerate` warning; and a stroke of no length that is a path
+  of its own is still a `.line`. With OCCTSwiftPDF pinned to 0.8.0, and a stand-in for the
+  type it lacks so that the tests compile, eight of the twelve fail (30 expectations): there
+  the ellipse's strokes all read `Continuous`, the arc of an ellipse is listed as an arc, the
+  chain is a spline, a line of no length and a spline, and the single curve has a line of no
+  length beside it. The four that pass there are the circle, the option off, the stroke that
+  is a path of its own and the fixtures (which the stand-in makes pass). The existing PDF
+  suites pass on 0.9.0 with no expectation changed.
+- **Not measured:** the recovery on real drawings through this package (no real drawing was
+  read through `DrawingLoader` for this change), and what 0.9.0 adds to the time of a read.
+  The rules are in
+  [the DrawingLoader reference](reference/DrawingLoader.md#dashed-lines-drawn-as-strokes).
+
 ## v2.12.0 (2026-12-24)
 
 No change to what `Sources` does (doc comments only), and no change to the API. The
