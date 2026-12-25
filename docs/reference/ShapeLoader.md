@@ -273,7 +273,8 @@ points) and built with `Curve3D.bspline`.
   plane is no tangent. The tangents belong to the first and last fit points kept, after the
   points within 1e-6 of the one before are left out.
 - **Two fit points with tangents are a cubic**, not the line they were, unless every tangent
-  points along that line, when they are still the line.
+  points along that line (and, over uniform knots, is no more than three times as long as it,
+  beyond which the curve runs past the line's end), when they are still the line.
 - **Checks.** The solved curve must be at every kept fit point at its knot within 1e-6, and have
   the derivative asked for at each end. If the system cannot be solved, a control point is not
   finite or a check fails, the spline is built as with no tangent and counted in the same
@@ -281,7 +282,8 @@ points) and built with `Curve3D.bspline`.
   used, so they are in the compound as the curve through their fit points alone`. So a spline
   whose stored tangent did not shape its edge is always counted, except a closed one, which has
   no end for a tangent to be at.
-- **`loadContours`** gets the same edge (it calls the same builder) and has no such count: a
+- **`loadContours`** calls the same builder for a spline it places on a face (a spline whose
+  SwiftDXF fit is exact is left as that fit, as before) and has no such count: a
   face bounded by a spline whose tangents were not used has the edge of the fit points alone,
   and neither `fittedCurves` nor a warning says so.
 

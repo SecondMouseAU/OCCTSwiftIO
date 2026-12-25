@@ -46,13 +46,19 @@ extension DXFLoader {
             return SIMD2(tangent.x, tangent.y)
         }
 
-        /// Whether every tangent points along the line from `first` to `last`, so that a spline
-        /// that is exactly that line is still that line with them.
-        func areAlong(from first: some PlanarPoint, to last: some PlanarPoint) -> Bool {
+        /// Whether a spline that is the line from `first` to `last` without these tangents is
+        /// still that line with them: each points along it, and over uniform knots, where its
+        /// length counts, is no longer than three times the line, so that the curve stays on it.
+        ///
+        /// False for knots that are not built, so that such a spline is counted.
+        func keepLine(from first: some PlanarPoint, to last: some PlanarPoint) -> Bool {
             let chord = SIMD2(last.x - first.x, last.y - first.y)
             let length = simd_length(chord)
-            guard length > 0 else { return false }
+            guard length > 0, [0, Self.chord, Self.uniform].contains(knotBits) else {
+                return false
+            }
             return [start, end].compactMap { $0 }.allSatisfy { tangent in
+                if knotBits == Self.uniform, !(simd_length(tangent) <= 3 * length) { return false }
                 // The longest component is scaled to 1 first, so that a very long or very short
                 // vector has a length.
                 let unit = simd_normalize(tangent / simd_reduce_max(simd_abs(tangent)))

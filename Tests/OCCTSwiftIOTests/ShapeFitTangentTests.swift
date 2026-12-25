@@ -325,6 +325,17 @@ struct ShapeFitTangentTests {
             let one = try Self.built(flags: flags, fit: [V(0, 0), V(30, 30)], end: SIMD3(2, 2, 0))
             #expect(one.edge.isLine && one.unusedTangents == 0)
         }
+        // Over uniform knots a tangent more than three lines long takes the curve past the end
+        // of the line, so it is the cubic: here it reaches beyond x = 30.
+        let past = try Self.built(
+            flags: 8 | 128, fit: [V(0, 0), V(30, 30)], start: SIMD3(400, 400, 0),
+            end: SIMD3(10, 10, 0))
+        #expect(past.edge.curveType == .bsplineCurve && past.unusedTangents == 0)
+        #expect((0...50).contains { past.point(share: Double($0) / 50).x > 31 })
+        // Knots that are not built are counted, along the line or not.
+        let unbuilt = try Self.built(
+            flags: 8 | 64, fit: [V(0, 0), V(30, 30)], start: SIMD3(1, 1, 0))
+        #expect(unbuilt.edge.isLine && unbuilt.unusedTangents == 1)
         // Against the line, or across it, the spline is not that line.
         let back = try Self.built(fit: [V(0, 0), V(30, 30)], start: SIMD3(-1, -1, 0))
         #expect(back.edge.curveType == .bsplineCurve)
@@ -338,6 +349,22 @@ struct ShapeFitTangentTests {
             let p = along.point(share: Double(i) / 50)
             #expect(abs(p.x - p.y) < 1e-9 && p.x > -1e-9 && p.x < 30 + 1e-9)
         }
+    }
+
+    @Test("a spline far from the origin is solved as one near it")
+    func farFromOrigin() throws {
+        let near = try Self.built(
+            fit: Self.wave, start: SIMD3(0.6, 0.8, 0), end: SIMD3(0.8, -0.6, 0))
+        let offset = V(3e9, -2e9)
+        let far = try Self.built(
+            fit: Self.wave.map { $0 + offset }, start: SIMD3(0.6, 0.8, 0),
+            end: SIMD3(0.8, -0.6, 0))
+        #expect(far.unusedTangents == 0)
+        let gap = (0...200).map { i -> Double in
+            let s = Double(i) / 200
+            return simd_distance(far.point(share: s) - offset, near.point(share: s))
+        }.max()
+        #expect((gap ?? .infinity) < 1e-5)
     }
 
     // MARK: Points that are dropped

@@ -22,6 +22,9 @@ extension PlanarEdge {
         through points: [SIMD2<Double>], at parameters: [Double],
         startDerivative: SIMD2<Double>?, endDerivative: SIMD2<Double>?
     ) -> Curve3D? {
+        // Solved from the first point, so that the size of the coordinates costs no digits.
+        let origin = points.first ?? .zero
+        let points = points.map { $0 - origin }
         let n = points.count
         guard n >= 2, parameters.count == n,
             zip(parameters, parameters.dropFirst()).allSatisfy({ $0 < $1 }),
@@ -73,7 +76,7 @@ extension PlanarEdge {
             let inner = solved(
                 lower: lower, diagonal: diagonal, upper: upper, right: right)
         else { return nil }
-        let poles = [points[0]] + inner + [points[n - 1]]
+        let poles = ([points[0]] + inner + [points[n - 1]]).map { $0 + origin }
         guard poles.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return nil }
         return bsplineCurve(
             poles: poles.map { DXF.Point2($0.x, $0.y) }, weights: nil, knots: knots, degree: 3)

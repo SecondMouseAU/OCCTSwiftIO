@@ -120,7 +120,7 @@ extension DXFLoader {
         let tangents = FitTangents(spline)
         var staysExact = true
         if let tangents, let first = spline.fitPoints.first, let last = spline.fitPoints.last {
-            staysExact = tangents.areAlong(from: first, to: last)
+            staysExact = tangents.keepLine(from: first, to: last)
         }
         if fit.isExact, staysExact, let exact = exactEdge(of: fit.pieces) {
             return .edges([exact])
@@ -185,8 +185,8 @@ extension DXFLoader {
             return nil
         }
         // The tangents are those of the first and last points kept. Two points with tangents
-        // along the line between them are that line, as two points with none are.
-        if let tangents, points.count == 2, tangents.areAlong(from: first, to: last) {
+        // that keep the curve on the line between them are that line, as two with none are.
+        if let tangents, points.count == 2, tangents.keepLine(from: first, to: last) {
             return PlanarEdge.line(from: first, to: last).map { ([$0], true) }
         }
         if let tangents, let curve = tangents.curve(through: points),
