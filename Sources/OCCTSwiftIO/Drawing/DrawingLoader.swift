@@ -50,8 +50,8 @@ public enum DrawingLoader {
         /// `nil`, the default, reads the first page that is not empty. The other formats have no
         /// pages and ignore it.
         public var pdfPage: Int?
-        /// Give a dashed line, circle or arc that a PDF draws dash by dash the line type of its
-        /// pattern.
+        /// Give a dashed line, circle, arc or whole ellipse that a PDF draws dash by dash the line
+        /// type of its pattern.
         ///
         /// Some writers (the Acrobat printer drivers most of all) draw each dash of a hidden line
         /// as a short solid stroke of its own, with no dash pattern, so every dash reads as
@@ -62,14 +62,16 @@ public enum DrawingLoader {
         /// `drawing.lineTypes`. Nothing is added, removed or moved. A stroke of no length
         /// that follows the row, which a writer draws for the end of a dashed entity, is part of
         /// it and has its line type (OCCTSwiftPDF 0.8.0). Each line is listed in
-        /// ``DrawingResult/recoveredDashedLines`` and each circle or arc in
-        /// ``DrawingResult/recoveredDashedArcs``, which is how a line type the file states is
-        /// told from one inferred here.
+        /// ``DrawingResult/recoveredDashedLines``, each circle or arc in
+        /// ``DrawingResult/recoveredDashedArcs`` and each whole ellipse in
+        /// ``DrawingResult/recoveredDashedEllipses`` (OCCTSwiftPDF 0.9.0), which is how a line
+        /// type the file states is told from one inferred here.
         ///
         /// It is an inference, and it can be wrong both ways: a row of separate short lines can
-        /// be taken for a dashed line, or short strokes round a circle for a dashed arc, and a
-        /// dashed ellipse or spline is not taken at all. `false` gives the line types as the
-        /// file has them. The other formats have no such strokes and ignore it.
+        /// be taken for a dashed line, or short strokes round a circle for a dashed arc, and the
+        /// dashes of an arc of an ellipse or of a spline are not taken as one curve at all.
+        /// `false` gives the line types as the file has them. The other formats have no such
+        /// strokes and ignore it.
         public var recoversPDFDashedLines: Bool
 
         public init(
@@ -124,10 +126,11 @@ public enum DrawingLoader {
     ///
     /// A PDF gives one page (``Options/pdfPage``, else the first that is not empty), in millimetres
     /// on the sheet: it is **not** at full size, which a ``DrawingWarning/Kind/scaleNotStated``
-    /// warning says. A scanned page is refused. A dashed line, circle or arc drawn dash by dash has
-    /// its strokes marked with the line type of its pattern (``Options/recoversPDFDashedLines``,
-    /// on by default), and is listed in ``DrawingResult/recoveredDashedLines`` or
-    /// ``DrawingResult/recoveredDashedArcs``.
+    /// warning says. A scanned page is refused. A dashed line, circle, arc or whole ellipse drawn
+    /// dash by dash has its strokes marked with the line type of its pattern
+    /// (``Options/recoversPDFDashedLines``, on by default), and is listed in
+    /// ``DrawingResult/recoveredDashedLines``, ``DrawingResult/recoveredDashedArcs`` or
+    /// ``DrawingResult/recoveredDashedEllipses``.
     ///
     /// A DXF or a DWG is read as it is stored, at the size it was drawn at, with the dimensions it
     /// holds as dimensions. With ``Options/recoversDimensions`` on, the dimensions it keeps as loose
@@ -190,7 +193,8 @@ public enum DrawingLoader {
             unexplainedDimensionValues: jww?.unexplainedDimensionValues ?? [],
             layerGroupScales: jww?.layerGroupScales ?? [],
             recoveredDashedLines: pdf?.dashedLines ?? [],
-            recoveredDashedArcs: pdf?.dashedArcs ?? [])
+            recoveredDashedArcs: pdf?.dashedArcs ?? [],
+            recoveredDashedEllipses: pdf?.dashedEllipses ?? [])
 
         // A JWW's dimensions are SwiftJWW's, from its flags, and none are rebuilt from a PDF: only
         // a DXF or a DWG is inferred.

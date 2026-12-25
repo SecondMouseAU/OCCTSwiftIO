@@ -157,14 +157,16 @@ let result = DXFLoader.shapes(of: page.drawing)
 // result.edgeSources and result.drawing, as above; a dashed stroke's line type is `PDF_...`
 ```
 
-A dashed line, circle or arc that the PDF draws dash by dash is an edge for each dash, and each
-names a stroke that `DrawingLoader` marked with the line type of the row
-(`Options.recoversPDFDashedLines`, on by default), so the test above calls those edges dashed
-too. The dashes of a circle are line and polyline edges, not one circle edge. A stroke of no
+A dashed line, circle, arc or ellipse that the PDF draws dash by dash is an edge for each dash
+(for each chord of a dash that is a polyline), and each names a stroke that `DrawingLoader`
+marked with the line type of the row (`Options.recoversPDFDashedLines`, on by default), so the
+test above calls those edges dashed too. The dashes of a circle are straight edges, not one
+circle edge, and those of an ellipse are straight edges, not one ellipse edge. A stroke of no
 length that is part of such a row (OCCTSwiftPDF 0.8.0 marks it with the row) has no edge: it is
 a `LINE` of no length, counted in a `.degenerate` warning, as it was when it read `Continuous`.
-`page.recoveredDashedLines` and `page.recoveredDashedArcs` say which entities were marked and
-not stated
+`page.recoveredDashedLines`, `page.recoveredDashedArcs` and `page.recoveredDashedEllipses` say
+which entities were marked and not stated, and which strokes are one line, circle, arc or
+ellipse
 ([Dashed lines drawn as strokes](DrawingLoader.md#dashed-lines-drawn-as-strokes)).
 
 A PDF's line types are in the [DrawingLoader reference](DrawingLoader.md#what-comes-out).
