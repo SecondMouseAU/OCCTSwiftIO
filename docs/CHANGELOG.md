@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.15.0 (2026-12-25)
 
 Additive: one new result field, `DrawingResult.recoveredDashedStrokes`, and the OCCTSwiftPDF
 floor moves to 0.11.0. No entity, line type, identity, warning or edge of any read changes.
