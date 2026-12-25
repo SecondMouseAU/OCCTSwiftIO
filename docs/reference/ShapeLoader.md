@@ -69,7 +69,10 @@ public struct ShapeLoadResult: @unchecked Sendable {
   compound. An ellipse or a spline whose own curve OCCT would not build is in the compound as lines
   and arcs fitted to it, and is `.fitted` (see [Ellipses and splines](#ellipses-and-splines);
   it was `.notBuilt` until [#135](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/135)).
-  `DrawingLoader` gives none of the four; it returns the entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
+  A spline of fit points whose stored end tangents were not used is in the compound as the curve
+  through its fit points alone, and is `.tangentsNotUsed` (see
+  [End tangents of a fit-point spline](#end-tangents-of-a-fit-point-spline)).
+  `DrawingLoader` gives none of the five; it returns the entities themselves. A JWW is read as `DrawingLoader` reads it, at full size, so it also carries
   the JWW warnings (a layer group with no scale, groups at different scales, dimension values no
   rebuilt dimension explains, strings that are not all CP932; see [DrawingLoader](DrawingLoader.md#jww),
   [#67](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/67)).
@@ -203,11 +206,12 @@ fitted to it. The edges lie in the `Z = 0` plane, as every edge of this path doe
   billionth of the control polygon's extent. A closed periodic spline whose control points wrap is
   one closed edge. A spline flagged closed whose curve does not end where it began gets a line
   that closes it, as SwiftDXF closes it when it fits or flattens it.
-- **A `SPLINE` of fit points alone** is a B-spline through all of them (OCCT's interpolation: a
-  cubic through the points, closed on itself when the spline is closed). The file's end tangents
-  are not read, so a curve between the points can differ from the one a CAD program draws; two
-  fit points are a line. SwiftDXF flattens such a spline as a Catmull-Rom curve, which this does
-  not follow.
+- **A `SPLINE` of fit points alone** is a B-spline through all of them. With no end tangent
+  stored, and when it is closed, it is OCCT's interpolation (a cubic through the points, closed
+  on itself when the spline is closed), and two fit points are a line. An open one that stores
+  an end tangent is the cubic that tangent gives: see
+  [End tangents of a fit-point spline](#end-tangents-of-a-fit-point-spline). SwiftDXF flattens
+  such a spline as a Catmull-Rom curve, which this does not follow.
 - **A spline that is exactly a line or one circle** (SwiftDXF's `CurveFit.isExact`) is that edge,
   as before: a line, a circular arc, or a whole circle (not the two half-turn arcs the fit
   gives).
@@ -217,6 +221,90 @@ fitted to it. The edges lie in the `Z = 0` plane, as every edge of this path doe
   `N SPLINE entities on layer L could not be built by OCCT as the curve itself, so they are in the
   compound as lines and arcs fitted to them`. The count is of entities; nothing is approximated
   without one. An ellipse or a spline with no size is `.degenerate`, as before.
+
+### End tangents of a fit-point spline
+
+A DWG of R2013 or later, and some DXF files, hold a spline as its fit points and the tangents at
+its two ends (groups 12 and 13), with no control points. From
+[#137](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/137) on, an open spline of that kind
+with a tangent at one end or both is built as the curve AutoCAD draws for it, where the rule is
+known. `DXFLoader+FitTangents.swift` holds the rules and `PlanarEdge+FitCurve.swift` the solver.
+
+**What was measured.** AutoCAD's DXF of a fit-point spline writes the control points and knots
+beside the fit points and tangents, so the rule can be read off:
+
+- The curve is a cubic B-spline with one knot at each fit point's parameter and the first and
+  last four times, through every fit point (where the fit tolerance, group 44, is zero).
+- The knots are those the spline states in group 70: 32 is chord length (the parameter of a fit
+  point is the sum of the chords before it) and 128 is uniform. 1024 marks the fit-point method.
+- A stored tangent is the **derivative** of the curve at that end over those knots, with its
+  length: the second control point is the first plus the tangent times a third of the first
+  knot span, to 1e-12 on the samples.
+
+OCCT's own interpolation with tangents (`GeomAPI_Interpolate::Load`, which OCCTSwift calls with
+its default `Scale = true`) replaces a tangent's length with an estimate of its own, and gave
+curves further from AutoCAD's than the interpolation with no tangents on both chord-length
+samples. So the control points are solved here (`n` equations of three terms each for `n` fit
+points) and built with `Curve3D.bspline`.
+
+**What is built.**
+
+| Spline | Edge |
+|---|---|
+| chord-length knots (bit 32, or none of 32, 64, 128 and 256), two fit points or more | the cubic over chord-length knots, each tangent used as a derivative of length 1 |
+| uniform knots (bit 128 alone of the four), two fit points | the cubic over the knots 0 and 1, each tangent used as the derivative it is, with its length |
+| uniform knots, three fit points or more; square-root knots (64); bit 256; more than one of the four bits | as with no tangent, and counted in a `.tangentsNotUsed` warning |
+| closed, or no tangent in the plane | as before, with no warning |
+
+- **No bit means chord length.** A release before R2013 stores no parameterisation, and
+  AutoCAD's DXF of an R2000 fit-point spline says 1064 (1024, 32 and 8).
+- **Over chord-length knots the tangent's length is not used.** This is a decision, not a
+  measurement: both AutoCAD samples with chord-length knots store tangents of length 1, so no
+  sample shows a longer one. A derivative over chord-length knots does not change when the
+  drawing is scaled, while SwiftDXF's block expansion and the contour path's change of unit
+  multiply the stored vector; using its length would make the curve of a spline in a scaled
+  block differ from the scaled curve. Over uniform knots the derivative does scale with the
+  points, so the stored vector is used as it arrives, and `loadContours` multiplies it by
+  `unitScale` as it does the points.
+- **An end with no tangent, beside one that has one, has a zero second derivative.** This is
+  not established against AutoCAD: the one sample of it (a fit tolerance of 1.0) is within
+  0.54 of AutoCAD's curve, which itself passes 1.0 from each inner fit point.
+- **The tangent's z is dropped**, as every z is on this path, and a tangent that is zero in the
+  plane is no tangent. The tangents belong to the first and last fit points kept, after the
+  points within 1e-6 of the one before are left out.
+- **Two fit points with tangents are a cubic**, not the line they were, unless every tangent
+  points along that line, when they are still the line.
+- **Checks.** The solved curve must be at every kept fit point at its knot within 1e-6, and have
+  the derivative asked for at each end. If the system cannot be solved, a control point is not
+  finite or a check fails, the spline is built as with no tangent and counted in the same
+  `.tangentsNotUsed` warning: `N SPLINE entities on layer L store end tangents that could not be
+  used, so they are in the compound as the curve through their fit points alone`. So a spline
+  whose stored tangent did not shape its edge is always counted, except a closed one, which has
+  no end for a tangent to be at.
+- **`loadContours`** gets the same edge (it calls the same builder) and has no such count: a
+  face bounded by a spline whose tangents were not used has the edge of the fit points alone,
+  and neither `fittedCurves` nor a warning says so.
+
+**Distances from AutoCAD's curve**, the greatest over 4,000 points each way, in drawing units:
+
+| Spline | Before | Now |
+|---|---|---|
+| ACadSharp `sample_AC1027`, handle 434: 2 fit points, both tangents (34.9 and 29.4 long, chord 13.2), uniform | 2.23 (a line) | 1e-13 |
+| libredwg `example_2000`, handle 16E: 6 fit points, both tangents, chord length, about 2,443 long | 96.3 | 2e-12 |
+| libredwg `example_2000`, handle 894: 5 fit points, end tangent only, chord length, fit tolerance 1.0, about 1,785 long | 85.6 | 0.54 |
+
+The first is the fixture `Tests/OCCTSwiftIOTests/Fixtures/DXF/acadsharp/fit-spline-434.dxf`,
+which `ShapeFitTangentTests` holds to 1e-10. The other two were measured from libredwg's test
+drawing and are not in this repository.
+
+**Not known, and so not built** ([#166](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/166)):
+what AutoCAD does at the ends of a spline with no tangent at either (such a spline is OCCT's
+interpolation, as before); square-root knots; the spacing of uniform knots over three fit
+points or more; the end condition beside a single tangent; and a fit tolerance above zero,
+where AutoCAD's curve passes near the fit points and this one passes through them.
+
+**From a DWG.** SwiftDWG 0.3.0 writes neither the tangents nor the knot bits of a fit-point
+spline, so a DWG's spline is built as before on it. Both are written from SwiftDWG 0.4.0.
 
 ### Faces bounded by an ellipse or a spline
 
@@ -281,8 +369,8 @@ builds it (the rules above), where the entity can be found on the loop
   Gauss rule over the face, and was 0.02 % out for a face under a B-spline of three spans.
 - **Nesting is decided on the fit.** Which loop is a hole of which is SwiftDXF's answer for the
   fitted loops. A spline of fit points alone is the one curve that can differ from its fit by more
-  than the tolerance, since OCCT interpolates the points and SwiftDXF draws a Catmull-Rom curve
-  through them; if that made a hole cross its outline, the face would not be valid and would be
+  than the tolerance, since this builds a cubic through the points (with the end tangents the
+  file stores) and SwiftDXF draws a Catmull-Rom curve through them; if that made a hole cross its outline, the face would not be valid and would be
   the face of the fit, `.boundaryNotBuilt`.
 - **Not covered** ([#149](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/149) holds these three cases). **(1)** Two curves whose ends meet within the
   join tolerance and not within 1e-7 mm are one curve and one fit (`.endsApart`): a tolerant

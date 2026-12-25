@@ -46,7 +46,8 @@ public struct ShapeLoadResult: @unchecked Sendable {
     /// dimension values that are not dimensions, and for each type and layer of entity that was
     /// read and has no edge (text, a dimension, a hatch), `.noEdges`, and for geometry that made
     /// none, `.degenerate` or `.notBuilt`, and for an ellipse or spline built as lines and arcs
-    /// fitted to it, `.fitted`. Empty for every other format, which have no such notion.
+    /// fitted to it, `.fitted`, and for a spline of fit points built without the end tangents it
+    /// stores, `.tangentsNotUsed`. Empty for every other format, which have no such notion.
     public var warnings: [DrawingWarning]
 
     /// The drawing the edges were made from, with its block references expanded.

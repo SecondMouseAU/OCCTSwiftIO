@@ -17,6 +17,8 @@ extension DXFLoader {
     enum CurveEdges {
         /// The edges of the curve: one, or a spline's and the line that closes it.
         case edges([Shape])
+        /// The edges of a fit-point spline built without the end tangents it stores.
+        case edgesWithoutTangents([Shape])
         /// The entity has no size (no major axis, no sweep, one point), so it has no edge.
         case noSize
         /// The curve could not be built, though it has a size.
@@ -35,7 +37,8 @@ extension DXFLoader {
     ///   drawn as one is a circle edge.
     /// - A spline with control points is a B-spline edge of those control points, knots, degree
     ///   and weights, as SwiftDXF evaluates it (``SplineData``). A spline of fit points alone is
-    ///   a B-spline through them.
+    ///   a B-spline through them, with the end tangents it stores where it is open
+    ///   (``FitTangents``).
     /// - A spline that SwiftDXF's fit says is exactly a line or a circular arc is that, as
     ///   #75 had it, and a circle's two half-turn arcs are one circle.
     /// - A spline flagged closed whose curve does not end where it began is closed by a line, as
@@ -112,17 +115,21 @@ extension DXFLoader {
         // SwiftDXF's fit is the judge of size and of a line or a circle: it gives no pieces for a
         // spline of no size and `isExact` for one that is a line or a circle.
         guard let fit, !fit.pieces.isEmpty else { return .noSize }
-        if fit.isExact, let exact = exactEdge(of: fit.pieces) {
+        // A stored tangent that is not along the line bends a spline SwiftDXF's fit, which does
+        // not use it, calls a line.
+        let tangents = FitTangents(spline)
+        var staysExact = true
+        if let tangents, let first = spline.fitPoints.first, let last = spline.fitPoints.last {
+            staysExact = tangents.areAlong(from: first, to: last)
+        }
+        if fit.isExact, staysExact, let exact = exactEdge(of: fit.pieces) {
             return .edges([exact])
         }
-        let built: [Shape]?
         if !spline.controlPoints.isEmpty, let data = SplineData(spline) {
-            built = bsplineEdges(spline, data)
-        } else {
-            built = interpolatedEdges(spline)
+            return bsplineEdges(spline, data).map { .edges($0) } ?? .notBuilt
         }
-        guard let built else { return .notBuilt }
-        return .edges(built)
+        guard let built = interpolatedEdges(spline, tangents: tangents) else { return .notBuilt }
+        return built.usesTangents ? .edges(built.edges) : .edgesWithoutTangents(built.edges)
     }
 
     /// The B-spline edge of a spline's control data, and the line that closes it where it is
@@ -153,10 +160,13 @@ extension DXFLoader {
 
     /// The edge of a spline that has fit points and no control points: a B-spline through them.
     ///
-    /// SwiftDXF flattens such a spline as a Catmull-Rom curve, which "approximates the curve, it
-    /// does not reproduce a file's tangent data"; an interpolating B-spline is the curve a fit
-    /// point spline is. Two points are a line. `nil` where OCCT cannot interpolate them.
-    private static func interpolatedEdges(_ spline: DXF.Spline) -> [Shape]? {
+    /// With `tangents`, it is the cubic they give (``FitTangents/curve(through:)``); where that
+    /// is not built, and with none, it is OCCT's interpolation, and two points are a line.
+    /// `usesTangents` is false only where `tangents` were given and not used. `nil` where OCCT
+    /// cannot interpolate the points.
+    private static func interpolatedEdges(
+        _ spline: DXF.Spline, tangents: FitTangents?
+    ) -> (edges: [Shape], usesTangents: Bool)? {
         var points: [DXF.Point] = []
         for point in spline.fitPoints where point.x.isFinite && point.y.isFinite {
             // OCCT asks for points more than 1e-6 apart, an absolute limit of its own.
@@ -174,17 +184,33 @@ extension DXFLoader {
         guard let first = points.first, let last = points.last, points.count >= 2 else {
             return nil
         }
-        if points.count == 2 { return PlanarEdge.line(from: first, to: last).map { [$0] } }
+        // The tangents are those of the first and last points kept. Two points with tangents
+        // along the line between them are that line, as two points with none are.
+        if let tangents, points.count == 2, tangents.areAlong(from: first, to: last) {
+            return PlanarEdge.line(from: first, to: last).map { ([$0], true) }
+        }
+        if let tangents, let curve = tangents.curve(through: points),
+            isAt(curve.startPoint, first), isAt(curve.endPoint, last),
+            let edge = PlanarEdge.edge(of: curve)
+        {
+            return ([edge], true)
+        }
+        let usesTangents = tangents == nil
+        if points.count == 2 {
+            return PlanarEdge.line(from: first, to: last).map { ([$0], usesTangents) }
+        }
         guard let curve = PlanarEdge.interpolatedCurve(through: points, closed: spline.isClosed)
         else { return nil }
         // It must begin at the first fit point, and end at the last, or where it began if closed.
-        let (start, end) = (curve.startPoint, curve.endPoint)
-        let wanted = spline.isClosed ? first : last
-        guard hypot(start.x - first.x, start.y - first.y) <= 1e-6,
-            hypot(end.x - wanted.x, end.y - wanted.y) <= 1e-6,
+        guard isAt(curve.startPoint, first), isAt(curve.endPoint, spline.isClosed ? first : last),
             let edge = PlanarEdge.edge(of: curve)
         else { return nil }
-        return [edge]
+        return ([edge], usesTangents)
+    }
+
+    /// Whether a point of a curve is at `point`, within the 1e-6 OCCT keeps fit points apart by.
+    private static func isAt(_ found: SIMD3<Double>, _ point: DXF.Point) -> Bool {
+        hypot(found.x - point.x, found.y - point.y) <= 1e-6
     }
 
     /// The one edge of pieces SwiftDXF's fit says are the curve itself: the line, or the circular

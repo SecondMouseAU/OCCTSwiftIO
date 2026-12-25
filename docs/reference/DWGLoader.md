@@ -122,6 +122,9 @@ below 0.3.0 for now" (v2.0.1) is what was known of it before it was released.
   also by sampling. The reader runs in this process, unlike the converter it replaces; a pipeline
   that reads DWGs it does not trust may want to run it out of process.
 - **Splines** that AutoCAD stored as fit points only come back with fit points and no control points.
+  `ShapeLoader` builds an open one with the end tangents and knots the file states, which
+  SwiftDWG writes from 0.4.0
+  ([ShapeLoader](ShapeLoader.md#end-tangents-of-a-fit-point-spline)).
 - **Leader hook lines** have the vertices the DWG holds, not the extra vertex AutoCAD adds in its DXF.
 - **True colours.** An entity's true colour comes with the palette index AutoCAD chose. A layer's
   does not, so its index is the nearest one in RGB, which AutoCAD picks differently now and then.

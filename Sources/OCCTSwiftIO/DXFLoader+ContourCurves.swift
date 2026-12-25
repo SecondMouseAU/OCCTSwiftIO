@@ -167,6 +167,10 @@ extension DXFLoader {
             case .spline(var spline):
                 spline.controlPoints = spline.controlPoints.map(scaled)
                 spline.fitPoints = spline.fitPoints.map(scaled)
+                // A tangent over uniform knots is a derivative of the points, so it is scaled as
+                // they are.
+                spline.startTangent = spline.startTangent.map(scaled)
+                spline.endTangent = spline.endTangent.map(scaled)
                 return .spline(spline)
             default:
                 return entity

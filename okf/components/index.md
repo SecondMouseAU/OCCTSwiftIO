@@ -48,7 +48,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     to one, #111; named as a JWW's are but not chosen by SwiftJWW's rules), and the scale they
     imply, with how many values support it and how many do not, is offered in `inferredScales`
     and `inferredScale` and not applied (#72); a JWW ignores it.
-    Needs SwiftDXF 0.7.1 or later, SwiftJWW 2.3.0 or later and SwiftDWG 0.3.0 or later, with no
+    Needs SwiftDXF 0.8.0 or later, SwiftJWW 2.3.0 or later and SwiftDWG 0.3.0 or later, with no
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
@@ -100,7 +100,8 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     fills, wipeouts, 3D faces), and `.degenerate` and `.notBuilt` warnings for geometry that made
     none (no size; OCCT would not build it), and a `.fitted` warning for geometry that is in the
     compound only as fitted lines and arcs (an ellipse or spline OCCT would not build as its own
-    curve). An ellipse is an ellipse
+    curve), and a `.tangentsNotUsed` warning for a spline of fit points whose stored end tangents
+    were not used (#137; the rules are in `docs/reference/ShapeLoader.md`). An ellipse is an ellipse
     edge and a spline a B-spline edge; use `DrawingLoader` for the entities.
   - `DirectoryWatcher`: kqueue-backed file/directory create/modify notifications, on macOS and iOS
     (`#if canImport(Darwin)`, #98; compiled for iOS, not run there; see

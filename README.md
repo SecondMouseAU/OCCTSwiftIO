@@ -216,7 +216,7 @@ for each edge of the compound, the entity of `ShapeLoadResult.drawing` it came f
 can ask for the edge's layer, identity and line type and, for one, tell a hidden line from a
 visible one ([reference](docs/reference/ShapeLoader.md#edge-sources)). Within the compound, an `ELLIPSE` (and an
 elliptical arc, which a JWW writes as one) is an ellipse edge and a `SPLINE` is a B-spline edge of
-its own control points, knots, degree and weights (or an interpolating B-spline, for a spline of fit
+its own control points, knots, degree and weights (or a cubic through the points, with the end tangents the file stores, for a spline of fit
 points alone), and a spline that is really a line or a circle comes back as that one edge. Where
 OCCT will not build the curve, it is lines and circular arcs fitted within one ten-thousandth of the
 drawing diagonal in the drawing's own units, and a `.fitted` warning counts it. `loadContours`
