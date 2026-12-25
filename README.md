@@ -142,7 +142,7 @@ is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.10.0 or later) give
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. A point a path repeats (a line to where the pen already is, in a path that
 draws more) is no entity, and does not cut a spline or an ellipse in two (OCCTSwiftPDF 0.9.0).
-An arc drawn as seven chords or more is an `.arc` (OCCTSwiftPDF 0.10.0; eight until then), and
+Seven chords or more that fit a circle are an `.arc` (OCCTSwiftPDF 0.10.0; eight until then), and
 where lines meet a curve at a point the path writes twice, their polyline has that vertex once.
 The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid

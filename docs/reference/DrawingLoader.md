@@ -285,7 +285,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   [#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)); and a short run that does
   not fit rules out a longer one
   ([#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)). The 4,005 arcs of seven
-  chords it adds on those sheets are all from one writer.
+  chords it adds over all 326 sheets are all from one writer.
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two

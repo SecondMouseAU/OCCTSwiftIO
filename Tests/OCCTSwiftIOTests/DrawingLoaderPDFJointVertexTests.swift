@@ -107,6 +107,31 @@ struct DrawingLoaderPDFJointVertexTests {
         #expect(DrawingLoaderPDFRepeatedPointTests.points(in: drawing) == 0)
     }
 
+    @Test(
+        "two lines after a recovered arc, with the joint written again, are three vertices",
+        arguments: [1, 2])
+    func linesAfterArc(repeats: Int) throws {
+        // The arc is eight chords, which every floor since 0.4.0 fits, so only the joint is
+        // under test: upstream reads a joint with a recovered entity on another branch than a
+        // joint with a curve. This read is the same on 0.9.0, so the test holds that branch
+        // where it is and does not show the change of 0.10.0.
+        let arc = DrawingLoaderPDFSevenChordArcTests.self
+        func content(_ repeats: Int) -> String {
+            let angle = (arc.from + arc.sweep) * .pi / 180
+            let x = PDFFixture.number(arc.center.0 + arc.radius * cos(angle))
+            let y = PDFFixture.number(arc.center.1 + arc.radius * sin(angle))
+            var out = [String(arc.arc(chords: 8).dropLast(2))]
+            out += Array(repeating: "\(x) \(y) l", count: repeats)
+            out += ["150 420 l", "100 380 l"]
+            return out.joined(separator: "\n") + " S"
+        }
+        let drawing = try Self.read(content(repeats))
+        #expect(drawing.entities.map(\.typeName) == ["ARC", "POLYLINE"])
+        #expect(Self.vertices(drawing).count == 3)
+        let plain = try Self.read(content(0))
+        #expect(drawing.entities.map { "\($0)" } == plain.entities.map { "\($0)" })
+    }
+
     @Test("the shapes path has an edge for the curve and each line, and nothing of no size")
     func edges() throws {
         let result = DXFLoader.shapes(of: try Self.read(Self.curveThenLines(2, repeats: 1)))

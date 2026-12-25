@@ -71,7 +71,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     together say which line types were inferred, but for one case: dashes that pass for an arc
     of a circle and fit an ellipse better are marked and are in no list. The strokes of a dashed
     ellipse stay strokes, so no ellipse edge is built of one. A point a path repeats is no
-    entity and cuts no spline or ellipse in two (0.9.0). An arc drawn as seven chords is an
+    entity and cuts no spline or ellipse in two (0.9.0). Seven chords that fit a circle are an
     `.arc` (0.10.0; eight until then), and a run of lines that meets a curve at a repeated
     point has that vertex once. `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
