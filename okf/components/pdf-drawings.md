@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.10.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.10.1"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
 `dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
@@ -27,7 +27,7 @@ already is, where the subpath draws more) is no entity from 0.9.0, takes no piec
 the identities and does not end a chain of curves or an ellipse; on 0.8.0 it was a `.line` of
 no length, and the curves either side of it were two entities. A stroke of no length that is a
 path of its own is still a `.line`. `DrawingLoaderPDFRepeatedPointTests` holds both, and fails
-on 0.8.0. **An arc of chords has seven or more (0.10.0, which is why the floor is 0.10.0).**
+on 0.8.0. **An arc of chords has seven or more (0.10.0, which is why the floor was 0.10.0).**
 `PDF.ArcFitting.minimumLineSegments` is 7 by default there, where it was 8, and `readPDF` does
 not set it, so an arc a page draws as seven chords is an `.arc` and one arc edge of the shapes
 path, where it was a polyline and seven straight edges; six chords are still a polyline.
@@ -39,13 +39,20 @@ in a `.degenerate` warning. A vertex written twice inside a polyline that is not
 six of their eight tests fail on 0.9.0. 0.10.0 adds no name this package calls and no source
 here changed for it; the floor was raised because `from: "0.9.0"` took 0.10.0 on a fresh
 resolve. No option was added for the least number of chords: it would be new API for an older
-read, and a caller who needs eight reads the page with OCCTSwiftPDF. Keep in mind that the
-limits are open upstream and reach this package as they are: 27 arcs of 8 to 17 chords on
-three of its paired sheets are a shorter arc of another radius
-([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78)), a quarter circle
+read, and a caller who needs eight reads the page with OCCTSwiftPDF. **A run of seven takes
+no chord that a longer arc needs (0.10.1, which is why the floor is 0.10.1).** On 0.10.0, 27
+arcs of 8 to 17 chords on three of upstream's paired sheets were a shorter arc of another
+radius ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78)); 0.10.1
+finds the arcs of eight chords or more first and a run of seven only in the chords none of
+them took. `DrawingLoaderPDFLongerArcTests` holds two such strokes, which follow upstream's
+own test, and both of its tests fail on 0.10.0. 0.10.1 adds no name this package calls and no
+source here changed for it; the floor was raised because `from: "0.10.0"` took 0.10.1 on a
+fresh resolve. Keep in mind that the limits left are open upstream and reach this package as
+they are: a small circle of about 30 chords is read as two or three arcs and not as one
+circle ([#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)), a quarter circle
 of seven chords cut at equal angles and rounded to a grid can be read as the wrong circle
-([#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)), and a short run that does
-not fit rules out a longer one
+([#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)), and the search for arcs of
+eight chords or more can rule out a longer run from a first eight that do not fit
 ([#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)). The recovery is partial
 and its limits are OCCTSwiftPDF's (its 0.4.0 release notes, and the shares measured here in
 `Fixtures/Pairs/README.md`): a short Bezier curve of an ellipse or a spline can pass for an arc, a
@@ -191,7 +198,7 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
 fitting option for these recoveries, so nothing here can turn one of them off for a caller who

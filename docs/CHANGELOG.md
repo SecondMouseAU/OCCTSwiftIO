@@ -4,6 +4,74 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
+moves to 0.10.1, which changes what a PDF reads as where a run of seven chords stood on the
+chords of a longer arc, with `Options.recoversPDFDashedLines` on or off.
+
+**An arc of more than seven chords is no longer read as a shorter arc of another radius.**
+v2.14.0 requires OCCTSwiftPDF `from: "0.10.0"`, so a fresh resolve of v2.14.0 already takes
+0.10.1 and reads as below, and its documents list this as an open limit. This raises the floor
+and says what is read.
+
+- **What a caller on v2.14.0 sees differently.** With v2.14.0 resolved to 0.10.1 (a fresh
+  resolve): nothing. With v2.14.0 resolved to OCCTSwiftPDF 0.10.0 (a kept `Package.resolved`):
+  - A run of chords that one arc fits over eight chords or more is that `.arc`, where a run of
+    seven of its chords could be taken first and leave a shorter arc of another radius and a
+    `.polyline` of the chords beside it
+    ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78), closed).
+    0.10.1 runs the whole read with eight chords as the least first, and looks for shorter
+    runs only in the chords that read left. So `drawing.entities` can hold fewer polylines
+    and another arc for such a stroke, and every later index moves with it.
+  - On the shapes path such a stroke is one arc edge, where it was a shorter arc edge and
+    straight edges.
+  - A run of seven chords that stands on no longer arc's chords is the arc it was on 0.10.0.
+    Upstream counts 3,983 of the 4,005 arcs of seven chords that 0.10.0 added as kept, and 23
+    that stood on a longer arc's chords as gone.
+  - Short runs on one circle are joined with one another, and a short run on the circle of a
+    longer arc is joined to it. Upstream found no such join on its paired sheets.
+  - A read with `minimumLineSegments: 8`, which this package does not offer, is unchanged.
+- **Measured by OCCTSwiftPDF, not here** (its 0.10.1 release notes; 326 sheets that have a DXF
+  of the same drawing, typed read with dash recovery off): only three sheets change, all of one
+  writer, Acrobat PDFWriter. On them 30 fits are gone and 29 are new, every new one matched to
+  an arc of the DXF; the 27 arcs of 8 to 17 chords that 0.10.0 cut short are the longer arc
+  again. Over all the sheets fits go from 261,729 to 261,728, those matched from 250,151 to
+  250,150, and unmatched ones stay at 3,736.
+- **Cost.** Upstream measured about 16% more processor time for reading a sheet of that
+  writer, and no change for other sheets. It was not timed here.
+- **Limits, which are OCCTSwiftPDF's, open there, and not fixed or measured again here.**
+  - **A small circle of about 30 chords is still read as two or three arcs** and not as one
+    circle ([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)); the
+    arcs above are pieces of such circles.
+  - A quarter circle of seven chords cut at equal angles and rounded to a grid can be read as
+    the wrong circle
+    ([OCCTSwiftPDF#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)), as before.
+  - The search for arcs of eight chords or more can still rule out a longer run from a first
+    eight that do not fit
+    ([OCCTSwiftPDF#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)).
+  - With a least of six chords, arcs of the read with seven are shortened
+    ([OCCTSwiftPDF#82](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/82)). This
+    package does not set the least, so it reads with seven and is not affected.
+- **Floor: OCCTSwiftPDF 0.10.1** (was 0.10.0). 0.10.1 adds no name this package calls, so this
+  package compiles on 0.10.0; the floor is raised so that the documents and the tests describe
+  one read.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFLongerArcTests`, two tests.
+  Two strokes on the grid of a 300 dpi driver, of ten chords and of fourteen, which follow the
+  shapes of OCCTSwiftPDF's own `LongerArcTests`: each is one `.arc`, tagged `FITTED`, that
+  sweeps 114 or 189 degrees to within one, ends within a grid step (0.085 mm) of the ends of
+  the stroke and has every vertex within a step of its circle; and the shapes path builds one
+  arc edge of the ten chords and a line edge of the line beside it. With OCCTSwiftPDF pinned to
+  0.10.0 both fail (10 expectations): there the ten chords are an arc of 69 degrees and a
+  polyline, which the shapes path makes an arc edge and three straight edges of, and the
+  fourteen are a polyline, an arc and a polyline. The existing PDF suites pass on 0.10.1 with
+  no expectation changed, `SyntheticPairEdgeTests` among them, so its floors for the nine pairs
+  of `Fixtures/Pairs` are unchanged.
+- **Not measured:** any real drawing through this package (the figures above are upstream's),
+  what 0.10.1 adds to the time of a read, the edge counts and shares of the nine pairs on
+  0.10.1 (the suite's floors hold; the table in `Fixtures/Pairs/README.md` is as measured on
+  0.10.0), and the limits above on pages of this package's own.
+
 ## v2.14.0 (2026-12-25)
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor

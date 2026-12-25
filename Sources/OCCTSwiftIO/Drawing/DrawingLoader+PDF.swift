@@ -79,7 +79,8 @@ extension DrawingLoader {
         // a run of dashes is marked with it and is in its report's range. So is
         // `DashRecovery.ellipses` (0.9.0): dashes all the way round one ellipse are reported as
         // one dashed ellipse, and stay the strokes they are. The least number of chords of an
-        // arc is a default taken as it is (`minimumLineSegments`, 7 from 0.10.0, 8 before).
+        // arc is a default taken as it is (`minimumLineSegments`, 7 from 0.10.0, 8 before); from
+        // 0.10.1 the arcs of eight chords or more are found first, and a run of seven after.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {

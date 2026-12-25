@@ -65,9 +65,11 @@ Before that the first held 4 circles and 16 splines, and the second 4 arcs, no e
 | `lofted-freeform-first-std-plain` | 34 | 2 | 6 | 0 | 6 | 10 |
 | `cylinder-cross-hole-oblique-plain` | 28 | 2 | 0 | 0 | 12 | 12 |
 
-The PDF's edges, as measured with OCCTSwiftPDF 0.5.0 and again with 0.9.0 and 0.10.0, the
-floor now, which gave the same counts and the same shares to three places for all nine PDFs
-(the lower least number of chords of 0.10.0 adds no arc to any of them; 0.4.0 gave the
+The PDF's edges, as measured with OCCTSwiftPDF 0.5.0 and again with 0.9.0 and 0.10.0,
+which gave the same counts and the same shares to three places for all nine PDFs
+(the lower least number of chords of 0.10.0 adds no arc to any of them; on 0.10.1, the floor
+now, the suite passes with no expectation changed, and the counts and shares were not printed
+again; 0.4.0 gave the
 same but for the two rows of `lofted-freeform`, which had 3 circles and 8 arcs, and 2 arcs):
 
 | Pair | Lines | Circles | Arcs | Ellipses | Elliptical arcs | Splines |
@@ -150,7 +152,7 @@ counted against its spline share.)
 
 The floor was raised to OCCTSwiftPDF 0.4.0 because of this suite (it was 0.5.0 after that, for the line
 types of a PDF's entities and for the join above, then 0.6.0, for dashed lines drawn as
-strokes, then 0.7.0, for dashed circles and arcs drawn as strokes, 0.8.0, for the strokes of no length beside such dashes, 0.9.0, for whole dashed ellipses, and is 0.10.0 now, for arcs of seven chords). This is the record of what was measured
+strokes, then 0.7.0, for dashed circles and arcs drawn as strokes, 0.8.0, for the strokes of no length beside such dashes, 0.9.0, for whole dashed ellipses, 0.10.0, for arcs of seven chords, and is 0.10.1 now, for the longer arcs a run of seven had cut short). This is the record of what was measured
 before it was raised, on the fixtures as they were before #141 (28 whole circles in the nine
 DXFs, where there are now 36); it was not measured again on the regenerated files. On
 OCCTSwiftPDF 0.3.0, which recovers circles and arcs only, 24 expectations of the suite fail:
