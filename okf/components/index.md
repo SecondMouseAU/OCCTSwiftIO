@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.10.1 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.11.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -67,9 +67,11 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     `.marked`, so no entity is added, removed or moved; a stroke of no length that follows the
     row is part of it, OCCTSwiftPDF 0.8.0). `DrawingResult.recoveredDashedLines` lists each line,
     `DrawingResult.recoveredDashedArcs` each circle or arc (#153) and
-    `DrawingResult.recoveredDashedEllipses` each whole ellipse (OCCTSwiftPDF 0.9.0), which
-    together say which line types were inferred, but for one case: dashes that pass for an arc
-    of a circle and fit an ellipse better are marked and are in no list. The strokes of a dashed
+    `DrawingResult.recoveredDashedEllipses` each whole ellipse (OCCTSwiftPDF 0.9.0) and
+    `DrawingResult.recoveredDashedStrokes` each run that is marked and given no shape (dashes
+    that pass for an arc of a circle and fit an ellipse better; OCCTSwiftPDF 0.11.0), which
+    together say which line types were inferred: every entity whose line type the option
+    changes is in exactly one of the four. The strokes of a dashed
     ellipse stay strokes, so no ellipse edge is built of one. A point a path repeats is no
     entity and cuts no spline or ellipse in two (0.9.0). Seven chords that fit a circle are an
     `.arc` (0.10.0; eight until then; from 0.10.1 a run of seven takes no chord a longer arc

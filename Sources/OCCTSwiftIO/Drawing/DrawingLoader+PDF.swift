@@ -28,6 +28,8 @@ extension DrawingLoader {
         var dashedArcs: [PDF.DashedArc] = []
         /// The whole dashed ellipses recovered from short solid strokes, under the same option.
         var dashedEllipses: [PDF.DashedEllipse] = []
+        /// The runs of dashes that were given a line type and no shape, under the same option.
+        var dashedStrokes: [PDF.DashedStrokes] = []
     }
 
     /// Where a PDF's header, `%PDF-` and a version digit, is: readers accept one anywhere in the
@@ -78,7 +80,9 @@ extension DrawingLoader {
         // and so is `DashRecovery.zeroLengthStrokes` (0.8.0): a stroke of no length that follows
         // a run of dashes is marked with it and is in its report's range. So is
         // `DashRecovery.ellipses` (0.9.0): dashes all the way round one ellipse are reported as
-        // one dashed ellipse, and stay the strokes they are. The least number of chords of an
+        // one dashed ellipse, and stay the strokes they are. A run that was refused as a circular
+        // arc because an ellipse fits it better is marked too, and is reported with no shape
+        // (`dashedStrokes`, 0.11.0). The least number of chords of an
         // arc is a default taken as it is (`minimumLineSegments`, 7 from 0.10.0, 8 before); from
         // 0.10.1 the arcs of eight chords or more are found first, and a run of seven after.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
@@ -98,7 +102,7 @@ extension DrawingLoader {
             pageCount: document.pageCount,
             warnings: pdfWarnings(for: page, pageCount: document.pageCount),
             dashedLines: fitted.dashedLines, dashedArcs: fitted.dashedArcs,
-            dashedEllipses: fitted.dashedEllipses)
+            dashedEllipses: fitted.dashedEllipses, dashedStrokes: fitted.dashedStrokes)
     }
 
     /// The document, and the page to read from it: `requested`, else the first page that is not

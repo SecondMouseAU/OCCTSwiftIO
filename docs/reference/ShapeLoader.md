@@ -164,9 +164,9 @@ test above calls those edges dashed too. The dashes of a circle are straight edg
 circle edge, and those of an ellipse are straight edges, not one ellipse edge. A stroke of no
 length that is part of such a row (OCCTSwiftPDF 0.8.0 marks it with the row) has no edge: it is
 a `LINE` of no length, counted in a `.degenerate` warning, as it was when it read `Continuous`.
-`page.recoveredDashedLines`, `page.recoveredDashedArcs` and `page.recoveredDashedEllipses` say
-which entities were marked and not stated, and which strokes are one line, circle, arc or
-ellipse
+`page.recoveredDashedLines`, `page.recoveredDashedArcs`, `page.recoveredDashedEllipses` and
+`page.recoveredDashedStrokes` say which entities were marked and not stated, and which strokes
+are one line, circle, arc or ellipse, or one run of dashes whose curve is not known
 ([Dashed lines drawn as strokes](DrawingLoader.md#dashed-lines-drawn-as-strokes)).
 
 A PDF's line types are in the [DrawingLoader reference](DrawingLoader.md#what-comes-out).
