@@ -137,7 +137,7 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.10.1 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.11.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. A point a path repeats (a line to where the pen already is, in a path that
@@ -156,14 +156,15 @@ every stroke as its own entity and has the `PDF_` name of the measured pattern o
 has a stroke of no length that follows the row, which such a writer draws where the dashed
 entity ends. `result.recoveredDashedLines` lists each such line, `result.recoveredDashedArcs`
 each such circle or arc (with its centre and radius) and `result.recoveredDashedEllipses` each
-such whole ellipse (with its centre and axes; OCCTSwiftPDF 0.9.0): read all three to see which
-line types were inferred. The strokes of a dashed ellipse stay strokes, so no ellipse edge is
+such whole ellipse (with its centre and axes; OCCTSwiftPDF 0.9.0), and
+`result.recoveredDashedStrokes` each run of dashes that is marked and given no shape
+(OCCTSwiftPDF 0.11.0): read all four to see which line types were inferred. The strokes of a dashed ellipse stay strokes, so no ellipse edge is
 built of one, and the list is what says which strokes are one ellipse.
 `Options(recoversPDFDashedLines: false)` gives the line types as the file has them, for all of
 them alike. It is an inference: a row of separate short lines can be marked, short strokes round
 a circle can be, the dashes of an arc of an ellipse or of a spline are not taken as one curve,
-and dashes that pass for an arc of a circle but fit an ellipse better are marked and are in no
-list. The ellipse rules come from one family of sheets through one writer (the figures are in
+and dashes that pass for an arc of a circle but fit an ellipse better are marked and are listed
+in `recoveredDashedStrokes` with no curve. The ellipse rules come from one family of sheets through one writer (the figures are in
 the reference). The
 line type is on the entities only: a BRep edge does not carry one, and `edgeSources` names the
 entity of each edge of `DXFLoader.shapes(of:)`

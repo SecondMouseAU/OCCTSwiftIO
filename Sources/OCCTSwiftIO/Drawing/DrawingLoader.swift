@@ -64,7 +64,9 @@ public enum DrawingLoader {
         /// it and has its line type (OCCTSwiftPDF 0.8.0). Each line is listed in
         /// ``DrawingResult/recoveredDashedLines``, each circle or arc in
         /// ``DrawingResult/recoveredDashedArcs`` and each whole ellipse in
-        /// ``DrawingResult/recoveredDashedEllipses`` (OCCTSwiftPDF 0.9.0), which is how a line
+        /// ``DrawingResult/recoveredDashedEllipses`` (OCCTSwiftPDF 0.9.0), and each run of
+        /// dashes that was marked and given no shape in
+        /// ``DrawingResult/recoveredDashedStrokes`` (OCCTSwiftPDF 0.11.0), which is how a line
         /// type the file states is told from one inferred here.
         ///
         /// It is an inference, and it can be wrong both ways: a row of separate short lines can
@@ -130,7 +132,8 @@ public enum DrawingLoader {
     /// dash by dash has its strokes marked with the line type of its pattern
     /// (``Options/recoversPDFDashedLines``, on by default), and is listed in
     /// ``DrawingResult/recoveredDashedLines``, ``DrawingResult/recoveredDashedArcs`` or
-    /// ``DrawingResult/recoveredDashedEllipses``.
+    /// ``DrawingResult/recoveredDashedEllipses``. Dashes that were marked and given no shape
+    /// are listed in ``DrawingResult/recoveredDashedStrokes``.
     ///
     /// A DXF or a DWG is read as it is stored, at the size it was drawn at, with the dimensions it
     /// holds as dimensions. With ``Options/recoversDimensions`` on, the dimensions it keeps as loose
@@ -194,7 +197,8 @@ public enum DrawingLoader {
             layerGroupScales: jww?.layerGroupScales ?? [],
             recoveredDashedLines: pdf?.dashedLines ?? [],
             recoveredDashedArcs: pdf?.dashedArcs ?? [],
-            recoveredDashedEllipses: pdf?.dashedEllipses ?? [])
+            recoveredDashedEllipses: pdf?.dashedEllipses ?? [],
+            recoveredDashedStrokes: pdf?.dashedStrokes ?? [])
 
         // A JWW's dimensions are SwiftJWW's, from its flags, and none are rebuilt from a PDF: only
         // a DXF or a DWG is inferred.

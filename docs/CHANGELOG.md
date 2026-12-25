@@ -4,6 +4,60 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+Additive: one new result field, `DrawingResult.recoveredDashedStrokes`, and the OCCTSwiftPDF
+floor moves to 0.11.0. No entity, line type, identity, warning or edge of any read changes.
+
+**Dashes that are marked and given no shape are listed.** Since v2.13.0 (OCCTSwiftPDF 0.9.0) a
+run of short strokes that one circle fits within the tolerance and an ellipse fits markedly
+better was refused as a dashed arc, kept its inferred `PDF_` line type and was in no list, the
+one case where the lists did not say that a name was inferred. OCCTSwiftPDF 0.11.0 reports such
+a run ([OCCTSwiftPDF#72](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/72)), and this
+passes the report on.
+
+- **New, additive: `DrawingResult.recoveredDashedStrokes`** (`[PDF.DashedStrokes]`,
+  OCCTSwiftPDF's own type, as the other three lists hold its types). Each entry is one run:
+  `entities` (the range of its strokes in `drawing.entities`), `strokes` (their identities),
+  `lineType`, `lineWidth`, `pattern`, `measured`, `dashes`, `gap`, `reason` (one case today,
+  `.ellipseFitsBetter`) and `circleCenter`, `circleRadius` and `circleResidual`, the circle
+  that was refused, which the dashes and the gap are measured along. It is in the order of the
+  entities, and empty for the other formats and for a PDF read with
+  `Options.recoversPDFDashedLines` off. The initialiser takes it as a defaulted last
+  parameter, so a caller that builds a `DrawingResult` compiles unchanged.
+- **The rule now has no exception.** With the option on, every entity whose line type differs
+  from the read with the option off is in exactly one range of `recoveredDashedLines`,
+  `recoveredDashedArcs`, `recoveredDashedEllipses` or `recoveredDashedStrokes`. So a `PDF_`
+  line type on an entity in none of the four is one the file states, and a second read with
+  the option off is no longer needed to tell.
+- **No shape is given, and none is built.** An entry says that its strokes are the dashes of
+  one curve and does not say what the curve is. The circle in it is the one that was refused,
+  not the shape of the run. The strokes stay the lines and polylines they are, and
+  `DXFLoader.shapes(of:)` makes the same straight edges of them as before. Nothing in this
+  package reads the list: it is carried from `PDF.FittedDrawing.dashedStrokes` as it is.
+- **What a caller on v2.14.1 sees differently:** nothing in `drawing`, `warnings` or the other
+  three lists. A caller that told stated names from inferred ones by the three lists counted
+  the strokes of such a run as stated; it should read the fourth list too.
+- **Floor: OCCTSwiftPDF 0.11.0** (was 0.10.1). `PDF.DashedStrokes` and
+  `PDF.FittedDrawing.dashedStrokes` do not exist on 0.10.1, so this package does not compile
+  there.
+- **Tests:** `DrawingLoaderPDFDashedEllipseTests`, nine tests (was eight). `refusedArc` now
+  expects the six dashes along the flat side of an ellipse as one entry of the new list, with
+  the entities, identities and line type of those strokes, and holds the rule above entity by
+  entity against a read with the option off; `refusedArcOptionOff` holds that the same page
+  has no entry with the option off; the fixtures test holds that none of the ten fixture PDFs
+  has an entry. On OCCTSwiftPDF 0.10.1 the suite does not compile.
+- **Measured by OCCTSwiftPDF, not here** (its 0.11.0 release notes; 326 sheets that have a DXF
+  of the same drawing): 11 such runs, 74 strokes, on 8 sheets, all from one writer on one
+  family of sheets. Its totals are unchanged (35,876 dashed lines, 2,185 circles and arcs, 56
+  ellipses), and with dash recovery off its reports are byte-identical to 0.10.1's.
+- **Limits, upstream's.** The runs are not recovered as elliptical arcs: its reference
+  drawings do not confirm that they are. Six of the 11 have four reference line ends or fewer
+  near them, and two are whole small ellipses under the floor of its ellipse search
+  ([OCCTSwiftPDF#69](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/69)). A refused run
+  that is then extended by strokes of no length is reported with the circle through the whole
+  run, and no test there or here builds that case.
+
 ## v2.14.1 (2026-12-25)
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor

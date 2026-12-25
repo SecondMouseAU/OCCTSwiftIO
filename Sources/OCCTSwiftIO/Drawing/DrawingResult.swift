@@ -67,13 +67,12 @@ public struct DrawingResult: Sendable {
     /// that OCCTSwiftPDF takes for one dashed line is here: `entities` is the range of its
     /// strokes in `drawing.entities`, `lineType` the name written on each of them in
     /// `drawing.entityLineTypes`, and `dashes`, `gap` and `measured` what was measured. An entity
-    /// in a range, here, in ``recoveredDashedArcs`` or in ``recoveredDashedEllipses``, was
-    /// stroked solid, and its line type is an inference. One with a `PDF_` line type that is in
-    /// no range was, as a rule, stroked with that dash pattern in the file. The exception
-    /// (OCCTSwiftPDF 0.9.0) is dashes that pass for an arc of a circle and fit an ellipse
-    /// better: they are marked and are in no list, and only a read with the option off tells
-    /// them from stated ones. Empty for the other formats, and for a PDF read with the option
-    /// off.
+    /// in a range, here, in ``recoveredDashedArcs``, in ``recoveredDashedEllipses`` or in
+    /// ``recoveredDashedStrokes``, was stroked solid, and its line type is an inference. One
+    /// with a `PDF_` line type that is in no range of the four was stroked with that dash
+    /// pattern in the file (OCCTSwiftPDF 0.11.0; until then dashes that pass for an arc of a
+    /// circle and fit an ellipse better were marked and in no list). Empty for the other
+    /// formats, and for a PDF read with the option off.
     ///
     /// A stroke of no length that follows the row (a move and a line to one point, which a
     /// writer draws where a dash is cut to nothing and where the line ends) is in the range and
@@ -92,9 +91,9 @@ public struct DrawingResult: Sendable {
     /// on each of them, and `center`, `radius`, `shape`, `startDeg` and `endDeg` the circle
     /// OCCTSwiftPDF fitted to the row. The strokes stay the lines and polylines they are: no
     /// `CIRCLE` or `ARC` is put in their place. A `PDF_` line type is an inference where its
-    /// entity is in a range here, in ``recoveredDashedLines`` or in
-    /// ``recoveredDashedEllipses``, so read all three. Empty for the other formats, and for a
-    /// PDF read with the option off.
+    /// entity is in a range here, in ``recoveredDashedLines``, in
+    /// ``recoveredDashedEllipses`` or in ``recoveredDashedStrokes``, so read all four. Empty
+    /// for the other formats, and for a PDF read with the option off.
     ///
     /// A stroke of no length that follows the row is in the range, as for a line (OCCTSwiftPDF
     /// 0.8.0), and the end of the arc can lie on it, past the last dash: `endDeg`, or
@@ -117,10 +116,32 @@ public struct DrawingResult: Sendable {
     ///
     /// Only dashes that go all the way round one ellipse are listed. Dashes along an arc of an
     /// ellipse are not, and where they would pass for an arc of a circle that an ellipse fits
-    /// better, they are in no list: the strokes have the dashed line type and nothing names the
-    /// curve. Every ellipse OCCTSwiftPDF measured the rules on is from one family of sheets
-    /// through one writer.
+    /// better, they are an entry of ``recoveredDashedStrokes``: the strokes have the dashed
+    /// line type and nothing names the curve. Every ellipse OCCTSwiftPDF measured the rules on
+    /// is from one family of sheets through one writer.
     public var recoveredDashedEllipses: [PDF.DashedEllipse]
+
+    /// The runs of dashes of a PDF that were recovered from short solid strokes and given a
+    /// line type and no shape, in the order of their entities.
+    ///
+    /// The same option governs them (``DrawingLoader/Options/recoversPDFDashedLines``). Each is
+    /// a run of strokes that OCCTSwiftPDF took for the dashes of one curve without saying what
+    /// the curve is (OCCTSwiftPDF 0.11.0): `entities` is the range of its strokes in
+    /// `drawing.entities`, `lineType` the name written on each of them, `strokes` their
+    /// identities, and `dashes`, `gap` and `measured` what was measured. `reason` says why no
+    /// shape is given. The one reason there is today is `ellipseFitsBetter`: one circle passes
+    /// within the tolerance of every stroke and an ellipse fits them markedly better, so the
+    /// run is no entry of ``recoveredDashedArcs``, and an arc of an ellipse is not recovered.
+    /// `circleCenter`, `circleRadius` and `circleResidual` are the circle that was refused,
+    /// which the dashes and the gap are measured along. It is not the shape of the run, and
+    /// nothing here builds a curve of it: the strokes stay the lines and polylines they are,
+    /// and the shapes path makes straight edges of them.
+    ///
+    /// With this list every entity whose line type the option changes is in exactly one range
+    /// of ``recoveredDashedLines``, ``recoveredDashedArcs``, ``recoveredDashedEllipses`` or
+    /// this list, so a `PDF_` line type on an entity in none of the four is one the file
+    /// states. Empty for the other formats, and for a PDF read with the option off.
+    public var recoveredDashedStrokes: [PDF.DashedStrokes]
 
     public init(
         drawing: DXF.Drawing, source: DrawingSource, warnings: [DrawingWarning],
@@ -130,7 +151,8 @@ public struct DrawingResult: Sendable {
         inferredScales: [DXF.DimensionRebuild.ScaleEstimate] = [], inferredScale: Double? = nil,
         recoveredDashedLines: [PDF.DashedLine] = [],
         recoveredDashedArcs: [PDF.DashedArc] = [],
-        recoveredDashedEllipses: [PDF.DashedEllipse] = []
+        recoveredDashedEllipses: [PDF.DashedEllipse] = [],
+        recoveredDashedStrokes: [PDF.DashedStrokes] = []
     ) {
         self.drawing = drawing
         self.source = source
@@ -143,6 +165,7 @@ public struct DrawingResult: Sendable {
         self.recoveredDashedLines = recoveredDashedLines
         self.recoveredDashedArcs = recoveredDashedArcs
         self.recoveredDashedEllipses = recoveredDashedEllipses
+        self.recoveredDashedStrokes = recoveredDashedStrokes
     }
 }
 

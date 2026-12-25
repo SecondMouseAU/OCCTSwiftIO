@@ -9,7 +9,9 @@ import Testing
 /// The dashes are short solid strokes with no dash pattern, and the option is
 /// `Options.recoversPDFDashedLines`, on by default, which governs lines, circles, arcs and
 /// ellipses alike. OCCTSwiftPDF reports a dashed ellipse from 0.9.0
-/// (`PDF.DashRecovery.ellipses`, on by default there and not set here).
+/// (`PDF.DashRecovery.ellipses`, on by default there and not set here), and from 0.11.0 a run
+/// of dashes it refuses as a circular arc because an ellipse fits better, with no shape
+/// (`DrawingResult.recoveredDashedStrokes`).
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The ellipse has semi-axes of
 /// 60 and 30 points about (600, 300), with its major axis turned 20 degrees: a dashed circle
@@ -232,12 +234,19 @@ struct DrawingLoaderPDFDashedEllipseTests {
         }
     }
 
-    @Test("dashes of an arc of an ellipse that pass for a circle's are marked and in no list")
+    /// The ranges of every entry of the four lists of `result`, in one array.
+    static func listedRanges(of result: DrawingResult) -> [Swift.Range<Int>] {
+        result.recoveredDashedLines.map(\.entities) + result.recoveredDashedArcs.map(\.entities)
+            + result.recoveredDashedEllipses.map(\.entities)
+            + result.recoveredDashedStrokes.map(\.entities)
+    }
+
+    @Test("dashes of an arc of an ellipse that pass for a circle's are listed as strokes, no shape")
     func refusedArc() throws {
         // OCCTSwiftPDF refuses the circular arc, since an ellipse fits better, and reports no
         // ellipse, since the dashes do not go all the way round. The strokes keep the dashed
-        // line type all the same, so these six have an inferred name that no list accounts
-        // for: the one case where the three lists do not say which names were inferred.
+        // line type, and from OCCTSwiftPDF 0.11.0 the run is one entry of the fourth list,
+        // which names the strokes and no curve.
         let fixture = Lines.page(Self.flatSide())
         let result = try DrawingLoaderPDFTests.read(fixture)
         let drawing = result.drawing
@@ -248,17 +257,65 @@ struct DrawingLoaderPDFDashedEllipseTests {
         let strokes = drawing.entities.indices.filter {
             drawing.entities[$0].typeName == "POLYLINE"
         }
+        try #require(strokes.count == 6)
         let names = Set(strokes.map { drawing.lineTypeName(ofEntityAt: $0) })
         try #require(names.count == 1)
         let name = try #require(names.first ?? nil)
         #expect(name.hasPrefix("PDF_"))
         #expect(name != Lines.statedName)
-        // A read with the option off is what tells such a name from one the file states.
+
+        // The one entry: the six strokes and no others, with the name each of them has.
+        try #require(result.recoveredDashedStrokes.count == 1)
+        let run = result.recoveredDashedStrokes[0]
+        #expect(Array(run.entities) == strokes)
+        #expect(run.reason == .ellipseFitsBetter)
+        #expect(run.lineType == name)
+        #expect(run.strokes == strokes.map { drawing.identities[$0] })
+        #expect(run.dashes.count == 6)
+        // Each dash is 8 points along the ellipse, and the gap 2.58: the lengths along the
+        // circle that was refused are near those, not equal to them.
+        for length in run.dashes { #expect(abs(length - 8 * Self.mm) < 0.05) }
+        #expect(abs(run.gap - 2.58 * Self.mm) < 0.05)
+        // The circle that was refused passes close to every stroke. It is not the ellipse the
+        // page drew (semi-axes of 60 and 40 points), and the entry gives no curve.
+        #expect(run.circleResidual > 0)
+        #expect(run.circleResidual < 0.05)
+        #expect(run.circleRadius > 60 * Self.mm)
+
+        // The rule, with no exception: an entity whose line type differs from the read with
+        // the option off is in exactly one range of the four lists, and no other entity is in
+        // any.
         let plain = try DrawingLoaderPDFTests.read(fixture, options: Lines.off).drawing
         #expect(drawing.entities.map { "\($0)" } == plain.entities.map { "\($0)" })
+        let ranges = Self.listedRanges(of: result)
+        var changed: [Int] = []
+        for index in drawing.entities.indices {
+            let differs =
+                drawing.lineTypeName(ofEntityAt: index) != plain.lineTypeName(ofEntityAt: index)
+            if differs { changed.append(index) }
+            #expect(ranges.count { $0.contains(index) } == (differs ? 1 : 0), "entity \(index)")
+        }
+        #expect(changed == strokes)
         for index in strokes {
             #expect(plain.lineTypeName(ofEntityAt: index) == PDF.continuousLineType)
         }
+    }
+
+    @Test("with the option off the dashes of the arc of an ellipse are Continuous and unlisted")
+    func refusedArcOptionOff() throws {
+        let result = try DrawingLoaderPDFTests.read(
+            Lines.page(Self.flatSide()), options: Lines.off)
+        let drawing = result.drawing
+        #expect(DrawingLoaderPDFTests.counts(drawing) == ["LINE": 2, "POLYLINE": 6])
+        let strokes = drawing.entities.indices.filter {
+            drawing.entities[$0].typeName == "POLYLINE"
+        }
+        try #require(strokes.count == 6)
+        for index in strokes {
+            #expect(drawing.lineTypeName(ofEntityAt: index) == PDF.continuousLineType)
+        }
+        #expect(result.recoveredDashedStrokes.isEmpty)
+        #expect(Self.listedRanges(of: result).isEmpty)
     }
 
     @Test("with the option off every stroke is Continuous and no report has an entry")
@@ -273,14 +330,16 @@ struct DrawingLoaderPDFDashedEllipseTests {
         #expect(result.recoveredDashedEllipses.isEmpty)
         #expect(result.recoveredDashedArcs.isEmpty)
         #expect(result.recoveredDashedLines.isEmpty)
+        #expect(result.recoveredDashedStrokes.isEmpty)
     }
 
-    @Test("no PDF of the fixtures has an ellipse recovered")
+    @Test("no PDF of the fixtures has an ellipse recovered, or a run with no shape")
     func fixtures() throws {
         #expect(Lines.fixturePDFs.count == 10)
         for url in Lines.fixturePDFs {
             let result = try DrawingLoader.read(from: url)
             #expect(result.recoveredDashedEllipses.isEmpty, "\(url.lastPathComponent)")
+            #expect(result.recoveredDashedStrokes.isEmpty, "\(url.lastPathComponent)")
         }
     }
 

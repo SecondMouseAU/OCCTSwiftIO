@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.10.1"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.11.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
 `dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
@@ -40,7 +40,7 @@ six of their eight tests fail on 0.9.0. 0.10.0 adds no name this package calls a
 here changed for it; the floor was raised because `from: "0.9.0"` took 0.10.0 on a fresh
 resolve. No option was added for the least number of chords: it would be new API for an older
 read, and a caller who needs eight reads the page with OCCTSwiftPDF. **A run of seven takes
-no chord that a longer arc needs (0.10.1, which is why the floor is 0.10.1).** On 0.10.0, 27
+no chord that a longer arc needs (0.10.1, which is why the floor was 0.10.1).** On 0.10.0, 27
 arcs of 8 to 17 chords on three of upstream's paired sheets were a shorter arc of another
 radius ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78)); 0.10.1
 finds the arcs of eight chords or more first and a run of seven only in the chords none of
@@ -85,7 +85,9 @@ marked read has the entities and identities of an unmarked one, so nothing that 
 (#153): OCCTSwiftPDF reports a circle or an arc there and never among the lines.
 `PDFRead.dashedEllipses` carries `FittedDrawing.dashedEllipses` to
 `DrawingResult.recoveredDashedEllipses` the same way (0.9.0): a whole ellipse is there and in
-neither of the other two. One option governs all of them, by decision: OCCTSwiftPDF has one
+neither of the other two. `PDFRead.dashedStrokes` carries `FittedDrawing.dashedStrokes` to
+`DrawingResult.recoveredDashedStrokes` the same way (0.11.0): a run that was marked and given
+no shape. One option governs all of them, by decision: OCCTSwiftPDF has one
 mode for them (`DashRecovery.arcs` and `DashRecovery.ellipses` are on within it and are left at
 their defaults, as `minimumEllipseDashes` is), it is one inference about the same writers, and
 a second switch would give only an older read. The floor was raised, and not left to float, because
@@ -109,20 +111,29 @@ the pattern was measured round the circle the ellipse is a squashed copy of or a
 strokes). Under `.marked` no `.ellipse` is put in `entities`, so `DXFLoader.shapes(of:)` makes
 straight edges of the strokes (one for each chord) and no ellipse edge: the list is what says
 which strokes are one ellipse. The pieces of such an ellipse that 0.8.0 reported as circular
-arcs or lines are no longer in those lists. **One case is in no list:** a run that a circle
-fits within the tolerance and an ellipse fits markedly better (an arc of a dashed ellipse, as
-a rule) is refused as a `DashedArc`, and its strokes keep the dashed line type with nothing
-reported. For those strokes an inferred `PDF_` name cannot be told from a stated one in the
-result; a read with the option off tells them. `DrawingLoaderPDFDashedEllipseTests` holds all
-of this, and the test `refusedArc` holds that case as it is, so a report OCCTSwiftPDF adds
-for it shows as a failure there and is then passed on. 0.9.0 adds the names this package now
-calls (`PDF.DashedEllipse`, `FittedDrawing.dashedEllipses`), so this package does not compile
-on 0.8.0. Nothing here finds
+arcs or lines are no longer in those lists. **A run that is refused as an arc is a report with
+no shape (0.11.0, which is why the floor is 0.11.0).** A run that a circle fits within the
+tolerance and an ellipse fits markedly better (an arc of a dashed ellipse, as a rule) is
+refused as a `DashedArc`, and its strokes keep the dashed line type. From 0.9.0 to 0.10.1
+nothing reported it, so for those strokes an inferred `PDF_` name could not be told from a
+stated one in the result. 0.11.0 reports the run as one `PDF.DashedStrokes`
+([OCCTSwiftPDF#72](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/72)): the range of its
+entities, their identities, the line type, the `reason` (`.ellipseFitsBetter`, the one case
+there is) and the circle that was refused, which its dashes and gap are measured along. It
+has no curve, and nothing here gives it one: the list is carried as it is, and no edge,
+warning or entity is made of an entry. So every entity whose line type the option changes is
+in exactly one range of the four lists. `DrawingLoaderPDFDashedEllipseTests` holds all of
+this, and the test `refusedArc` holds that rule on such a run, against a read with the option
+off. 0.9.0 added `PDF.DashedEllipse` and `FittedDrawing.dashedEllipses`, and 0.11.0 adds
+`PDF.DashedStrokes` and `FittedDrawing.dashedStrokes`, so this package does not compile on
+0.10.1. Nothing here finds
 a run, names a pattern or bounds one, and `PDF.DashRecovery`'s bounds are not exposed (a caller
-who needs them reads the page with OCCTSwiftPDF). Keep in mind when changing it: the three lists
+who needs them reads the page with OCCTSwiftPDF). Keep in mind when changing it: the four lists
 are the only thing in the result that tells an inferred `PDF_` name from a stated one, so do
 not drop any, and a report OCCTSwiftPDF adds beside them has to be passed on in the same
-release that takes it (the dashed ellipse was, in the release that took 0.9.0); an option
+release that takes it (the dashed ellipse was, in the release that took 0.9.0, and the runs
+with no shape in the one that took 0.11.0); `PDF.DashedStrokes.Reason` is an enum that can
+gain a case, and nothing here switches over it; an option
 that exposed `.merged` would change entity counts and identities under a caller; and the limits
 (315 strokes of 124 lines on a solid reference entity over 326 paired sheets, measured on
 0.6.0; 87 of 2,230 circles and arcs matching no reference circle or arc, and every one of them
@@ -141,7 +152,9 @@ are an arc from the first to the last; three dashes are not taken and four are.
 `DrawingLoaderPDFDashedEllipseTests` holds the ellipses: an ellipse of twelve polyline dashes
 is marked with one name and listed once with its centre and axes, in neither other list, with
 the entities and identities of a read with the option off; a dashed circle is still a circle
-among the arcs; a line, a circle and an ellipse on one page are each in one list; and the
+among the arcs; a line, a circle and an ellipse on one page are each in one list; six dashes
+along the flat side of an ellipse are one entry of `recoveredDashedStrokes` and of no other
+list, and with the option off are in none; and the
 shapes path makes 62 straight edges of the page, 60 of them of the ellipse's strokes.
 No file of `Fixtures/Pairs` has a line recovered, which the suite holds too, so
 `SyntheticPairEdgeTests` is unchanged.
@@ -198,7 +211,7 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
 fitting option for these recoveries, so nothing here can turn one of them off for a caller who
