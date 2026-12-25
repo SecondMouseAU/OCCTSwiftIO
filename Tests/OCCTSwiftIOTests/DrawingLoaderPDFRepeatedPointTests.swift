@@ -34,12 +34,18 @@ struct DrawingLoaderPDFRepeatedPointTests {
     }
 
     /// One Bezier curve that is no arc, with a `lineto` to where the pen is before it or after
-    /// it, and a line elsewhere on the page.
-    static func curve(pointFirst: Bool) -> String {
+    /// it (or none, for `nil`), and a line elsewhere on the page.
+    static func curve(pointFirst: Bool?) -> String {
         let (start, end) = ((450.0, 150.0), (750.0, 150.0))
         let bezier = "550 210 650 90 \(end.0) \(end.1) c"
-        let point = pointFirst ? "\(start.0) \(start.1) l" : "\(end.0) \(end.1) l"
-        let body = pointFirst ? [point, bezier] : [bezier, point]
+        var body = [bezier]
+        if let pointFirst {
+            if pointFirst {
+                body.insert("\(start.0) \(start.1) l", at: 0)
+            } else {
+                body.append("\(end.0) \(end.1) l")
+            }
+        }
         return (["\(start.0) \(start.1) m"] + body).joined(separator: "\n") + " S\n"
             + PDFFixture.line((100, 100), (400, 100))
     }
@@ -96,7 +102,14 @@ struct DrawingLoaderPDFRepeatedPointTests {
         #expect(drawing.entities.map(\.typeName) == ["SPLINE", "LINE"])
         #expect(Self.points(in: drawing) == 0)
         #expect(drawing.entityLineTypes.count == drawing.entities.count)
-        // The point takes no piece number: each identity is its own.
+        // The point takes no piece number: each entity is the piece of its path that it is on
+        // the page without the point (the operator's index is one more, for the `l`).
+        let plain = try DrawingLoaderPDFTests.read(PDFFixture(pages: [Self.curve(pointFirst: nil)]))
+        func pieces(_ drawing: DXF.Drawing) -> [Substring?] {
+            drawing.identities.map { $0.id.split(separator: ":").last }
+        }
+        #expect(pieces(drawing) == ["0", "0"])
+        #expect(pieces(drawing) == pieces(plain.drawing))
         #expect(Set(drawing.identities.map(\.id)).count == drawing.identities.count)
         // So the shapes path has an edge for each entity and nothing of no size to count.
         let result = DXFLoader.shapes(of: drawing)

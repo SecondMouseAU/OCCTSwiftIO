@@ -69,8 +69,9 @@ public enum DrawingLoader {
         ///
         /// It is an inference, and it can be wrong both ways: a row of separate short lines can
         /// be taken for a dashed line, or short strokes round a circle for a dashed arc, and the
-        /// dashes of an arc of an ellipse or of a spline are not taken as one curve at all. `false` gives the line types as the
-        /// file has them. The other formats have no such strokes and ignore it.
+        /// dashes of an arc of an ellipse or of a spline are not taken as one curve at all.
+        /// `false` gives the line types as the file has them. The other formats have no such
+        /// strokes and ignore it.
         public var recoversPDFDashedLines: Bool
 
         public init(
