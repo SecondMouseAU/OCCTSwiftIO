@@ -4,6 +4,98 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
+moves to 0.10.0, which changes what a PDF reads as for every PDF read, with
+`Options.recoversPDFDashedLines` on or off.
+
+**An arc a PDF draws as seven chords is an arc, and lines that meet a curve at a point written
+twice have that vertex once.** v2.13.0 requires OCCTSwiftPDF `from: "0.9.0"`, so a fresh resolve
+of v2.13.0 already takes 0.10.0 and reads as below, and its documents describe the read of
+0.9.0. This raises the floor and says what is read.
+
+- **What a caller on v2.13.0 sees differently.** With v2.13.0 resolved to 0.10.0 (a fresh
+  resolve): nothing. With v2.13.0 resolved to OCCTSwiftPDF 0.9.0 (a kept `Package.resolved`):
+  - A run of seven chords that fits a circle is one `.arc`, tagged `FITTED` in its identity,
+    where it was a `.polyline`. The least was eight
+    (`PDF.ArcFitting.minimumLineSegments`, now 7 by default there and not set here;
+    [OCCTSwiftPDF#65](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/65)). The search
+    still tries eight chords first where there are eight. Six chords are still a polyline. So
+    `drawing.entities` holds more arcs and fewer polylines, and where one subpath gives more or
+    fewer entities than before, every later index moves.
+  - On the shapes path such an arc is one arc edge where it was seven straight edges.
+  - A `lineto` to where the pen already is, between a curve or a recovered entity and the run
+    of lines beside it, is no vertex of the lines' `.polyline`: the polyline has the joint
+    once where it had it twice, and a run left with two vertices is a `.line` where it was a
+    polyline of three
+    ([OCCTSwiftPDF#67](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/67), in part).
+    Upstream counts 53 polylines changed on 33 of its 326 paired sheets.
+  - On the shapes path the doubled vertex was a piece of no length, counted in a `.degenerate`
+    warning for `POLYLINE`; now there is nothing to count, so that warning's count falls or the
+    warning goes. The edges with length are the same.
+  - A vertex written twice inside a polyline that is not fitted, away from a curve, stays as the
+    file writes it (open on OCCTSwiftPDF#67), and so does its `.degenerate` warning.
+  - A fit on a subpath of under eight distinct points reports a grid step of 0 upstream
+    ([OCCTSwiftPDF#66](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/66)). That is in
+    OCCTSwiftPDF's own fit report, which this package does not pass on, and no entity changes
+    with it.
+  - The dashed lines, circles, arcs and ellipses recovered from strokes are the same (upstream
+    measured the same reports on its paired sheets with `.marked` and `.merged`).
+- **No option is added.** `DrawingLoader` reads a page with OCCTSwiftPDF's default fitting but
+  for `dashedLines`, and the least number of chords stays one of those defaults, as the
+  tolerances and the other bounds are. A caller who needs the arc search of 0.9.0 reads the page
+  with OCCTSwiftPDF (`PDF.ArcFitting(minimumLineSegments: 8)`); the change to the joint vertex
+  has no switch.
+- **Limits, which are OCCTSwiftPDF's, open there, and not fixed or measured again here.**
+  Measured by OCCTSwiftPDF on 326 sheets that have a DXF of the same drawing (its 0.10.0 release
+  notes), typed read with dash recovery off: fits went from 257,745 to 261,729, those matched
+  to an arc or a circle of the DXF from 246,241 to 250,151 and unmatched ones from 3,662 to
+  3,736. It adds 4,005 arcs of seven chords.
+  - **Every one of those changes is on the sheets of one writer, Acrobat PDFWriter.** The
+    seven-chord result is in effect one writer's and one family of sheets'.
+  - **On three of those sheets, 27 arcs of 8 to 17 chords that 0.9.0 fitted whole are now a
+    shorter arc of another radius**
+    ([OCCTSwiftPDF#78](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/78)): for 15 of
+    them one arc on nearly the same circle with a shorter sweep (153 degrees at radius 0.827 mm
+    becomes 92 degrees at 0.854 mm in upstream's example), for 12 one to three arcs of other
+    circles. Each has a radius of 0.70 to 0.93 mm. A read with `minimumLineSegments: 8`
+    restores all 27, which this package does not offer.
+  - **A quarter circle of seven chords cut at equal angles and rounded to a grid can be read as
+    the wrong circle**
+    ([OCCTSwiftPDF#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)): upstream's
+    hand-built case reads as 68 degrees at radius 0.77 mm where it is 90 degrees at 0.59 mm. A
+    chamfer drawn as a few short collinear pieces between two short lines could be taken for an
+    arc the same way; no such chamfer was looked for.
+  - **A short run that does not fit rules out a longer one**
+    ([OCCTSwiftPDF#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)), which is
+    false for a small circle on a coarse grid. 0.10.0 works round it for seven against eight;
+    the property remains.
+  - 71 of the 74 new unmatched arcs are on one sheet whose reference is misplaced
+    ([OCCTSwiftPDF#75](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/75)).
+- **Floor: OCCTSwiftPDF 0.10.0** (was 0.9.0). 0.10.0 adds no name this package calls, so this
+  package compiles on 0.9.0; the floor is raised so that the documents and the tests describe
+  one read.
+- **Tests:** two new suites on hand-made pages, eight tests.
+  `DrawingLoaderPDFSevenChordArcTests`, three: a quarter circle of 60 points cut into seven
+  chords at equal angles, with every vertex on the circle, is one `.arc` with its centre and
+  radius within 0.001 mm and its ends within 0.001 degrees, drawn either way round; six chords
+  of it are a polyline of seven vertices; and the shapes path builds one arc edge of the seven
+  chords and a line edge of the line beside it. `DrawingLoaderPDFJointVertexTests`, five: two
+  lines after a curve, and two before one, with the joint written once or twice more, are a
+  polyline of three vertices and the read of the path that writes the joint once; one line
+  beside a curve is a `.line`; the shapes path has three edges of a curve and two lines and no
+  warning of its own; and a vertex written twice inside the lines stays. With OCCTSwiftPDF
+  pinned to 0.9.0, six of the eight fail (21 expectations): there the seven chords are a
+  polyline and seven straight edges, the polylines have four and five vertices, one line beside
+  a curve is a polyline, and the shapes path warns. The two that pass there are the six chords
+  and the vertex inside the lines. The existing PDF suites pass on 0.10.0 with no expectation
+  changed, and the nine pairs of `Fixtures/Pairs` give the same edge counts and the same shares
+  on 0.9.0 and 0.10.0, so `SyntheticPairEdgeTests` and its floors are unchanged.
+- **Not measured:** any real drawing through this package (the figures above are upstream's),
+  what 0.10.0 adds to the time of a read, and the three limits above on pages of this
+  package's own.
+
 ## v2.13.0 (2026-12-25)
 
 One result field is new and additive, `DrawingResult.recoveredDashedEllipses`. The OCCTSwiftPDF
