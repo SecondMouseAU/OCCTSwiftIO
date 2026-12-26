@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.16.0 (2026-12-26)
 
 One new warning kind, `DrawingWarning.Kind.tangentsNotUsed`, and the floors move to SwiftDXF
 0.8.0 and SwiftDWG 0.4.0. The edge of an open fit-point spline that stores an end tangent changes; no other edge
