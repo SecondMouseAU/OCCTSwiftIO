@@ -51,10 +51,13 @@ what is read.
     equal steps, where its radius is under ten grid steps, is no longer a `CIRCLE`: where
     0.13.0 read such a stroke as one `.circle`, 0.14.0 gives its chords, or the arcs the
     read finds of its pieces. The question cannot tell it from an oval, since it asks for
-    one angle of step. In a probe here that was not kept, of 480 hand-built true circles of 7 to 9 grid
-    steps of radius in 22 to 28 chords, the step varied by 20 to 40 per cent round the turn,
-    242 were one `.circle` on 0.13.0 and 4 are on 0.14.0. How often a
-    real drawing holds such a circle is not known (the limits below).
+    one angle of step. This is a known cost of 0.14.0, reported upstream as
+    [OCCTSwiftPDF#105](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/105). In a
+    probe here that was not kept, of 480 hand-built true circles of 7 to 9 grid steps of
+    radius in 22 to 28 chords, the step varied by 20 to 40 per cent round the turn, 242 were
+    one `.circle` on 0.13.0 and 4 are on 0.14.0. No test holds it, since upstream may
+    reverse it. How often a real drawing holds such a circle is not known (the limits
+    below).
   - **Entity counts change on such a drawing, either way.** One circle stands where arcs and
     polylines stood, or the reverse, so later indices move, `entityLineTypes` and
     `identities` change length with them, and the `:FITTED` identities on those strokes
@@ -104,10 +107,9 @@ what is read.
 - **Floor: OCCTSwiftPDF 0.14.0** (was 0.13.0). 0.14.0 adds no name this package calls, so this
   package compiles on 0.13.0; the floor is raised so that the documents and the tests describe
   one read.
-- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFWholeTurnTests`, four tests
-  (twelve cases), on the grid of a 300 dpi driver (0.085 mm). The strokes follow
-  OCCTSwiftPDF's own `SteppedCutTests` and `WholeTurnRunTests`, but for the circles cut in
-  unequal steps, which are this suite's own.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFWholeTurnTests`, three tests
+  (nine cases), on the grid of a 300 dpi driver (0.085 mm). The strokes follow
+  OCCTSwiftPDF's own `SteppedCutTests` and `WholeTurnRunTests`.
   - Three circles cut in equal steps and rounded to the grid, each one `.circle`, tagged
     `FITTED`, with its centre and its radius within half a step of the circle that was cut
     and every vertex within a step of it, and on the shapes path one closed circular edge of
@@ -121,14 +123,12 @@ what is read.
     its sweep), and the shapes path builds as many arc edges as arcs and no closed one. How
     the read splits the stroke is not asserted. With OCCTSwiftPDF pinned to 0.13.0 these
     three cases fail: each is one `.circle`.
-  - A true circle of 8 grid steps of radius in 25 chords whose steps run from 10 to 19
-    degrees, at three placements, is asserted the same way: not read as a circle, nothing of
-    it lost, no closed edge. This is what the question costs and not a gain. With
-    OCCTSwiftPDF pinned to 0.13.0 these three cases fail: each is one `.circle`.
   - No test holds the oval where it is still a `.circle`: that is upstream's limit and a
     later release may close it. Read here and not kept, the oval in 25 chords at one further
     placement, and in 36 chords there (about 1.36 grid steps to a chord, under the 1.41),
     was one `.circle` on 0.13.0 and on 0.14.0.
+  - No test holds the circle cut in unequal steps either (above): it is a cost that
+    upstream may reverse ([OCCTSwiftPDF#105](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/105)).
 - **No existing expectation moved**: the PDF suites and `SyntheticPairEdgeTests` pass on
   0.14.0 as they are. The small rounded square of `DrawingLoaderPDFClosedChordCircleTests`
   reads at each of its eight placements as it did; its comments now say that from 0.14.0

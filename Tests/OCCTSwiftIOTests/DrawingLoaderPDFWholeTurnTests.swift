@@ -5,8 +5,8 @@ import Testing
 @testable import OCCTSwiftIO
 
 /// What a whole turn of chords on a coarse grid is taken for, read through `DrawingLoader`:
-/// a true circle cut in equal steps wherever its centre falls on the grid, and a small oval,
-/// or a small circle cut in unequal steps, at placements where it is no longer one.
+/// a true circle cut in equal steps wherever its centre falls on the grid, and a small oval
+/// at placements where it is no longer one.
 ///
 /// OCCTSwiftPDF 0.12.0 and 0.13.0 asked three chi squares of a closed stroke of chords, which
 /// take the errors of rounding as independent. Round a circle centred on a grid point, or
@@ -19,13 +19,14 @@ import Testing
 /// oval of 8 by 7.6 grid steps in 25 chords at 7 of 40 placements where it was at 33. The
 /// others are their chords, or the arcs the read finds of their pieces. Finer chords are not
 /// asked. The question asks for one angle of step, so a true circle under ten grid steps of
-/// radius that was not cut in equal steps is refused with the ovals.
+/// radius that was not cut in equal steps is refused with the ovals (OCCTSwiftPDF#105). No
+/// test here holds that, nor the oval where it is a `CIRCLE` still: both are upstream's to
+/// change, and the documents state them.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes follow
 /// OCCTSwiftPDF's own tests (LGPL-2.1, as this package is): the circles are the `stepped` of
 /// its `SteppedCutTests` at sizes, centres and starts it tries there, and the oval is the
-/// `oval` of its `WholeTurnRunTests`. The circles cut in unequal steps are this suite's own.
-/// Vertices are in steps of the grid a 300 dpi driver
+/// `oval` of its `WholeTurnRunTests`. Vertices are in steps of the grid a 300 dpi driver
 /// rounds to, 0.24 points. A line is on the page too.
 @Suite("Drawing loader: PDF whole turns of chords, circles on the grid and ovals")
 struct DrawingLoaderPDFWholeTurnTests {
@@ -168,63 +169,6 @@ struct DrawingLoaderPDFWholeTurnTests {
         let vertices = oval.vertices
         #expect(vertices.count == Oval.chords + 1)
         // On 0.13.0 each of these is ["CIRCLE", "LINE"].
-        try Self.expectNoCircle(of: vertices)
-    }
-
-    /// A true circle of 8 grid steps of radius cut into 25 chords of unequal steps.
-    ///
-    /// The step of chord `i` is the mean step, 14.4 degrees, times
-    /// 1 + 0.3 cos(2 pi i / 25 + 0.3): from 10 to 19 degrees, so no chord is over the 24 a
-    /// chord may subtend, and the chords average 2 grid steps of circumference.
-    struct Uneven: Sendable, CustomTestStringConvertible {
-        /// The centre, in grid steps, and the angle of the first vertex, in radians.
-        var center: (Double, Double)
-        var first: Double
-
-        static let radius = 8.0
-        static let chords = 25
-
-        var testDescription: String { "about (\(center.0), \(center.1)) from \(first)" }
-
-        /// The vertices, each rounded to the grid; the last is the first.
-        var vertices: [(Int, Int)] {
-            let weights = (0..<Self.chords).map {
-                1 + 0.3 * cos(2 * .pi * Double($0) / Double(Self.chords) + 0.3)
-            }
-            let total = weights.reduce(0, +)
-            var angle = first
-            var vertices: [(Int, Int)] = []
-            for weight in weights {
-                vertices.append(
-                    (
-                        Int((center.0 + Self.radius * cos(angle)).rounded()),
-                        Int((center.1 + Self.radius * sin(angle)).rounded())
-                    ))
-                angle += 2 * .pi * weight / total
-            }
-            vertices.append(vertices[0])
-            return vertices
-        }
-    }
-
-    /// Three such circles that 0.13.0 read as one `CIRCLE` and 0.14.0 does not.
-    static let uneven: [Uneven] = [
-        Uneven(center: (0.31, 0.72), first: 0.1), Uneven(center: (0.87, 0.13), first: 0.1),
-        Uneven(center: (0, 0), first: 0.1),
-    ]
-
-    @Test("a small circle cut in unequal steps is not read as a circle", arguments: uneven)
-    func unevenCut(circle: Uneven) throws {
-        // What 0.14.0 costs: the stroke is a true circle, and the question, which asks for
-        // one angle of step, refuses it as it refuses the oval. Upstream's README says so.
-        // On 0.13.0 each of these is ["CIRCLE", "LINE"].
-        let vertices = circle.vertices
-        #expect(vertices.count == Uneven.chords + 1)
-        // It is a circle: each vertex is within a grid step of the one it was cut from.
-        for vertex in vertices {
-            let (dx, dy) = (Double(vertex.0) - circle.center.0, Double(vertex.1) - circle.center.1)
-            #expect(abs((dx * dx + dy * dy).squareRoot() - Uneven.radius) < 1)
-        }
         try Self.expectNoCircle(of: vertices)
     }
 

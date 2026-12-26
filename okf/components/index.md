@@ -90,7 +90,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     chords are read as a `.circle` (upstream's oval of 8 by 7.6 grid steps in 25 chords at 7
     of 40 placements where it was at 33); the others are their chords or the arcs of their
     pieces. A small circle in such chords that was not cut in equal steps, under ten grid
-    steps of radius, is refused with them, so one that was a `.circle` can stop being one.
+    steps of radius, is refused with them, so one that was a `.circle` can stop being one (OCCTSwiftPDF#105).
     Under 1.41 grid steps of circumference to a chord the question is not asked of such a
     shape, and it reads as before. `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
