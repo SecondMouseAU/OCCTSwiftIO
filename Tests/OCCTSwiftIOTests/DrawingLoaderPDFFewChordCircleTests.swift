@@ -12,13 +12,15 @@ import Testing
 /// circle stepped round by one angle within half a grid step of each vertex) cannot tell a
 /// circle from a regular polygon, so from 0.15.0 a stroke of 7 to 14 chords is asked it only
 /// where two marks of a driver's cut are present: its first vertex is written twice (`m P`
-/// then `l P`), and its chord on the fitted circle is 1.5 to 3 grid steps. Without the first
-/// mark the same chords stay a `POLYLINE`, and so does a polygon as a CAD draws it.
+/// then `l P`), and its chord on the fitted circle is 1.5 to 3 grid steps. A polygon as a CAD
+/// draws it at the size of a symbol has neither mark and stays a `POLYLINE`.
 ///
-/// What no test here holds, because it is upstream's to change: a polygon or an oval inside
-/// that band of chords that carries the mark is read as a `CIRCLE`, and a regular polygon of
-/// 15 sides or more on a coarse grid is one with or without it (OCCTSwiftPDF#108). The
-/// documents state both.
+/// What no test here holds, because it is upstream's to change: a true circle in such chords
+/// whose first vertex is written once stays its chords, which is what another driver's
+/// circle may be; a polygon, an oval or a rounded square inside that band of chords that
+/// carries the mark can be read as a `CIRCLE`; and a regular polygon of 15 sides or more on
+/// a coarse grid is one with or without it (OCCTSwiftPDF#108). The documents state all
+/// three.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes follow
 /// OCCTSwiftPDF's own tests (LGPL-2.1, as this package is): `seven`, `ten` and `fourteen` are
@@ -46,7 +48,8 @@ struct DrawingLoaderPDFFewChordCircleTests {
 
         var testDescription: String { name }
 
-        /// The same stroke with its first vertex written once.
+        /// The same stroke with its first vertex written once: read by no test, and here to
+        /// show that the page of `vertices` differs from it.
         var once: [(Int, Int)] { Array(vertices.dropFirst()) }
     }
 
@@ -181,18 +184,6 @@ struct DrawingLoaderPDFFewChordCircleTests {
         #expect(Entities.distance(DXF.Point(center.x, center.y), expected) < turn.within * grid)
     }
 
-    /// A negative that passes on 0.14.0 too, which asked no stroke of under 15 chords: it is
-    /// here so that a rule that drops the mark shows.
-    @Test(
-        "the same chords with the first vertex written once are no circle (so on 0.14.0 too)",
-        arguments: turns)
-    func once(turn: Turn) throws {
-        let page = Closed.page(turn.once)
-        try #require(!Self.beginsTwice(page))
-        #expect(Self.chords(turn.once) == turn.chords)
-        try WholeTurn.expectNoCircle(of: turn.once)
-    }
-
     /// A regular polygon of 8 sides, its first vertex written once and its last the first.
     struct Octagon: Sendable, CustomTestStringConvertible {
         /// The circumradius and the centre, in grid steps, and the angle of the first vertex.
@@ -224,7 +215,10 @@ struct DrawingLoaderPDFFewChordCircleTests {
         Octagon(radius: 10, center: (0.25, 0.5), first: 2.0),
     ]
 
-    /// A negative that passes on 0.14.0 too, for the same reason.
+    /// A negative that passes on 0.14.0 too, which asked no stroke of under 15 chords.
+    ///
+    /// It is here so that a rule that takes a polygon of the size of a symbol shows. Its sides
+    /// are over three grid steps, so the length of its chords refuses it, with the mark or not.
     @Test(
         "an octagon as a CAD draws it, at the size of a symbol, is no circle (so on 0.14.0 too)",
         arguments: octagons)

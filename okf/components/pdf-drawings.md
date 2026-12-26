@@ -129,14 +129,15 @@ of fewer than 15 chords stayed a `.polyline`
 tell a circle from a regular polygon, so a stroke of 7 to 14 chords is asked it only where
 two marks of a driver's cut are present: its first vertex is written twice (`m P`, then
 `l P` to the same point), and its chord on the fitted circle is 1.5 to 3 grid steps
-(upstream's `gridMinimumChord` and `gridMaximumChord`, not set here). It is then one
+(upstream's `gridMinimumChord` and `gridMaximumChord`, not set here). Where it then passes
+the question it is one
 `.circle` and one closed circular edge, so entity counts and the `:FITTED` identities
 change on a drawing with such circles. `readPDF` sets no option for it (there is none).
 `DrawingLoaderPDFFewChordCircleTests` holds six such strokes of 7 to 14 chords (upstream's
 three as a driver cut them, and three cut here the same way from known circles), which
-fail on 0.14.0, where each is a `.polyline`, and two negatives that pass on both versions:
-the same strokes with the first vertex written once, and an octagon as a CAD draws it at
-the size of a symbol. The page helper writes each vertex it is given and merges none, and
+fail on 0.14.0, where each is a `.polyline`, and a negative that passes on both versions:
+an octagon as a CAD draws it at
+the size of a symbol (four tests, 17 cases). The page helper writes each vertex it is given and merges none, and
 the suite asserts that the content begins `m` and then `l` to the same point. No test
 holds a limit of upstream's, since a later release may change it and the dependency is a
 `from:` range. 0.15.0 adds no name this package calls and no source here changed for it
@@ -147,8 +148,9 @@ changed) and on hand-built strokes; nothing was measured here but the cases of t
 Its limits: the doubled first vertex was found by looking for what set those 360 circles
 apart from 15 strokes of one symbol, so the paired sheets do not test it independently
 (one application, one driver, one family of sheets), and another driver may not write it,
-its small circles then staying chords; a polygon or an oval inside the band of chords that
-carries the mark is read as a `.circle` (an octagon of 2.6 grid steps of radius at 40 of 40
+its small circles then staying chords, which no test holds; a polygon, an oval or a
+rounded square inside the band of chords that
+carries the mark can be read as a `.circle` (a rounded square of 2.5 to 4 grid steps of half-side, an octagon of 2.6 grid steps of radius at 40 of 40
 placements, an oval of 4.5 by 4.0 grid steps at 22 of 40); a regular polygon of 15 sides or
 more on a coarse grid is read as a `.circle` with or without the mark, as on 0.14.0
 ([#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)); circles of 3 to 6 chords

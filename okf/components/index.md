@@ -95,11 +95,13 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     shape, and it reads as before. A small circle drawn as one closed stroke of 7 to 14
     chords on a coarse grid is one `.circle` where it carries two marks of a printer driver's
     cut, its first vertex written twice and its chord on the fitted circle 1.5 to 3 grid
-    steps (0.15.0; a `.polyline` until then, and still one where the first vertex is written
+    steps, and each vertex is within half a grid step of its place on a circle stepped round
+    by one angle, as above (0.15.0; a `.polyline` until then, and still one where the first vertex is written
     once), so entity counts and identities change on a drawing with such circles. Upstream
     read the first mark off one application, one driver and one family of sheets, which do
-    not test it independently; another driver may not write it, a polygon or an oval in such
-    chords that carries it is read as a `.circle`, and a regular polygon of 15 sides or more
+    not test it independently; another driver may not write it, a polygon, an oval or a
+    rounded square in such chords that carries it can be read as a `.circle` (upstream's
+    oval of 4.5 by 4.0 grid steps at 22 of 40 placements), and a regular polygon of 15 sides or more
     on a coarse grid is one with or without it (OCCTSwiftPDF#108). `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
