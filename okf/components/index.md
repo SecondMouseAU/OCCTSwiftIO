@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.14.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.15.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -92,7 +92,17 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     pieces. A small circle in such chords that was not cut in equal steps, under ten grid
     steps of radius, is refused with them, so one that was a `.circle` can stop being one (OCCTSwiftPDF#105).
     Under 1.41 grid steps of circumference to a chord the question is not asked of such a
-    shape, and it reads as before. `ShapeLoader` does not read PDF. The
+    shape, and it reads as before. A small circle drawn as one closed stroke of 7 to 14
+    chords on a coarse grid is one `.circle` where it carries two marks of a printer driver's
+    cut, its first vertex written twice and its chord on the fitted circle 1.5 to 3 grid
+    steps, and each vertex is within half a grid step of its place on a circle stepped round
+    by one angle, as above (0.15.0; a `.polyline` until then, and still one where the first vertex is written
+    once), so entity counts and identities change on a drawing with such circles. Upstream
+    read the first mark off one application, one driver and one family of sheets, which do
+    not test it independently; another driver may not write it, a polygon, an oval or a
+    rounded square in such chords that carries it can be read as a `.circle` (upstream's
+    oval of 4.5 by 4.0 grid steps at 22 of 40 placements), and a regular polygon of 15 sides or more
+    on a coarse grid is one with or without it (OCCTSwiftPDF#108). `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

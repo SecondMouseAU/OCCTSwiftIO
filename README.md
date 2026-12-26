@@ -137,7 +137,7 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.14.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.15.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. A point a path repeats (a line to where the pen already is, in a path that
@@ -148,8 +148,8 @@ where lines meet a curve at a point the path writes twice, their polyline has th
 A circle drawn as one closed stroke of 15 chords or more on a coarse grid (0.04 to 0.09 mm) is
 one `.circle` where OCCTSwiftPDF's test of the whole turn passes it (0.12.0; until then such a
 stroke could be two or three arcs, one arc with a chord or two left over, or nothing but its
-chords, and a stroke the test refuses still is); a closed circle of 7 to 14 chords is not read as
-a circle.
+chords, and a stroke the test refuses still is); a closed circle of 7 to 14 chords was not read as
+a circle until 0.15.0, and is one now only where it carries a driver's marks (below).
 A circle drawn as two strokes of chords on a coarse grid, each a half of it, is one `.circle`
 where the halves meet end to end on one circle and are stroked in one style, the same layer,
 colour and dash pattern (OCCTSwiftPDF 0.13.0; two `.arc`s until then, and still so for halves
@@ -164,6 +164,21 @@ their chords, or the arcs of their pieces. A small circle in such chords that wa
 equal steps (under ten grid steps of radius) is refused with them, so one that was a `.circle`
 can stop being one ([OCCTSwiftPDF#105](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/105)). The limit is upstream's: under 1.41 grid steps of circumference to a chord
 that question is not asked of such a shape, which reads as before.
+A small circle drawn as one closed stroke of 7 to 14 chords on a coarse grid is one `.circle`
+where it is a turn a printer driver cut (OCCTSwiftPDF 0.15.0; a `.polyline` until then): its
+first vertex is written twice (`m P`, then `l P` to the same point) and its chord on the fitted
+circle is 1.5 to 3 grid steps, and each vertex is within half a grid step of its place on a
+circle stepped round by one angle, as above. Entity counts and identities change on a drawing with such
+circles. The same chords with the first vertex written once stay a `.polyline`, as does a
+polygon of 7 to 14 sides as a CAD draws it. The limits are upstream's. It found the doubled
+first vertex by looking for what set 360 circles of its paired sheets apart from 15 strokes of
+one symbol, so those sheets do not test it independently: one application, one driver, one
+family of sheets, and another driver may not write it, its small circles then staying chords.
+A polygon, an oval or a rounded square in chords of that length that carries the mark can be
+read as a `.circle` (upstream's octagon of 2.6 grid steps of radius at 40 of 40 placements, its
+oval of 4.5 by 4.0 grid steps at 22 of 40), and a regular polygon
+of 15 sides or more on a coarse grid is one with or without it
+([OCCTSwiftPDF#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)).
 The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid
 stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1.058 mm and skips

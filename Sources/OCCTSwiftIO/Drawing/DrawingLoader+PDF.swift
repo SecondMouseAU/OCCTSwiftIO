@@ -91,7 +91,9 @@ extension DrawingLoader {
         // 0.14.0 a whole turn of chords is a circle where its vertices are those of a circle
         // stepped round by one angle and rounded to the grid, wherever its centre falls on it;
         // a run the search finds all the way round is asked that only where its circle has
-        // 1.41 grid steps or more of circumference to a chord.
+        // 1.41 grid steps or more of circumference to a chord. From 0.15.0 a closed stroke of
+        // 7 to 14 chords is asked it too, where its first vertex is written twice and its
+        // chord on the fitted circle is 1.5 to 3 grid steps, which is how a driver cuts one.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {

@@ -4,6 +4,108 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
+moves to 0.15.0, which changes what a PDF reads as where a small circle is drawn as one closed
+stroke of 7 to 14 chords on a coarse grid, with `Options.recoversPDFDashedLines` on or off:
+such a stroke is one `.circle` where it carries two marks of a printer driver's cut and its
+vertices are those of a circle stepped round by one angle, and was a `.polyline` of its chords.
+
+**A closed stroke of 7 to 14 chords is a circle where it is a turn a driver cut.** Up to
+OCCTSwiftPDF 0.14.0 a closed stroke of chords was asked whether it is a circle only where its
+mean step was 24 degrees or less, so a circle of fewer than 15 chords stayed its chords
+([OCCTSwiftPDF#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90), closed). The
+question of 0.14.0 (whether some circle, stepped round by one angle, has a place within half a
+grid step of each vertex) cannot tell a circle from a regular polygon, whose vertices are those
+of a circle stepped by one angle. So from 0.15.0 a stroke of 7 to 14 chords is asked it only
+where two marks of the driver's cut are present: its first vertex is written twice (`m P`, then
+`l P` to the same point), and its chord on the fitted circle is 1.5 to 3 grid steps. The marks
+let the stroke be asked and do not answer for it: it is a `.circle` only where it also passes
+that question (upstream's oval of 4.5 by 4.0 grid steps with both marks is one at 22 of 40
+placements on the grid). v2.18.0
+requires OCCTSwiftPDF `from: "0.14.0"`, so a fresh resolve of v2.18.0 already takes 0.15.0 and
+reads as below, and its documents list #90 as an open limit. This raises the floor and says
+what is read.
+
+- **What a caller on v2.18.0 sees differently.** With v2.18.0 resolved to 0.15.0 (a fresh
+  resolve): nothing. With v2.18.0 resolved to OCCTSwiftPDF 0.14.0 (a kept `Package.resolved`):
+  - **A small circle of one closed stroke of 7 to 14 chords with both marks, each vertex
+    within half a grid step of its place on a circle stepped round by one angle, is one
+    `.circle`**, tagged `FITTED`, and one closed circular edge on the shapes path, where it
+    was one `.polyline` and a straight edge for each chord. A caller that reads small closed
+    polylines for symbols sees circles there.
+  - **Entity counts and identities change on a drawing with such circles.** A circle stands
+    where a polyline stood, with a `:FITTED` identity, and on the shapes path one edge stands
+    where 7 to 14 did, so the indices of later edges move. An identity kept from a read on
+    0.14.0 does not name the same entity on such a page.
+  - **The same chords with the first vertex written once stay a `.polyline`**, and so does a
+    regular polygon of 7 to 14 sides as a CAD draws it, at any size. Both read as on 0.14.0.
+  - There is no new option, here or upstream, and upstream adds no new number: the band of
+    chords is its `gridMinimumChord` and `gridMaximumChord`, which this package leaves at
+    their defaults.
+- **Measured by OCCTSwiftPDF, not here** (its 0.15.0 release notes and README).
+  - On the 326 sheets it compares with a DXF of the same drawing: fits go from 261,699 to
+    262,059 and matched fits from 250,122 to 250,482, unmatched fits are 3,737 on both, and
+    reference curves with no fit go from 118,617 to 118,257. The 360 new circles are on three
+    sheets, of 0.175 to 0.375 mm, each paired with a `CIRCLE` of the reference (radius error
+    0.007 mm at the median and 0.023 at worst). No fit is gone or changed, its synthetic pairs
+    are byte-identical, and it found the cost of the read unchanged. It was not timed here.
+  - On hand-built strokes at 40 placements each on the grid, with the first vertex written
+    once, polygons of 7 to 14 sides are read as a `CIRCLE` at 0 of 40.
+- **Limits, which are OCCTSwiftPDF's, and not fixed or measured here.**
+  - **The paired drawings do not test the doubled first vertex independently.** Upstream
+    found it by looking for what set the 360 circles apart from 15 strokes of one symbol, of
+    9 chords, that the reference draws as an arc. That is one application, one driver (Acrobat
+    PDFWriter) and one family of sheets. Another driver may not write it, and its small
+    circles then stay chords as before.
+  - **A polygon, an oval or a rounded square inside the band of chords that carries the
+    mark can be read as a `.circle`.** Upstream's hand-built strokes with the first vertex
+    written twice, at 40 placements each: an octagon of 2.6 grid steps of radius at 40 of 40,
+    and an oval of 4.5 by 4.0 grid steps at 22 of 40. Its README also lists
+    a rounded square of 2.5 to 4 grid steps of half-side. The largest such shape is 13.5 grid steps across (1.14 mm
+    at 300 dpi). No test here holds it, since a later upstream release may change it.
+  - **A regular polygon of 15 sides or more on a coarse grid is read as a `.circle`**, with
+    the mark or without it. That is not from this release: it is so on 0.14.0 too
+    ([OCCTSwiftPDF#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)). No test
+    here holds it either.
+  - Still unread: circles of 3 to 6 chords on the coarse grid
+    ([OCCTSwiftPDF#107](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/107)), and
+    closed strokes of six chords on finer grids
+    ([OCCTSwiftPDF#106](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/106)).
+  - Upstream notes that the commit that answered its review before the merge was not
+    reviewed again.
+  - The limits listed under v2.18.0 are otherwise as they were (#89, #102, #105), and those
+    under v2.17.0 and v2.16.0 but for #90 (#97, #76, #74).
+- **Floor: OCCTSwiftPDF 0.15.0** (was 0.14.0). 0.15.0 adds no name this package calls, so this
+  package compiles on 0.14.0; the floor is raised so that the documents and the tests describe
+  one read.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFFewChordCircleTests`, four
+  tests (17 cases), on the grid of a 300 dpi driver (0.085 mm). The strokes follow
+  OCCTSwiftPDF's own `FewChordCircleTests`.
+  - Six closed strokes with the first vertex written twice: upstream's three of 7, 10 and 14
+    chords as a driver cut them, and three cut here as that driver cuts (a vertex every two
+    grid steps of arc, closed by what is left) from circles of 2.4, 3.0 and 4.3 grid steps on
+    no grid point, of 8, 10 and 14 chords. Each is one `.circle`, tagged `FITTED`, with its
+    radius within half a step of the circle's and every vertex within 0.71 of a step of it,
+    and on the shapes path one closed circular edge of that length. With OCCTSwiftPDF pinned
+    to 0.14.0 these twelve cases fail: each stroke is one `.polyline` and a straight edge for
+    each chord.
+  - A negative that passes on 0.14.0 and on 0.15.0: a regular polygon of 8 sides as a CAD
+    draws it, its first vertex written once, at the size of a symbol (6 and 10 grid steps of
+    circumradius, four placements) is no `.circle`, with every vertex within a step of what
+    was read and no closed edge on the shapes path. Its sides are over three grid steps, so
+    the length of its chords refuses it. It is there so that a looser rule shows.
+  - One test asserts what the others stand on: each stroke has the chords its name says, and
+    the content of the page begins `m` and then `l` to the same point where the first vertex
+    is written twice, and does not where it is written once. The page helper of
+    `DrawingLoaderPDFClosedChordCircleTests` writes each vertex it is given and merges none.
+  - No test holds a limit above (a circle whose first vertex is written once and stays its
+    chords, a marked polygon, oval or rounded square that is a `.circle`, a polygon of 15
+    sides or more): each is upstream's, and a later release may close it.
+- **No existing expectation moved**: the PDF suites and `SyntheticPairEdgeTests` pass on
+  0.15.0 as they are.
+
 ## v2.18.0 (2026-12-26)
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
