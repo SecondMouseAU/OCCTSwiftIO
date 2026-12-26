@@ -4,7 +4,7 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
-## Unreleased
+## v2.18.0 (2026-12-26)
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
 moves to 0.14.0, which changes what a PDF reads as where a whole turn is drawn in chords on a
