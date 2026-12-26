@@ -94,6 +94,9 @@ extension DrawingLoader {
         // 1.41 grid steps or more of circumference to a chord. From 0.15.0 a closed stroke of
         // 7 to 14 chords is asked it too, where its first vertex is written twice and its
         // chord on the fitted circle is 1.5 to 3 grid steps, which is how a driver cuts one.
+        // From 0.17.0 a closed stroke of Bezier curves that the tolerances cut into arcs is
+        // asked whole whether it is one circle (`closedCurveCircles`, on by default and left
+        // so: a small rounded shape of curves near a circle can pass for one, OCCTSwiftPDF#125).
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {

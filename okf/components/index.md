@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.15.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.17.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -102,7 +102,16 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     not test it independently; another driver may not write it, a polygon, an oval or a
     rounded square in such chords that carries it can be read as a `.circle` (upstream's
     oval of 4.5 by 4.0 grid steps at 22 of 40 placements), and a regular polygon of 15 sides or more
-    on a coarse grid is one with or without it (OCCTSwiftPDF#108). `ShapeLoader` does not read PDF. The
+    on a coarse grid is one with or without it (OCCTSwiftPDF#108). A small circle drawn as
+    one closed stroke of Bezier curves on a coarse grid, which the tolerances cut into two
+    arcs or an arc and a spline, is one `.circle` and one closed circular edge where it is
+    within the tolerance or 3.5 times the noise of the coordinates of one circle, goes once
+    round it and shows no second to sixth harmonic (0.17.0, upstream's
+    `closedCurveCircles`, on by default; no option here), so entity kinds, counts and
+    identities change on a drawing with such circles. A small closed shape of curves close
+    to a circle (a rounded square, a rounded hexagon or an obround of a few grid steps) can
+    be read as a `.circle` too (OCCTSwiftPDF#125, open), and upstream's evidence is one writer
+    and, for 406 of 422 circles, one symbol. `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

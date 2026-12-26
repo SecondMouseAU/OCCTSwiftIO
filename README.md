@@ -137,7 +137,7 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.15.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.17.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. A point a path repeats (a line to where the pen already is, in a path that
@@ -179,6 +179,24 @@ read as a `.circle` (upstream's octagon of 2.6 grid steps of radius at 40 of 40 
 oval of 4.5 by 4.0 grid steps at 22 of 40), and a regular polygon
 of 15 sides or more on a coarse grid is one with or without it
 ([OCCTSwiftPDF#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)).
+A small circle drawn as one closed stroke of Bezier curves on a coarse grid is one `.circle`
+where the writer's rounding had it cut into arcs (OCCTSwiftPDF 0.17.0; two arcs, or an arc and
+a spline, until then): a path of curves only that ends on its start point, within the
+tolerance or 3.5 times the noise of the file's coordinates of one circle, that goes once round
+it and whose distance from it shows no second to sixth harmonic. Entity kinds, counts and
+identities change on a drawing with such circles, and on the shapes path one closed circular
+edge stands where two or three edges did. The rule is OCCTSwiftPDF's
+`PDF.ArcFitting.closedCurveCircles`, on by default, and `DrawingLoader` has no option for it:
+a caller that needs the earlier read calls OCCTSwiftPDF with `closedCurveCircles: false`. The
+limits are upstream's. A small closed shape of curves close to a circle (a rounded square, a
+rounded hexagon or an obround of a few grid steps) can be read as a `.circle`
+([OCCTSwiftPDF#125](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/125), open: of 960
+hand-built strokes of each shape on a grid of 0.085 mm, upstream reads 280 rounded squares,
+285 rounded hexagons and 237 obrounds as circles, where 0.16.0 read 1, 0 and 25); its paired
+drawings hold no such shape, and its evidence for the rule is one writer and, for 406 of 422
+circles, one symbol. The radius read of that symbol is 9.6 per cent under its reference's,
+as the arcs before it were
+([OCCTSwiftPDF#118](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/118), open).
 The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid
 stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1.058 mm and skips
