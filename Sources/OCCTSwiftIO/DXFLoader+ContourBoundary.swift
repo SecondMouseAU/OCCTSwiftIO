@@ -108,8 +108,10 @@ extension DXFLoader {
     private static func span(
         of run: CurveRun, on loop: DXF.Contour.Loop, reach: Double, curves: ContourCurveMaker
     ) -> Result<CurveSpan, Refusal> {
-        guard case .edges(let shapes) = curves(run) else {
-            return .failure(Refusal(reason: .curveNotBuilt))
+        let shapes: [Shape]
+        switch curves(run) {
+        case .edges(let made), .edgesWithoutTangents(let made): shapes = made
+        case .noSize, .notBuilt: return .failure(Refusal(reason: .curveNotBuilt))
         }
         var made = shapes
         if !run.isWhole {

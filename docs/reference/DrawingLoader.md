@@ -1018,8 +1018,8 @@ a `layer` and a `count`, and a `message`.
 
 A kind is added in a minor release, so switch over `kind` with a `default`: a `switch` without one
 stops compiling when a kind is added. The first added since v2.0.0 is `dimensionSymbolDisagrees`,
-in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, `undecodedText` in v2.7.0, and `fitted`
-in v2.9.0.
+in v2.3.0; `mixedPage` and `pagesNotRead` came with PDF, `undecodedText` in v2.7.0, `fitted`
+in v2.9.0, and `tangentsNotUsed` with [#137](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/137).
 
 | Kind | Meaning |
 |---|---|
@@ -1037,6 +1037,7 @@ in v2.9.0.
 | `degenerate` | Drawable geometry with no size made no edge, so `ShapeLoader` does not have it: a `LINE` with equal end points in x and y (z is not used), a `CIRCLE` or `ARC` with no positive radius, a polyline with no vertices (`POLYLINE`) or a segment between equal points (a closed polyline that repeats its first vertex is not counted), an `ELLIPSE` with no major axis or no sweep, a `SPLINE` with no size (one point, or every point the same). By `type` and `layer`; `count` is entities, but segments of a polyline. The shapes path only. |
 | `notBuilt` | Geometry with a size made no edge because OCCT would not make one (a `LINE` with an infinite coordinate), so it is not in the compound; `count` is entities, segments of a polyline or pieces of a fit. With no `type`, `count` edges were made and OCCT could not join them into a compound, so none is returned. The shapes path only. |
 | `fitted` | An `ELLIPSE` or `SPLINE` whose own curve OCCT would not build (or built as something other than SwiftDXF evaluates) is **in the compound** as lines and circular arcs fitted to it, by `type` and `layer`, `count` the entities, with a message that says so; a spline OCCT's B-spline refuses, such as one whose interior knot repeats more than its degree, is one. It was counted in `notBuilt` until [#135](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/135). A piece of the fit that OCCT makes no edge of is still `notBuilt`. The shapes path only. |
+| `tangentsNotUsed` | An open `SPLINE` of fit points alone stores an end tangent that did not shape its edge, so it is **in the compound** as the curve through its fit points alone, by `layer`, `count` the entities. Its knots are of a kind that is not built (square root, uniform over three points or more, bit 256), or the curve could not be solved or failed a check. The shapes path only. See [ShapeLoader](ShapeLoader.md#end-tangents-of-a-fit-point-spline). |
 | `unexplainedDimensionValue` | A dimension value that is not a `.dimension` in the drawing; it stays a loose text. A JWW's (SwiftJWW could not pair it with arrow points, or its record stores no measured points), or, for a DXF or a DWG read with `recoversDimensions`, a text SwiftDXF's rebuild looked at and could not explain, with the reason in the message. A JWW has one per value. A DXF or a DWG has one per `layer` and reason, `count` the number of values ([#110](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/110)). Every value and its position are in `unexplainedDimensionValues`. |
 | `mixedPage` | A PDF page has images and a drawing together; the images are not read. `count` is the number of images, and the message says how much of the page they cover. |
 | `pagesNotRead` | A PDF has more pages than the one read; `count` is the number not read. |

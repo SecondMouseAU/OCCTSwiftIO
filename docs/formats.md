@@ -61,7 +61,8 @@ The MeshIO rows are the mesh-only path, with no OCCT. OCCTSwiftIO also reads STL
   frames, solid fills, wipeouts and 3D faces. Geometry with no size (a zero-length line, a
   zero-radius circle) is `.degenerate`, and geometry OCCT will not build is `.notBuilt`; neither
   is in the compound. An ellipse or a spline OCCT would not build as its own curve is in the
-  compound as fitted lines and arcs, and is `.fitted`. A DWG's
+  compound as fitted lines and arcs, and is `.fitted`. A spline of fit points whose stored end
+  tangents were not used is `.tangentsNotUsed`. A DWG's
   limits are in
   [DWGLoader](reference/DWGLoader.md#limits-that-matter-to-a-caller).
 - **PDF** is read by `DrawingLoader` only (`ShapeLoader` and `CADFileFormat` do not have it). It

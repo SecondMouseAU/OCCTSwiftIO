@@ -10,7 +10,8 @@
 // geometry (it would need font outlines), and nor are dimensions, hatches, leaders, tolerance
 // frames, solid fills, wipeouts or 3D faces: each is counted in a `.noEdges` warning. Geometry with
 // no size, and geometry OCCT makes no edge of, is counted in a `.degenerate` or `.notBuilt`
-// warning, and a curve built as a fit in a `.fitted` one. Block references are expanded, and what
+// warning, a curve built as a fit in a `.fitted` one, and a fit-point spline built without the
+// end tangents it stores in a `.tangentsNotUsed` one. Block references are expanded, and what
 // the read left out is returned as `DrawingWarning`s.
 // Reading is delegated to SwiftDXF, which is validated bit-exact against the ezdxf reference reader.
 
@@ -57,7 +58,8 @@ public enum DXFLoader {
     /// `DrawingLoader`'s for such a read, and then a `.noEdges` warning for each type and layer of
     /// entity that was read and has no edges here, and a `.degenerate` or `.notBuilt` one for
     /// each drawable entity, segment or piece that made none, and a `.fitted` one for each ellipse
-    /// or spline built as fitted lines and arcs because OCCT would not build its curve.
+    /// or spline built as fitted lines and arcs because OCCT would not build its curve, and a
+    /// `.tangentsNotUsed` one for each spline of fit points built without its stored end tangents.
     ///
     /// The result holds `drawing` and, for each edge of the compound, the entity it came from
     /// (``ShapeLoadResult/edgeSources``). This is also how a drawing `DrawingLoader` read, a
@@ -99,6 +101,12 @@ public enum DXFLoader {
                 for (piece, edge) in edges.enumerated() {
                     sources.add(edge, piece: piece, layer: layer)
                 }
+            case .edgesWithoutTangents(let edges):
+                shapes.append(contentsOf: edges)
+                for (piece, edge) in edges.enumerated() {
+                    sources.add(edge, piece: piece, layer: layer)
+                }
+                dropped.add(.tangentsNotUsed, type: type, layer: layer)
             case .noSize:
                 dropped.add(.noSize, type: type, layer: layer)
             case .notBuilt:

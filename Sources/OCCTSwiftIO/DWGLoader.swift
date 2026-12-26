@@ -61,7 +61,8 @@ public enum DWGLoader {
     /// ``ShapeLoadResult/warnings``, the same warnings ``DrawingLoader`` gives (#70), and then a
     /// `.noEdges` warning for each type and layer of entity that was read and has no edge, and a
     /// `.degenerate` or `.notBuilt` one for geometry that made none, and a `.fitted` one for an
-    /// ellipse or spline built as a fit. Use ``readEntities(from:options:)`` or ``DrawingLoader``
+    /// ellipse or spline built as a fit, and a `.tangentsNotUsed` one for a spline of fit points
+    /// built without its stored end tangents. Use ``readEntities(from:options:)`` or ``DrawingLoader``
     /// for the entities.
     ///
     /// - Throws: ``DWG/Error``, as ``readEntities(from:options:)`` does.

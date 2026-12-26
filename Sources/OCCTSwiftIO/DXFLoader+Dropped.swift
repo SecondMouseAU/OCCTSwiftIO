@@ -17,7 +17,7 @@ extension DXFLoader {
 
         /// Why no edge was made, or why the edges are not the curve's own.
         enum Cause: String {
-            case noLength, noRadius, noVertices, noSize, notBuilt, noFit, fitted
+            case noLength, noRadius, noVertices, noSize, notBuilt, noFit, fitted, tangentsNotUsed
 
             /// `.degenerate` when the drawing's own numbers give it no size, which includes a fit
             /// that gives no pieces (SwiftDXF returns none for degenerate input); `.notBuilt` when
@@ -28,6 +28,7 @@ extension DXFLoader {
                 case .noLength, .noRadius, .noVertices, .noSize, .noFit: return .degenerate
                 case .notBuilt: return .notBuilt
                 case .fitted: return .fitted
+                case .tangentsNotUsed: return .tangentsNotUsed
                 }
             }
 
@@ -40,6 +41,7 @@ extension DXFLoader {
                 case .notBuilt: return "gave no edge, as OCCT would not make one"
                 case .noFit: return "gave no pieces when fitted to lines and arcs"
                 case .fitted: return "could not be built by OCCT as the curve itself"
+                case .tangentsNotUsed: return "store end tangents that could not be used"
                 }
             }
 
@@ -47,6 +49,8 @@ extension DXFLoader {
             var outcome: String {
                 switch self {
                 case .fitted: return "so they are in the compound as lines and arcs fitted to them"
+                case .tangentsNotUsed:
+                    return "so they are in the compound as the curve through their fit points alone"
                 case .noLength, .noRadius, .noVertices, .noSize, .notBuilt, .noFit:
                     return "so they are not in the compound"
                 }
