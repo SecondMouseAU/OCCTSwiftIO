@@ -29,14 +29,21 @@ and says what is read.
     held two, so every later index moves down by one, `entityLineTypes` and `identities` are
     one shorter with it, and the `:FITTED` identities on those strokes change. An index or an
     identity kept from a read on 0.12.1 does not name the same entity on such a page.
-  - The join is not for half circles alone. Any two arcs of chords on a coarse grid that meet
-    on one circle in two strokes, where each took in the chord at its end, are joined as any
-    other two arcs are: one longer `.arc` where they were two.
-  - What is read as before: arcs that do not meet on one circle, arcs that took no chord in
-    at an end, and arcs with Bezier curves. The join asks first what 0.12.1 asked, and only
-    where that fails asks the step ratio of the chords the arcs did not take in, so a run
-    that 0.12.1 joined is still joined and the change can only let through a join it
-    refused. There is no new option, here or upstream.
+  - **The join's other conditions are as they were, and all must hold** (upstream's
+    `ArcJoining`): the strokes have one style (the same layer, colour and dash pattern, so a
+    red half and a black half stay two arcs); one arc ends where the other starts and their
+    circles agree in centre and radius, each within twice the fitting tolerance; each arc has
+    one such neighbour at that end and no more; one circle fits every point of the run
+    within the tolerance, the run goes one way and no further than once round, and no chord
+    turns more than the greatest step allowed.
+  - **What changed is the step ratio, asked last.** The join asks first what 0.12.1 asked,
+    the ratio of all the chords against their limit. Only where that fails, and at least one
+    of the arcs took a chord in at an end, it asks the ratio of the other chords against
+    the limit of those. So a run that 0.12.1 joined is still joined and the change can only
+    let through a join it refused. Arcs that took no chord in at an end and arcs with Bezier
+    curves are joined or left exactly as before. There is no new option, here or upstream.
+  - The join is not for half circles alone: two shorter arcs of chords that pass all of the
+    above are one longer `.arc` where they were two.
 - **Measured by OCCTSwiftPDF, not here** (its 0.13.0 release notes; 326 sheets that have a DXF
   of the same drawing): 16 sheets change, all of one writer, Acrobat PDFWriter, and of one
   family of drawings. 23 circles replace 46 arcs, and all 23 pair with a circle of the DXF, 22
@@ -58,16 +65,19 @@ and says what is read.
 - **Floor: OCCTSwiftPDF 0.13.0** (was 0.12.0). 0.13.0 adds no name this package calls, so this
   package compiles on 0.12.0; the floor is raised so that the documents and the tests describe
   one read.
-- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFHalfCircleTests`, three tests
-  (five cases). The strokes are those of OCCTSwiftPDF's own `HalfCircleJoinTests`: two halves
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFHalfCircleTests`, four tests
+  (eight cases). The strokes are those of OCCTSwiftPDF's own `HalfCircleJoinTests`: two halves
   of 29 chords each, about a circle of 22.6 grid steps on the grid of a 600 dpi driver
-  (0.042 mm). In each of three orders (upper then lower, lower then upper, and the lower drawn
-  the other way round) they are one `.circle`, tagged `FITTED`, with its radius within half a
+  (0.042 mm). In each of five orders (upper then lower, lower then upper, and with the lower,
+  the upper or both drawn the other way round) they are one `.circle`, tagged `FITTED`, with its radius within half a
   step and every vertex of both strokes within a step of it, and on the shapes path one closed
-  circular edge. On 0.12.1 these four cases fail, with two arcs and two open arc edges. The
-  same two strokes with the second moved down by ten grid steps (0.42 mm) stay two `.arc`s
-  and two open arc edges, each its own stroke's; that case passes on 0.12.1 too, and is there
-  so that a looser join shows.
+  circular edge. On 0.12.1 these six cases fail, with two arcs and two open arc edges. Two
+  negatives pass on 0.12.1 and on 0.13.0. The same two strokes with the second moved down by
+  ten grid steps (0.42 mm) stay two `.arc`s and two open arc edges, each its own stroke's:
+  the join refuses them as no neighbours before it asks the step ratio, so the case guards
+  the test of where the ends and the circles are, and not the question 0.13.0 changed. The
+  same two strokes where they are, the second stroked in red, stay two `.arc`s: without the
+  colour they are the circle of the cases above, so the style alone keeps them apart.
 - **No existing expectation moved**: the PDF suites and `SyntheticPairEdgeTests` pass on
   0.13.0 as they are.
 

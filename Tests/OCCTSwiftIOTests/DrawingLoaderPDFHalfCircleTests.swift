@@ -10,8 +10,9 @@ import Testing
 /// Up to OCCTSwiftPDF 0.12.1 such a circle was two `ARC`s. Each half is found a chord short,
 /// takes the long chord at its end back in, and the join of the two then asked the step ratio
 /// of every chord and refused (OCCTSwiftPDF#88). From 0.13.0 the join asks that of the chords
-/// the halves were asked it of, so the two strokes are one `CIRCLE`. Arcs that do not meet on
-/// one circle are not joined, as before.
+/// the halves were asked it of, so the two strokes are one `CIRCLE`. The other conditions of
+/// the join are as they were: halves that do not meet, and halves stroked in two colours, are
+/// two arcs on both.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes are the `upper`
 /// and `lower` of OCCTSwiftPDF's own `HalfCircleJoinTests` (LGPL-2.1, as this package is), about
@@ -64,13 +65,16 @@ struct DrawingLoaderPDFHalfCircleTests {
 
     /// Each of `strokes` as a path of its own, written to two decimal places (a vertex is on
     /// half a step, 0.06 points), and a line elsewhere on the page.
-    static func page(_ strokes: [[(Double, Double)]]) -> PDFFixture {
-        let paths = strokes.map { vertices -> String in
+    ///
+    /// With `secondInRed` the second stroke is stroked in red and the rest in black.
+    static func page(_ strokes: [[(Double, Double)]], secondInRed: Bool = false) -> PDFFixture {
+        let paths = strokes.enumerated().map { position, vertices -> String in
             let path = vertices.enumerated().map { index, vertex -> String in
                 let (x, y) = point(vertex)
                 return String(format: "%.2f %.2f %@", x, y, index == 0 ? "m" : "l")
             }
-            return path.joined(separator: " ") + " S"
+            let stroke = path.joined(separator: " ") + " S"
+            return secondInRed && position == 1 ? "q 1 0 0 RG \(stroke) Q" : stroke
         }
         return PDFFixture(pages: [
             "0.24 w\n" + paths.joined(separator: "\n") + "\n"
@@ -78,9 +82,10 @@ struct DrawingLoaderPDFHalfCircleTests {
         ])
     }
 
-    /// The two strokes in each order and each drawn either way round.
+    /// The two strokes in either order, and with one or both drawn the other way round.
     static let orders: [[[(Double, Double)]]] = [
-        [upper, lower], [lower, upper], [upper, lower.reversed()],
+        [upper, lower], [lower, upper], [upper, lower.reversed()], [upper.reversed(), lower],
+        [upper.reversed(), lower.reversed()],
     ]
 
     @Test("two strokes that each draw half a circle are one circle", arguments: 0..<orders.count)
@@ -130,8 +135,10 @@ struct DrawingLoaderPDFHalfCircleTests {
     @Test("two half circles that do not meet stay two arcs")
     func apart() throws {
         // The second stroke is moved down by ten steps (0.42 mm), so its ends are that far
-        // from the ends of the first and the two are arcs of two circles. This passes on
-        // 0.12.1 too, which joined neither: it is here so that a looser join shows.
+        // from the ends of the first and the two are arcs of two circles. The join refuses
+        // them as no neighbours, before it asks the step ratio, on 0.12.1 as on 0.13.0: this
+        // guards the test of where the ends and the circles are, and not the question 0.13.0
+        // changed.
         let lower = Self.lower(movedDown: 10)
         let drawing = try DrawingLoaderPDFTests.read(Self.page([Self.upper, lower])).drawing
         #expect(drawing.entities.map(\.typeName) == ["ARC", "ARC", "LINE"])
@@ -166,5 +173,29 @@ struct DrawingLoaderPDFHalfCircleTests {
             }
         }
         #expect(arcs == 2 && shapes.count == 3)
+    }
+
+    @Test("two half circles that meet, stroked in two colours, stay two arcs")
+    func twoColours() throws {
+        // The strokes of the circle above, where they are, the second in red. The join is of
+        // strokes of one style only (layer, colour and dash pattern), so these are never put
+        // to it together, on 0.12.1 as on 0.13.0. Without the colour they are one circle from
+        // 0.13.0 (`circle(order:)`), so the colour is all that keeps them apart here.
+        let strokes = [Self.upper, Self.lower]
+        let drawing = try DrawingLoaderPDFTests.read(Self.page(strokes, secondInRed: true))
+            .drawing
+        #expect(drawing.entities.map(\.typeName) == ["ARC", "ARC", "LINE"])
+        let grid = Self.step * Entities.mm
+        for (entity, stroke) in zip(drawing.entities, strokes) {
+            guard case .arc(let center, let radius, let startDeg, let endDeg, _, _) = entity
+            else { continue }
+            #expect(abs(radius - Self.radius * grid) < grid)
+            #expect(Entities.distance(center, Entities.millimetres(Self.center)) < 2 * grid)
+            let sweep = DrawingLoaderPDFClosedChordCircleTests.sweep(from: startDeg, to: endDeg)
+            #expect(sweep > 160 && sweep < 200, "an arc sweeps \(sweep) degrees")
+            for vertex in stroke {
+                #expect(abs(Entities.distance(Self.drawn(vertex), center) - radius) < grid)
+            }
+        }
     }
 }

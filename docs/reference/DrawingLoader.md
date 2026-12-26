@@ -345,14 +345,25 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   change can only let through a join that was refused. **Entity counts change on such a
   drawing**: `drawing.entities` holds one circle where it held two arcs, every later index
   moves down by one, and the `:FITTED` identities on those strokes change, so an index or an
-  identity kept from a read on 0.12.1 does not name the same entity. The same holds for any
-  other two arcs of chords that meet on one circle where each took in the chord at its end:
-  they are one longer `.arc` where they were two. Arcs that do not meet on one circle, arcs
-  that took no chord in and arcs with Bezier curves are joined or left exactly as before. No
-  option is set or exposed for it here, and upstream adds none.
+  identity kept from a read on 0.12.1 does not name the same entity. **The join's other
+  conditions are as they were, and all of them must hold** (upstream's `ArcJoining`). The
+  strokes have one style: the same layer, colour and dash pattern, so a red half and a black
+  half stay two arcs. One arc ends where the other starts and their circles agree in centre
+  and radius, each within twice the fitting tolerance. Each arc has one such neighbour at
+  that end and no more; with two, neither is followed. One circle fits every point of the
+  run within the tolerance, the run goes one way and no further than once round, and no
+  chord turns more than the greatest step allowed. Only then is the step ratio asked, and
+  that question is what 0.13.0 changed: where the ratio of all the chords is over its limit
+  and at least one of the arcs took a chord in at an end, the ratio of the other chords must
+  be within the limit of those. It is not for half circles alone: two shorter arcs of chords
+  that pass all of this are one longer `.arc` where they were two. Arcs that took no chord
+  in and arcs with Bezier curves are joined or left exactly as before. No option is set or
+  exposed for it here, and upstream adds none.
   `DrawingLoaderPDFHalfCircleTests` holds the two strokes of such a circle, 29 chords each on
-  the grid of a 600 dpi driver, in three orders, and the same two moved ten grid steps apart,
-  which must stay two arcs; its circle tests fail on 0.12.1.
+  the grid of a 600 dpi driver, in five orders and directions, and its circle tests fail on
+  0.12.1. Two negatives pass on both versions: the same two strokes moved ten grid steps
+  apart (refused as no neighbours, before the step ratio is asked) and the same two where
+  they are with one stroked in red (never put to the join together) each stay two arcs.
   **Measured by OCCTSwiftPDF, not here:** of the 326 sheets it compares with a DXF 16 change,
   with 23 circles in place of 46 arcs, and all 23 pair with a circle of the DXF (22 within
   0.05 mm of its radius); on one of those sheets two arcs of 89 degrees of one circle become
@@ -360,7 +371,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   The join rests on one writer (Acrobat PDFWriter) and one family of sheets, and 21 of the
   23 circles are the same symbol of 58 chords. The limit on the step ratio is fragile near
   a chord of 2.4 grid steps
-  ([#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)).
+  ([#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)). An arc or circle joined
+  this way can in turn be what a short run of chords is joined to, which upstream did not
+  see on its sheets.
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two

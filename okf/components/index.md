@@ -81,8 +81,9 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     passes it (0.12.0; until then such a stroke could be two or three arcs, one arc with a
     chord or two left over, or nothing but its chords, and a stroke the test refuses still
     is). A circle drawn as two strokes of chords on a coarse grid, each a half of it, is one
-    `.circle` where the halves meet on one circle (0.13.0; two arcs until then). `ShapeLoader`
-    does not read PDF. The
+    `.circle` where the halves meet end to end on one circle and are stroked in one style
+    (0.13.0; two arcs until then, and still so for halves that do not meet or differ in layer,
+    colour or dash pattern). `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

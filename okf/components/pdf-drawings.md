@@ -69,13 +69,19 @@ long chord at its end back in; up to 0.12.1 the join of the two asked the step r
 every chord and refused, so the circle was two arcs
 ([OCCTSwiftPDF#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)). From 0.13.0
 the join asks first what it asked before, and where that fails asks the ratio of the chords
-the halves were asked it of: a run 0.12.1 joined is still joined, and two arcs of chords
-that meet on one circle, each with a chord taken in at its end, are one circle or one longer
-arc where they were two. One entity stands where two did, so entity counts, later indices
+the arcs did not take in, where at least one took a chord in: a run 0.12.1 joined is still
+joined. The join's other conditions are as they were and all must hold (upstream's
+`ArcJoining`): strokes of one style (layer, colour and dash pattern), one arc ending where
+the other starts with circles that agree, each within twice the fitting tolerance, one such
+neighbour at that end and no more, and one circle that fits the whole run within the
+tolerance, going one way and no further than once round, with no chord over the greatest
+step. Two arcs of chords that pass all of it are one circle or one longer arc where they
+were two; a red half and a black half stay two arcs. One entity stands where two did, so entity counts, later indices
 and the `:FITTED` identities on those strokes change. `readPDF` sets no option for it (there
 is none). `DrawingLoaderPDFHalfCircleTests` holds the two strokes of upstream's own test in
-three orders, and the same two moved ten grid steps apart, which stay two arcs; its circle
-tests fail on 0.12.1. 0.13.0 adds no name this package calls (the rest of it is upstream's
+five orders and directions, and two negatives that pass on both versions: the same two moved
+ten grid steps apart (no neighbours) and the same two with one stroked in red (two styles)
+stay two arcs; its circle tests fail on 0.12.1. 0.13.0 adds no name this package calls (the rest of it is upstream's
 scoring against a reference drawing, `PDF.compareArcs`, which this package does not call)
 and no source here changed for it but a comment; the floor was raised because
 `from: "0.12.0"` took 0.13.0 on a fresh resolve. Upstream measured it on 16 sheets of one

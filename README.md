@@ -151,8 +151,9 @@ stroke could be two or three arcs, one arc with a chord or two left over, or not
 chords, and a stroke the test refuses still is); a closed circle of 7 to 14 chords is not read as
 a circle.
 A circle drawn as two strokes of chords on a coarse grid, each a half of it, is one `.circle`
-where the halves meet on one circle (OCCTSwiftPDF 0.13.0; two `.arc`s until then, and still so
-for halves that do not meet).
+where the halves meet end to end on one circle and are stroked in one style, the same layer,
+colour and dash pattern (OCCTSwiftPDF 0.13.0; two `.arc`s until then, and still so for halves
+that do not meet or differ in style; the reference has every condition of the join).
 The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid
 stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1.058 mm and skips
