@@ -179,23 +179,32 @@ read as a `.circle` (upstream's octagon of 2.6 grid steps of radius at 40 of 40 
 oval of 4.5 by 4.0 grid steps at 22 of 40), and a regular polygon
 of 15 sides or more on a coarse grid is one with or without it
 ([OCCTSwiftPDF#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)).
-A small circle drawn as one closed stroke of Bezier curves on a coarse grid is one `.circle`
-where the writer's rounding had it cut into arcs (OCCTSwiftPDF 0.17.0; two arcs, or an arc and
-a spline, until then): a path of curves only that ends on its start point, within the
-tolerance or 3.5 times the noise of the file's coordinates of one circle, that goes once round
-it and whose distance from it shows no second to sixth harmonic. Entity kinds, counts and
-identities change on a drawing with such circles, and on the shapes path one closed circular
-edge stands where two or three edges did. The rule is OCCTSwiftPDF's
-`PDF.ArcFitting.closedCurveCircles`, on by default, and `DrawingLoader` has no option for it:
-a caller that needs the earlier read calls OCCTSwiftPDF with `closedCurveCircles: false`. The
-limits are upstream's. A small closed shape of curves close to a circle (a rounded square, a
-rounded hexagon or an obround of a few grid steps) can be read as a `.circle`
+A circle drawn as one closed stroke of Bezier curves that the tolerances of the fitting cut
+into arcs is one `.circle` where it passes OCCTSwiftPDF's test of the whole stroke (0.17.0): a
+path of curves only that ends on its start point, within the tolerance, or 3.5 times the noise
+of the file's coordinates where that is more, of one circle, that goes once round it and (where
+the noise is the wider) whose distance from it shows no second to sixth harmonic. Most often
+that is a small circle a writer rounded to a coarse grid, but not only: a circle of any size
+whose stroke starts on a curve too short to be an arc is read so too (upstream's is 1.38 mm in
+radius), and so is a stroke in a file of finer numbers, where the tolerance alone decides.
+Until 0.17.0 such a stroke was arcs and a spline: the symbol of the tests here, a circle of
+four grid steps, was two `.arc`s and a `.spline` (three edges), and a stroke that starts on a
+short curve one `.arc` of 355 to 360 degrees and a `.spline` (two edges). Entity kinds, counts
+and identities change on a drawing with such circles, and on the shapes path one closed
+circular edge stands where two or three edges did. Not every true circle passes: the test
+leaves 6 to 66 per cent of upstream's hand-built circles of 6 to 32 curves the arcs they were.
+The rule is OCCTSwiftPDF's `PDF.ArcFitting.closedCurveCircles`, on by default, and
+`DrawingLoader` has no option for it: a caller that needs the earlier read calls OCCTSwiftPDF
+with `closedCurveCircles: false`. The limits are upstream's. A closed shape of curves close to
+a circle (a rounded square, a rounded hexagon or an obround) can be read as a `.circle`, most
+of all under 3 grid steps of half-width (6 across) on a coarse grid
 ([OCCTSwiftPDF#125](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/125), open: of 960
 hand-built strokes of each shape on a grid of 0.085 mm, upstream reads 280 rounded squares,
-285 rounded hexagons and 237 obrounds as circles, where 0.16.0 read 1, 0 and 25); its paired
-drawings hold no such shape, and its evidence for the rule is one writer and, for 406 of 422
-circles, one symbol. The radius read of that symbol is 9.6 per cent under its reference's,
-as the arcs before it were
+285 rounded hexagons and 237 obrounds as circles, where 0.16.0 read 1, 0 and 25), and on a
+file of finer numbers a rounded square that is within the tolerance of a circle all the way
+round is one; its paired drawings hold no such shape, and its evidence for the rule is one
+writer and, for 406 of 422 circles, one symbol. The radius read of that symbol is 9.6 per
+cent under its reference's, as the arcs before it were
 ([OCCTSwiftPDF#118](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/118), open).
 The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid

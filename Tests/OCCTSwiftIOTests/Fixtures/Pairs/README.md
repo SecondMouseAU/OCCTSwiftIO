@@ -67,7 +67,7 @@ Before that the first held 4 circles and 16 splines, and the second 4 arcs, no e
 
 The PDF's edges, as measured with OCCTSwiftPDF 0.5.0 and again with 0.9.0 and 0.10.0,
 which gave the same counts and the same shares to three places for all nine PDFs
-(the lower least number of chords of 0.10.0 adds no arc to any of them; on 0.10.1, on 0.11.0, on 0.12.0, on 0.13.0, on 0.14.0 and on 0.15.0, the floor
+(the lower least number of chords of 0.10.0 adds no arc to any of them; on 0.10.1, on 0.11.0, on 0.12.0, on 0.13.0, on 0.14.0, on 0.15.0 and on 0.17.0, the floor
 now, the suite passes with no expectation changed, and the counts and shares were not printed
 again; 0.4.0 gave the
 same but for the two rows of `lofted-freeform`, which had 3 circles and 8 arcs, and 2 arcs):

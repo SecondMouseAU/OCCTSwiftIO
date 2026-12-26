@@ -7,22 +7,32 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 ## Unreleased
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
-moves to 0.17.0, which changes what a PDF reads as where a small circle is drawn as one closed
-stroke of Bezier curves on a coarse grid, with `Options.recoversPDFDashedLines` on or off: such
-a stroke is one `.circle` where the tolerances of the fitting used to cut it into two arcs, or
-an arc and a spline.
+moves to 0.17.0, which changes what a PDF reads as where a circle is drawn as one closed stroke
+of Bezier curves that the tolerances of the fitting cut into arcs, with
+`Options.recoversPDFDashedLines` on or off: such a stroke is one `.circle` where it passes
+upstream's test of the whole stroke, and was arcs and a spline. Most often it is a small circle
+a writer rounded to a coarse grid; a larger circle whose stroke starts on a short curve, and a
+closed stroke of curves in a file of finer numbers, are read so too. Not every true circle
+passes: the test leaves 6 to 66 per cent of upstream's hand-built circles of 6 to 32 curves
+the arcs they were.
 
-**A closed stroke of Bezier curves that was cut into arcs is one circle.** A writer that
-rounds its numbers to a coarse grid can put a small circle, drawn as one closed stroke of
-curves, further from its circle than the tolerances allow. Up to OCCTSwiftPDF 0.16.0 such a
-stroke was two `ARC`s of two circles, which lay over one another or met by where the writer
-started the stroke, or one `ARC` of 355 to 360 degrees and the curve left over as a spline
-([OCCTSwiftPDF#98](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/98), closed). From 0.17.0 a subpath of curves only that ends on its
-start point, of which the tolerances took arcs that are not a whole circle, is asked whole:
-it is one `CIRCLE` where every sample is within the tolerance, or 3.5 times the noise of the
-file's coordinates where that is more, of the fitted circle, the stroke goes once round
-without backing up, and (where the noise is the wider of the two) its distance from the
-circle shows no second to sixth harmonic. The rule is upstream's
+**A closed stroke of Bezier curves that was cut into arcs is one circle where it passes
+upstream's test.** Up to OCCTSwiftPDF 0.16.0 the tolerances cut a circle drawn as one closed
+stroke of curves in two cases ([OCCTSwiftPDF#98](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/98), closed). A writer that rounds its
+numbers to a coarse grid can put a small circle further from its circle than they allow:
+upstream counts two `ARC`s of two circles, which lay over one another or met by where the
+writer started the stroke, and through `DrawingLoader` the symbol of the tests here was two
+`.arc`s and a `.spline`, the curve of one step between them. And a circle of any size whose
+stroke starts on a curve too short to be an arc was one `ARC` of 355 to 360 degrees and that
+curve as a spline. From 0.17.0 a subpath of curves only that ends on its start point, of
+which the tolerances took arcs that are not a whole circle, is asked whole: it is one
+`CIRCLE` where every sample is within the tolerance, or 3.5 times the noise of the file's
+coordinates where that is more, of the fitted circle, the stroke goes once round without
+backing up, and (where the noise is the wider of the two) its distance from the circle shows
+no second to sixth harmonic. The harmonics are asked where 3.5 noises are at least the
+tolerance in force (at the defaults, a grid of 0.0099 mm or coarser and a circle of up to
+2,526 grid steps in radius); on a file of finer numbers, or for a larger circle, the
+tolerance alone decides. The rule is upstream's
 `PDF.ArcFitting.closedCurveCircles`, **on by default**, and `DrawingLoader` takes the default.
 OCCTSwiftPDF 0.16.0, between the two floors, changed only its scoring of a read against a
 reference drawing, which this package does not call: its reader is 0.15.0's. v2.19.0 requires
@@ -32,11 +42,17 @@ below. This raises the floor and says what is read.
 - **What a caller on v2.19.0 sees differently.** With v2.19.0 resolved to 0.17.0 (a fresh
   resolve): nothing. With v2.19.0 resolved to OCCTSwiftPDF 0.15.0 or 0.16.0 (a kept
   `Package.resolved`):
-  - **A small circle of one closed stroke of curves that passes the rule is one `.circle`**,
-    tagged `FITTED`, and one closed circular edge on the shapes path, where it was two
-    `.arc`s, or an `.arc` and a `.spline`, and an edge for each. The symbol of the tests
-    here, a circle of four grid steps in six curves, was two `.arc`s and a `.spline` (two
-    arc edges and a B-spline edge) on 0.15.0.
+  - **A circle of one closed stroke of curves that passes the rule is one `.circle`**,
+    tagged `FITTED`, and one closed circular edge on the shapes path, where it was arcs and
+    a spline and an edge for each. Measured here on 0.15.0: the symbol of the tests, a
+    circle of four grid steps in six curves, was two `.arc`s and a `.spline` (two arc edges
+    and a B-spline edge), and upstream's circle of 65 grid steps (1.38 mm) that starts on a
+    short curve was one `.arc` and a `.spline` (an arc edge and a B-spline edge).
+  - **It is not only small circles on coarse grids.** A caller whose PDFs keep finer
+    numbers, or hold larger closed strokes of curves, is affected too: there the tolerance
+    alone decides, an arc of 355 to 360 degrees and the spline beside it become one
+    `.circle`, and a rounded square that is within the tolerance of a circle all the way
+    round is a `.circle`.
   - **Entity kinds, counts and identities change on a drawing with such circles.** The
     circle has a `:FITTED` identity of its own where each arc and the spline had one, and on
     the shapes path one edge stands where two or three did, so the indices of later
@@ -62,8 +78,9 @@ below. This raises the floor and says what is read.
   - On hand-built circles rounded to a grid of 0.085 mm: 124 of 320 were read as a `CIRCLE`
     on 0.16.0 and 320 are on 0.17.0.
 - **Limits, which are OCCTSwiftPDF's, and not fixed or measured here.**
-  - **A small closed shape of curves close to a circle can be read as a `.circle`**, most of all
-    at a few grid steps of size on a coarse grid
+  - **A closed shape of curves close to a circle can be read as a `.circle`**, most of all
+    under 3 grid steps of half-width (6 across) on a coarse grid, and on a file of finer
+    numbers wherever it is within the tolerance of a circle all the way round
     ([OCCTSwiftPDF#125](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/125), open). Upstream's hand-built strokes, 960 of each shape on
     a grid of 0.085 mm, read as a `CIRCLE`: rounded squares 1 on 0.16.0 and 280 on 0.17.0,
     rounded hexagons 0 and 285, rounded triangles 0 and 65, obrounds 25 and 237. One read
@@ -96,28 +113,35 @@ below. This raises the floor and says what is read.
   describe one read. One of the new tests names `closedCurveCircles`, which 0.15.0 and 0.16.0
   do not have.
 - **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFClosedCurveCircleTests`, six
-  tests (11 cases), on a grid of 0.06 points (0.021 mm). The strokes follow OCCTSwiftPDF's
+  tests (14 cases), on a grid of 0.06 points (0.021 mm). The strokes follow OCCTSwiftPDF's
   own `ClosedCurveCircleTests`.
   - Upstream's symbol, a circle of four grid steps in radius in six curves, from two of its
-    joints: each is one `.circle`, tagged `FITTED`, with its centre within half a grid step
-    of the middle of the stroke (0.004 mm off, measured), its radius within half a step of
-    four steps (0.0848 mm read, where four steps are 0.0847) and every end of a curve within
-    a step of it, and on the shapes path one closed circular edge of that length. With
-    OCCTSwiftPDF pinned to 0.15.0 these four cases fail: each stroke is two `.arc`s and a
-    `.spline`, and two arc edges and a B-spline edge.
-  - OCCTSwiftPDF with `closedCurveCircles: false` reads the same two pages as arcs and a
+    joints, and its circle of 65 grid steps that starts on the short curve between its
+    halves: each is one `.circle`, tagged `FITTED`, with its centre within half a grid step
+    of the middle of the stroke and its radius within half a step of half the stroke's
+    width (the symbol: 0.004 mm off, and 0.0848 mm read where four steps are 0.0847), and
+    on the shapes path one closed circular edge of that length. Each end of a curve is held
+    within two steps of the circle, which is what those two bounds allow, so a read with a
+    radius nearer the drawing's than the stroke's would pass. With OCCTSwiftPDF pinned to
+    0.15.0 these six cases fail: the symbol is two `.arc`s and a `.spline`, and the larger
+    circle one `.arc` and a `.spline`.
+  - OCCTSwiftPDF with `closedCurveCircles: false` reads the same three pages as arcs and a
     spline and no circle, which is the way to the earlier read that this entry names. This
     test does not compile on 0.15.0, and was taken out for the run on it.
-  - Negatives that pass on 0.15.0 and on 0.17.0, each a shape upstream's own tests hold as
-    refused and none a limit: a square of ten grid steps with corners of three, obrounds of
-    eight by thirteen and of ten by thirteen steps, each a closed stroke of curves alone,
-    and the circle's stroke stopped a curve short of its start. None is a `.circle`, and the
-    shapes path builds no closed circular edge of one. They are there so that a looser rule
-    shows.
+  - Negatives that pass on 0.15.0 and on 0.17.0, each a shape upstream's own tests assert
+    is refused, with these margins there, and none a limit. They are not all far from a
+    circle. A square of ten grid steps with corners of three is 0.543 of a step from its
+    best circle, nearer than the symbol is to its own (0.64) and inside the bound of the
+    noise (1.01 steps): its harmonics refuse it, 99.6 where the limit is 23.21. An obround
+    of ten steps by thirteen is 0.79 of a step from its circle, inside that bound too, and
+    its harmonics are over five times the limit. An obround of eight by thirteen is outside
+    the bound of the noise. The circle's stroke stopped a curve short of its start is not
+    closed and is not asked. None is a `.circle`, and the shapes path builds no closed
+    circular edge of one. They are there so that a rule without those questions shows.
   - One test asserts what the others stand on: each stroke is `c` operators alone after its
     `m`, the last ending on the point the `m` names (and the check refuses the stroke that
     stops short), and the page before any recovery is a spline for each curve.
-  - No test holds a limit above (a small rounded shape that is a `.circle`, a true circle
+  - No test holds a limit above (a rounded shape that is a `.circle`, a true circle
     the harmonics leave as arcs, the radius of the symbol): each is upstream's, and a later
     release may close it.
 - **No existing expectation moved**: the PDF suites and `SyntheticPairEdgeTests` pass on

@@ -4,32 +4,45 @@ import Testing
 
 @testable import OCCTSwiftIO
 
-/// A small circle a PDF draws as one closed stroke of Bezier curves on a coarse grid, read
-/// through `DrawingLoader`, and closed strokes of curves that are plainly no circle.
+/// A circle a PDF draws as one closed stroke of Bezier curves that the tolerances of the
+/// fitting cut into arcs, read through `DrawingLoader`, and closed strokes of curves that
+/// OCCTSwiftPDF's rule refuses.
 ///
-/// Up to OCCTSwiftPDF 0.16.0 the tolerances cut such a stroke where the writer's rounding put
-/// it further from its circle than they allow: it was two arcs of two circles, or an arc and
-/// the curve left over as a spline (OCCTSwiftPDF#98). The symbol here is two arcs and a
-/// spline, the curve of one step between them, on 0.15.0. From 0.17.0 a subpath of curves only
-/// that ends on its start point, of which the tolerances took arcs that are not a whole
-/// circle, is asked whole, and is one `CIRCLE` where it is within the tolerance or 3.5 times
-/// the noise of the file's coordinates of one circle, goes once round it, and its distance
-/// from the circle shows no second to sixth harmonic. The rule is OCCTSwiftPDF's
-/// `PDF.ArcFitting.closedCurveCircles`, on by default, and `DrawingLoader` takes the default.
+/// Up to OCCTSwiftPDF 0.16.0 the tolerances cut such a stroke: a small circle where the
+/// writer's rounding put it further from its circle than they allow, and a circle of any
+/// size where the stroke starts on a curve too short to be an arc (OCCTSwiftPDF#98). The
+/// symbol here, four grid steps in radius, was two arcs and a spline, the curve of one step
+/// between them (upstream's "two `ARC`s" counts the arcs); the circle of 65 steps, which
+/// starts on such a curve, was one arc of 359 degrees and that curve as a spline. From
+/// 0.17.0 a subpath of curves only that ends on its start point, of which the tolerances
+/// took arcs that are not a whole circle, is asked whole, and is one `CIRCLE` where it
+/// passes upstream's test: within the tolerance, or 3.5 times the noise of the file's
+/// coordinates where that is more, of one circle, once round it, and (where the noise is
+/// the wider) no second to sixth harmonic in its distance from the circle. The rule is
+/// OCCTSwiftPDF's `PDF.ArcFitting.closedCurveCircles`, on by default, and `DrawingLoader`
+/// takes the default.
 ///
-/// What no test here holds, because it is upstream's to change: a small closed shape of
-/// curves near a circle (a rounded square, a rounded hexagon or an obround of a few grid
-/// steps) can be read as a `CIRCLE` (OCCTSwiftPDF#125), the test of harmonics leaves some
-/// true circles of six curves or more as the arcs they were, and the radius read is that of
-/// the stroke as the writer rounded it, which need not be the drawing's (OCCTSwiftPDF#118).
-/// The documents state all three. The shapes refused here are ones upstream's own tests hold
-/// as refused: they are far from a circle, not near one.
+/// What no test here holds, because it is upstream's to change: a closed shape of curves
+/// near a circle (a rounded square, a rounded hexagon or an obround, most of all under 3
+/// grid steps of half-width, 6 across, on a coarse grid) can be read as a `CIRCLE`
+/// (OCCTSwiftPDF#125), on a file of finer numbers the tolerance alone decides, the test of
+/// harmonics leaves some true circles of six curves or more as the arcs they were, and the
+/// radius read is that of the stroke as the writer rounded it, which need not be the
+/// drawing's (OCCTSwiftPDF#118). The documents state them.
+///
+/// The shapes refused here are not all far from a circle: they are ones upstream's own tests
+/// assert are refused, with these margins there. The square is 0.543 of a grid step from
+/// its best circle, nearer than the symbol is to its own (0.64), and inside the bound of
+/// the noise (1.01 steps): its harmonics refuse it, 99.6 where the limit is 23.21. The
+/// obround of ten steps by thirteen is 0.79 of a step from its circle, inside that bound
+/// too, and its harmonics are over five times the limit. The obround of eight by thirteen
+/// is outside the bound of the noise. A stroke that is not closed is not asked.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes follow
 /// OCCTSwiftPDF's own tests (LGPL-2.1, as this package is): `fromCorner`, `fromLeft`,
-/// `roundedSquare` and `obround` are those of its `ClosedCurveCircleTests`, with each `y`
-/// operator there written as the `c` it stands for. Points are in steps of a grid of 0.06
-/// points (0.021 mm), from the start of the stroke. A line is on the page too.
+/// `fromHook`, `roundedSquare` and `obround` are those of its `ClosedCurveCircleTests`, with
+/// each `y` operator there written as the `c` it stands for. Points are in steps of a grid
+/// of 0.06 points (0.021 mm), from the start of the stroke. A line is on the page too.
 @Suite("Drawing loader: PDF circles of one closed stroke of curves")
 struct DrawingLoaderPDFClosedCurveCircleTests {
     typealias Entities = DrawingLoaderPDFEntityTests
@@ -41,6 +54,9 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
         var curves: [[(Int, Int)]]
 
         var testDescription: String { name }
+
+        /// Half the width of the stroke's extent, in grid steps: the radius of a circle.
+        var radius: Double { Double(extent.x.count - 1) / 2 }
 
         /// The least and the greatest step the stroke's ends reach, each way.
         var extent: (x: ClosedRange<Int>, y: ClosedRange<Int>) {
@@ -68,7 +84,18 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
             [(8, 3), (6, 5), (4, 5)], [(1, 5), (0, 3), (0, 1)], [(0, 0), (0, 0), (0, 0)],
         ])
 
-    static let circles = [fromCorner, fromLeft]
+    /// A circle of 65 grid steps in radius (1.38 mm) as two halves with a curve of a step or
+    /// two between them, from the first of those curves: its ends reach from -130 to 0 across
+    /// and from -64 to 66 up.
+    static let fromHook = Stroke(
+        name: "six curves of 65 steps from the curve between the halves",
+        curves: [
+            [(0, -1), (0, -1), (0, 1)], [(0, 36), (-30, 66), (-65, 66)],
+            [(-101, 66), (-130, 36), (-130, 1)], [(-130, -1), (-130, -1), (-130, 0)],
+            [(-130, -36), (-101, -64), (-65, -64)], [(-30, -64), (-1, -36), (0, 0)],
+        ])
+
+    static let circles = [fromCorner, fromLeft, fromHook]
 
     /// A square of ten steps with corners of three, its sides curves that are straight.
     static let roundedSquare = Stroke(
@@ -151,7 +178,7 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
 
     @Test("each stroke is curves alone, and ends on its start point")
     func strokes() throws {
-        #expect(Self.circles.map(\.curves.count) == [6, 6])
+        #expect(Self.circles.map(\.curves.count) == [6, 6, 6])
         #expect(Self.shapes.map(\.curves.count) == [8, 6, 6])
         for stroke in Self.circles + Self.shapes {
             #expect(stroke.curves.allSatisfy { $0.count == 3 })
@@ -166,9 +193,10 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
         var open = Self.fromCorner
         open.curves.removeLast()
         #expect(!Self.isClosedCurves(Self.page(open), curves: 5))
-        // Both circles reach eight steps across and eight up.
+        // Each circle reaches as far across as up: eight steps, eight, and 130.
+        #expect(Self.circles.map(\.radius) == [4, 4, 65])
         for stroke in Self.circles {
-            #expect(stroke.extent.x.count == 9 && stroke.extent.y.count == 9)
+            #expect(stroke.extent.x.count == stroke.extent.y.count)
         }
     }
 
@@ -184,29 +212,34 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
     }
 
     @Test(
-        "a closed stroke of six curves four grid steps in radius is one circle",
+        "a closed stroke of six curves that was cut into arcs is one circle",
         arguments: circles)
     func circle(stroke: Stroke) throws {
         let page = Self.page(stroke)
         try #require(Self.isClosedCurves(page, curves: 6))
         let drawing = try DrawingLoaderPDFTests.read(page).drawing
-        // On 0.15.0 the stroke is two arcs and a spline.
+        // On 0.15.0 the symbol is two arcs and a spline, and the circle of 65 steps one arc
+        // and a spline.
         #expect(drawing.entities.map(\.typeName) == ["CIRCLE", "LINE"])
         #expect(drawing.identities.first?.locator.hasSuffix(":FITTED") == true)
         guard case .circle(let center, let radius, _, _) = drawing.entities.first else {
             Issue.record("the curves are no one circle: \(drawing.entities.map(\.typeName))")
             return
         }
-        // The stroke is eight steps across and eight up: a circle of four about its middle,
-        // each to within half a step, which is what the writer rounded a point by.
+        // The stroke is as far across as up: a circle of half that about its middle, each to
+        // within half a step, which is what the writer rounded a point by.
         let grid = Self.step * Entities.mm
         #expect(Entities.distance(center, Self.middle(of: stroke)) < grid / 2)
-        #expect(abs(radius - 4 * grid) < grid / 2)
-        // Every end of a curve is on the circle to within a step.
+        #expect(abs(radius - stroke.radius * grid) < grid / 2)
+        // Every end of a curve is by the circle. The bound is two steps, which any circle
+        // within the two bounds above keeps: the symbol's corner end is 0.84 of a step
+        // inside a circle of four steps about the middle, and half a step of centre and half
+        // a step of radius can add one more. A bound of one step would refuse a radius
+        // nearer the drawing's than the stroke's (OCCTSwiftPDF#118).
         for curve in stroke.curves {
             let end = try #require(curve.last)
             let drawn = Entities.millimetres(Self.point((Double(end.0), Double(end.1))))
-            #expect(abs(Entities.distance(drawn, center) - radius) < grid)
+            #expect(abs(Entities.distance(drawn, center) - radius) < 2 * grid)
         }
     }
 
@@ -218,8 +251,9 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
         try #require(result.edgeSources.count == shapes.count)
         var edges: [Edge] = []
         for shape in shapes { edges.append(try #require(Edge(shape))) }
-        // The circle and the line elsewhere: on 0.15.0 each of the two arcs is an edge of its
-        // own, neither of them closed, and the spline a third.
+        // The circle and the line elsewhere: on 0.15.0 each arc is an edge of its own, none
+        // of them closed, and the spline another (three edges of the symbol, two of the
+        // circle of 65 steps).
         #expect(edges.map { "\($0.curveType)" } == ["circle", "line"])
         #expect(result.edgeSources.map(\.entityIndex) == [0, 1])
         #expect(!result.warnings.contains { $0.isShapesPathOnly })
@@ -227,8 +261,8 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
         try #require(circle.curveType == .circle)
         #expect(circle.isClosed3D)
         let grid = Self.step * Entities.mm
-        // A whole turn: its length is that of a circle of four steps, to half a step of radius.
-        #expect(abs(circle.length / (2 * .pi) - 4 * grid) < grid / 2)
+        // A whole turn: its length is that of the stroke's circle, to half a step of radius.
+        #expect(abs(circle.length / (2 * .pi) - stroke.radius * grid) < grid / 2)
         let first = try #require(circle.parameterBounds).first
         let center = try #require(circle.centerOfCurvature(at: first))
         #expect(
@@ -243,6 +277,9 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
         let off = page.fittedDrawing(PDF.ArcFitting(closedCurveCircles: false)).drawing
         let types = off.entities.map(\.typeName)
         #expect(!types.contains("CIRCLE"), "read as \(types)")
+        // An arc at least, by the rule's own terms: it asks only a stroke of which the
+        // tolerances took arcs, and upstream states that with the option off the read is
+        // that of 0.16.0, which is those arcs.
         #expect(types.filter { $0 == "ARC" }.count >= 1)
         #expect(types.last == "LINE")
         #expect(types.dropLast().allSatisfy { ["ARC", "SPLINE"].contains($0) })
@@ -272,8 +309,11 @@ struct DrawingLoaderPDFClosedCurveCircleTests {
 
     /// Negatives that pass on 0.15.0 too, which asked no closed stroke of curves whole.
     ///
-    /// They are here so that a rule that takes a shape plainly not a circle shows: the square
-    /// has four straight sides of four steps, and each obround two straight sides.
+    /// They are shapes upstream's own tests assert are refused, and two of the three are
+    /// near a circle: the harmonics refuse the square (half a step from its circle) and the
+    /// obround of ten steps by thirteen (0.79 of a step), and the bound of the noise the
+    /// obround of eight by thirteen. They are here so that a rule without those two
+    /// questions shows.
     @Test(
         "a rounded square and an obround drawn in closed curves are no circle (so on 0.15.0 too)",
         arguments: shapes)

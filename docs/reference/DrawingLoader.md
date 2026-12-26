@@ -501,25 +501,37 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   ([#106](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/106)); upstream's study for
   0.17.0 found those to be hexagon symbols round a circle the read already has, not circles
   left as chords, and closed the issue.
-- **A closed stroke of Bezier curves that was cut into arcs is one circle (OCCTSwiftPDF
-  0.17.0).** A writer that rounds its numbers to a coarse grid can put a small circle,
-  drawn as one closed stroke of curves, further from its circle than the tolerances of the
-  fitting allow. Up to 0.16.0 such a stroke was two `.arc`s of two circles, which lay over
-  one another or met by where the writer started the stroke, or one `.arc` of 355 to 360
-  degrees and the curve left over as a `.spline`
-  ([#98](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/98)). From 0.17.0 a subpath of
-  curves only that ends on its start point, of which the tolerances took arcs that are not
-  a whole circle, is asked whole. It is one `.circle`, tagged `FITTED`, and one closed
-  circular edge on the shapes path, where every sample is within the tolerance, or 3.5
-  times the noise of the file's coordinates where that is more, of the fitted circle, the
-  stroke goes once round without backing up, and (where the noise is the wider of the two)
-  its distance from the circle shows no second to sixth harmonic. A stroke the rule
-  refuses reads as before. **Entity kinds, counts and identities change on a drawing with
-  such circles**: one circle stands where two arcs, or an arc and a spline, stood, with an
-  identity of its own, and on the shapes path one edge where two or three did, so an
-  identity or an edge index kept from a read on 0.16.0 or earlier does not name the same
-  thing there. The circle is fitted to the whole stroke and can be further from it than
-  the tolerance.
+- **A closed stroke of Bezier curves that was cut into arcs is one circle where it passes
+  upstream's test (OCCTSwiftPDF 0.17.0).** Up to 0.16.0 the tolerances of the fitting cut a
+  circle drawn as one closed stroke of curves in two cases
+  ([#98](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/98)). A writer that rounds its
+  numbers to a coarse grid can put a small circle further from its circle than they allow:
+  upstream counts two `ARC`s of two circles, which lay over one another or met by where the
+  writer started the stroke, and through `DrawingLoader` the symbol of the tests here, four
+  grid steps in radius, was two `.arc`s and a `.spline`, the curve of one step between them
+  (three edges on the shapes path). And a circle of any size whose stroke starts on a curve
+  too short to be an arc was one `.arc` of 355 to 360 degrees and that curve as a `.spline`
+  (two edges; upstream's is 1.38 mm in radius). From 0.17.0 a subpath of curves only that
+  ends on its start point, of which the tolerances took arcs that are not a whole circle,
+  is asked whole. It is one `.circle`, tagged `FITTED`, and one closed circular edge on the
+  shapes path, where every sample is within the tolerance, or 3.5 times the noise of the
+  file's coordinates where that is more, of the fitted circle, the stroke goes once round
+  without backing up, and (where the noise is the wider of the two) its distance from the
+  circle shows no second to sixth harmonic. A stroke the rule refuses reads as before, and
+  not every true circle passes: the test of harmonics leaves 6 to 66 per cent of upstream's
+  hand-built circles of 6 to 32 curves the arcs and splines they were.
+  **It is not a rule of small circles on coarse grids alone.** The harmonics are asked
+  where 3.5 noises are at least the tolerance in force: at the defaults, a grid of
+  0.0099 mm or coarser and a circle of up to 2,526 grid steps in radius. On a file of finer
+  numbers, or for a larger circle, the tolerance alone decides, as for any run of arc
+  recovery, so a caller with fine-precision or large closed strokes of curves is affected
+  too: an arc of 359 degrees and a spline become a `.circle` there, and a rounded square
+  that is within the tolerance of a circle all the way round is a `.circle`.
+  **Entity kinds, counts and identities change on a drawing with such circles**: one
+  circle stands where the arcs and the spline stood, with an identity of its own, and on
+  the shapes path one edge where two or three did, so an identity or an edge index kept
+  from a read on 0.16.0 or earlier does not name the same thing there. The circle is
+  fitted to the whole stroke and can be further from it than the tolerance.
   **There is no option for it here.** The rule is OCCTSwiftPDF's
   `PDF.ArcFitting.closedCurveCircles`, on by default, and `DrawingLoader` takes the
   default, as it does for every rule that reads a circle. A caller that draws small rounded
@@ -527,22 +539,29 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   `page.fittedDrawing(PDF.ArcFitting(closedCurveCircles: false))`, which turns this rule
   off and nothing else.
   `DrawingLoaderPDFClosedCurveCircleTests` holds upstream's symbol, a circle of four grid
-  steps in six curves on a grid of 0.06 points (0.021 mm), from two of its joints: each is
+  steps in six curves on a grid of 0.06 points (0.021 mm), from two of its joints, and its
+  circle of 65 steps (1.38 mm) that starts on the short curve between its halves: each is
   one `.circle` whose centre and radius are within half a grid step of the middle and half
-  the width of the stroke, and one closed circular edge (two arcs and a spline, and three
-  edges, on 0.15.0, where those four cases fail). It asserts that the page content is six
-  curves that end on the start point, and that OCCTSwiftPDF with the option off reads the
-  same page as arcs and no circle. Its negatives pass on 0.15.0 too and are shapes
-  upstream's own tests hold as refused: a square of ten grid steps with corners of three,
-  obrounds of eight by thirteen and of ten by thirteen steps, and the circle's stroke
-  stopped a curve short of its start.
+  the width of the stroke, and one closed circular edge (on 0.15.0 two arcs and a spline
+  for the symbol and one arc and a spline for the larger circle, where those six cases
+  fail). It asserts that the page content is six curves that end on the start point, and
+  that OCCTSwiftPDF with the option off reads the same page as arcs and no circle. Its
+  negatives pass on 0.15.0 too and are shapes upstream's own tests assert are refused, with
+  these margins there; they are not all far from a circle. A square of ten grid steps with
+  corners of three is 0.543 of a step from its best circle, nearer than the symbol is to
+  its own (0.64) and inside the bound of the noise (1.01 steps): its harmonics refuse it,
+  99.6 where the limit is 23.21. An obround of ten steps by thirteen is 0.79 of a step
+  from its circle, inside that bound too, and its harmonics are over five times the limit.
+  An obround of eight by thirteen is outside the bound of the noise. The circle's stroke
+  stopped a curve short of its start is not closed, and is not asked.
   **Measured by OCCTSwiftPDF, not here.** On the 326 drawings it compares with a DXF there
   are 422 circles in place of 828 arcs, on 13 sheets, all written by Acrobat Distiller; the
   other 313 read the same, row for row. Each new circle is on a circle of the reference,
   no reference has a polygon's lines there, and none doubles a circle the read already
   had. 406 of the 422 are one small symbol on three sheets. It was not timed here.
   **Its limits are upstream's.** A closed shape of curves close to a circle can be read as
-  one, most of all at a few grid steps of size on a coarse grid
+  one, most of all under 3 grid steps of half-width (6 across) on a coarse grid, and on
+  finer numbers wherever it is within the tolerance of a circle all the way round
   ([#125](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/125), open). Upstream's
   hand-built strokes, 960 of each shape on a grid of 0.085 mm, read as a `CIRCLE`: rounded
   squares 1 on 0.16.0 and 280 on 0.17.0, rounded hexagons 0 and 285, rounded triangles 0
