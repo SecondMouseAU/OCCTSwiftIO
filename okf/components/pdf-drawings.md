@@ -4,7 +4,7 @@ title: PDF drawings in DrawingLoader
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO/blob/main/Sources/OCCTSwiftIO/Drawing/DrawingLoader%2BPDF.swift
 tags: [pdf, drawing, import]
 description: How DrawingLoader reads a page of a vector PDF, what it refuses, and what to keep in mind when changing it.
-timestamp: 2026-12-25
+timestamp: 2026-12-26
 ---
 
 # PDF drawings
@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.11.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.12.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
 `dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
@@ -47,9 +47,34 @@ finds the arcs of eight chords or more first and a run of seven only in the chor
 them took. `DrawingLoaderPDFLongerArcTests` holds two such strokes, which follow upstream's
 own test, and both of its tests fail on 0.10.0. 0.10.1 adds no name this package calls and no
 source here changed for it; the floor was raised because `from: "0.10.0"` took 0.10.1 on a
-fresh resolve. Keep in mind that the limits left are open upstream and reach this package as
-they are: a small circle of about 30 chords is read as two or three arcs and not as one
-circle ([#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)), a quarter circle
+fresh resolve. **A circle drawn as one closed stroke of chords is one `.circle` (0.12.0,
+which is why the floor is 0.12.0).** A stroke of chords alone that ends where it starts, on a
+grid of 0.04 to 0.09 mm, is put whole to upstream's calibrated test, and is one circle where
+it has 15 chords or more and three statistics of the whole turn pass; up to 0.11.0 such a
+stroke was two or three arcs, one arc with a chord or two left over, or nothing but its
+chords ([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)). Under
+ten grid steps of radius the search could not read it whole at all, and above that it could
+start at the wrong chord, so it is not small circles alone that change: upstream's new
+circles have 15 to 224 chords and 4.5 to 71 grid steps of radius (0.38 to 6.0 mm). A
+stroke the rule refuses is read as before, and `readPDF` sets no option for it (there is
+none). `DrawingLoaderPDFClosedChordCircleTests` holds two circles of thirty chords and a small
+rounded square whose read is pinned as it was; the strokes follow upstream's own tests, and the
+circle tests fail on 0.11.0. 0.12.0 adds no name this package calls and no source here
+changed for it but a comment; the floor was raised because `from: "0.11.0"` took 0.12.0 on a
+fresh resolve. Upstream measured it on three sheets of one writer and one family of drawings
+(64 new circles, of which 39 replace 69 arcs and 25 had no arc at all), and nothing was
+measured here. Keep in mind that the limits
+left are open upstream and reach this package as they are: a true circle centred on a grid
+point or half a step from one is refused up to 4 times in 10 and read as before
+([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)), a closed circle of 7 to 14
+chords stays unread ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)), a
+circle drawn as two half-circle strokes is not joined
+([#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)), the test's older
+search, which 0.12.0 does not change, still reads some larger rounded shapes as circles
+(rounded squares of half-side 8 and 10 grid steps at about 30 of 40 placements in upstream's
+study; [#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), a hexagon
+rounded to within 0.13 of a grid step of a circle passes the new rule, since the grid cannot
+tell it from one, a quarter circle
 of seven chords cut at equal angles and rounded to a grid can be read as the wrong circle
 ([#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)), and the search for arcs of
 eight chords or more can rule out a longer run from a first eight that do not fit
@@ -112,7 +137,7 @@ strokes). Under `.marked` no `.ellipse` is put in `entities`, so `DXFLoader.shap
 straight edges of the strokes (one for each chord) and no ellipse edge: the list is what says
 which strokes are one ellipse. The pieces of such an ellipse that 0.8.0 reported as circular
 arcs or lines are no longer in those lists. **A run that is refused as an arc is a report with
-no shape (0.11.0, which is why the floor is 0.11.0).** A run that a circle fits within the
+no shape (0.11.0, which is why the floor was 0.11.0).** A run that a circle fits within the
 tolerance and an ellipse fits markedly better (an arc of a dashed ellipse, as a rule) is
 refused as a `DashedArc`, and its strokes keep the dashed line type. From 0.9.0 to 0.10.1
 nothing reported it, so for those strokes an inferred `PDF_` name could not be told from a
@@ -211,7 +236,7 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
 fitting option for these recoveries, so nothing here can turn one of them off for a caller who

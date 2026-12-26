@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftIO
 tags: [index]
 description: Public modules / API surfaces exposed by OCCTSwiftIO.
-timestamp: 2026-12-25
+timestamp: 2026-12-26
 ---
 
 # Components
@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.11.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.12.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -76,7 +76,11 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     entity and cuts no spline or ellipse in two (0.9.0). Seven chords that fit a circle are an
     `.arc` (0.10.0; eight until then; from 0.10.1 a run of seven takes no chord a longer arc
     needs), and a run of lines that meets a curve at a repeated
-    point has that vertex once. `ShapeLoader` does not read PDF. The
+    point has that vertex once. A circle drawn as one closed stroke of 15 chords or more on a
+    coarse grid (0.04 to 0.09 mm) is one `.circle` where OCCTSwiftPDF's test of the whole turn
+    passes it (0.12.0; until then such a stroke could be two or three arcs, one arc with a
+    chord or two left over, or nothing but its chords, and a stroke the test refuses still
+    is). `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

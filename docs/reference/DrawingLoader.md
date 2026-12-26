@@ -255,7 +255,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.11.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.12.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -288,9 +288,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   of them took, so those 27 are the longer arc again (`DrawingLoaderPDFLongerArcTests` holds
   two such strokes, and fails on 0.10.0). Upstream measured about 16% more processor time for
   a sheet of the one writer affected and no change for other sheets; it was not timed here.
-  **It has limits, which are open upstream and were not measured here.** A small circle of
-  about 30 chords, which those arcs are pieces of, is still read as two or three arcs and not
-  as one circle ([#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)); a quarter
+  **It has limits, which are open upstream and were not measured here.** (The circle
+  of about 30 chords that those arcs are pieces of, which 0.10.1 and 0.11.0 read as two or
+  three arcs, is the next point.) A quarter
   circle of seven chords cut at equal angles and rounded to a grid can be read as the wrong
   circle (68 degrees at 0.77 mm for 90 degrees at 0.59 mm in upstream's case,
   [#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)); and the search for arcs
@@ -298,6 +298,41 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   ([#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)). The 4,005 arcs of seven
   chords that 0.10.0 added over all 326 sheets are all from one writer, and 0.10.1 has
   3,983 (23 gone, one new).
+- **A circle drawn as one closed stroke of chords is one circle (OCCTSwiftPDF 0.12.0).**
+  A stroke of chords alone that ends where it starts, on a grid of 0.04 to 0.09 mm (a 300 dpi
+  driver rounds to 0.085 mm), is put whole to OCCTSwiftPDF's calibrated test. It is one
+  `.circle`, tagged `FITTED`, and one closed circular edge on the shapes path, where it has 15
+  chords or more and three statistics of the whole turn pass: harmonics 2 to 4 of the radial
+  residual, the residual sum, and how evenly the turn is cut. Up to 0.11.0 such a stroke was
+  two or three `.arc`s, one with a chord or two left over, or nothing but its chords (a
+  `.polyline`), because the search cut the stroke before the test saw the whole of it
+  ([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)): under ten
+  grid steps of radius the search could not read it whole at all, and above that it could
+  start at the wrong chord. So it is not small circles alone that change. A stroke the
+  rule refuses is read exactly as before. No option is set or exposed for it here, and a
+  caller who reads the page with OCCTSwiftPDF and `minimumLineSegments: 8` gets these circles
+  too. `DrawingLoaderPDFClosedChordCircleTests` holds two such circles of thirty chords and a
+  small square with rounded corners that must not be one, and its circle tests fail on 0.11.0.
+  **Measured by OCCTSwiftPDF, not here:** of the 326 sheets it compares with a DXF three
+  change, all of one writer (Acrobat PDFWriter) and one family of drawings, with 64 new
+  circles of 15 to 224 chords and 4.5 to 71 grid steps of radius (0.38 to 6.0 mm). 39 of
+  them replace 69 arcs and 25 had no arc at all; 63 of the 64 match a circle of the DXF, with
+  a median radius error of 0.003 mm against 0.026 mm for the arcs they replace. Of rounded
+  squares, a sharp square and rounded triangles of 15 chords or more, at 40 placements each
+  on the grid, the new rule takes none. The test's older search, which 0.12.0 does not
+  change, still reads the larger rounded squares as circles, as 0.11.0 did: half-side 8 grid
+  steps at 31 of 40 placements and half-side 10 at 30 of 40 (#89, below). **Its limits are upstream's and open there.** A true circle
+  centred on a grid point, or half a step from one, is refused up to 4 times in 10 and read
+  as before, and for a centre anywhere 1 to 3 times in 100
+  ([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)). A closed circle of 7 to
+  14 chords stays unread
+  ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)). A hexagon rounded to
+  within 0.13 of a grid step of a circle passes for one: the grid cannot tell them apart. A
+  circle drawn as two half-circle strokes is not joined
+  ([#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)), the older search of
+  the test still reads some larger rounded shapes as circles, as before
+  ([#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), and the search over
+  open runs is unchanged (#74, above).
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two
@@ -612,7 +647,7 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0 and 0.10.1 (the floor), and the
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0 and 0.12.0 (the floor), and the
 marking of dashed lines, circles, arcs and ellipses that is now on, are not in this table: what that pass
 adds to a read was not timed.**
 

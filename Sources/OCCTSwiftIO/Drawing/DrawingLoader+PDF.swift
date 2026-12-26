@@ -85,6 +85,8 @@ extension DrawingLoader {
         // (`dashedStrokes`, 0.11.0). The least number of chords of an
         // arc is a default taken as it is (`minimumLineSegments`, 7 from 0.10.0, 8 before); from
         // 0.10.1 the arcs of eight chords or more are found first, and a run of seven after.
+        // From 0.12.0 a closed stroke of chords on a coarse grid is asked whole whether it is
+        // one circle, before that search cuts it; there is no option for it.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {
