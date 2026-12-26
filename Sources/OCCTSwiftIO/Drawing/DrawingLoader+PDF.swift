@@ -98,6 +98,11 @@ extension DrawingLoader {
         // asked whole whether it is one circle, on a grid of any step and at any size
         // (`closedCurveCircles`, on by default and left so: a rounded shape of curves near a
         // circle can pass for one, OCCTSwiftPDF#125).
+        // From 0.18.0 a whole turn of chords on a coarse grid whose chord is over 3 grid steps
+        // is a polygon and stays its chords (`gridMaximumChord`, an older option, left at its
+        // default). From 0.19.0 a whole circle of curves whose start a driver rounded to the
+        // page's grid, so that the stroke ends half a device unit from it, is a circle and
+        // not an arc just short of the turn (`gridGapCircles`, on by default and left so).
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {

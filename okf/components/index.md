@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.17.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.19.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -102,7 +102,8 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     not test it independently; another driver may not write it, a polygon, an oval or a
     rounded square in such chords that carries it can be read as a `.circle` (upstream's
     oval of 4.5 by 4.0 grid steps at 22 of 40 placements), and a regular polygon of 15 sides or more
-    on a coarse grid is one with or without it (OCCTSwiftPDF#108). A circle drawn as one
+    on a coarse grid is one with or without it where its sides are 3 grid steps or under
+    (OCCTSwiftPDF#108). A circle drawn as one
     closed stroke of Bezier curves that the tolerances cut into arcs and a spline is one
     `.circle` and one closed circular edge where it passes upstream's test of the whole
     stroke: within the tolerance, or 3.5 times the noise of the coordinates where that is
@@ -115,7 +116,18 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     curves close to a circle (a rounded square, a rounded hexagon or an obround, most of all
     under 3 grid steps of half-width, 6 across, on a coarse grid; on finer numbers one within
     the tolerance of a circle) can be read as a `.circle` too (OCCTSwiftPDF#125, open), and
-    upstream's evidence is one writer and, for 406 of 422 circles, one symbol. `ShapeLoader` does not read PDF. The
+    upstream's evidence is one writer and, for 406 of 422 circles, one symbol. A whole circle that a printer driver
+    starts half a device unit from where its last curve ends is one `.circle` and one closed
+    circular edge, where it was an `.arc` of 341 to 359.7 degrees and an open edge, on a page
+    that shows a device grid (0.19.0, upstream's `gridGapCircles`, on by default; no option
+    here): the kind and the counts by kind change, the index, identity, centre and radius
+    stay. Upstream's evidence is one driver and one family of sheets, a real ring open by half
+    a grid step or less and 20 degrees or less on such a page reads as a `.circle`, and one
+    stray position off the grid turns the rule off for the page. A whole turn of chords on a
+    coarse grid in chords of over 3 grid steps is a polygon, a `.polyline` and straight edges,
+    where it was a `.circle` (0.18.0, OCCTSwiftPDF#108); a polygon in sides of 3 steps or
+    under is still a `.circle`, and a true circle cut into longer chords is now a
+    `.polyline`. `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or
