@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.12.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.13.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
 `dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
@@ -48,7 +48,7 @@ them took. `DrawingLoaderPDFLongerArcTests` holds two such strokes, which follow
 own test, and both of its tests fail on 0.10.0. 0.10.1 adds no name this package calls and no
 source here changed for it; the floor was raised because `from: "0.10.0"` took 0.10.1 on a
 fresh resolve. **A circle drawn as one closed stroke of chords is one `.circle` (0.12.0,
-which is why the floor is 0.12.0).** A stroke of chords alone that ends where it starts, on a
+which is why the floor was 0.12.0).** A stroke of chords alone that ends where it starts, on a
 grid of 0.04 to 0.09 mm, is put whole to upstream's calibrated test, and is one circle where
 it has 15 chords or more and three statistics of the whole turn pass; up to 0.11.0 such a
 stroke was two or three arcs, one arc with a chord or two left over, or nothing but its
@@ -63,13 +63,30 @@ circle tests fail on 0.11.0. 0.12.0 adds no name this package calls and no sourc
 changed for it but a comment; the floor was raised because `from: "0.11.0"` took 0.12.0 on a
 fresh resolve. Upstream measured it on three sheets of one writer and one family of drawings
 (64 new circles, of which 39 replace 69 arcs and 25 had no arc at all), and nothing was
-measured here. Keep in mind that the limits
-left are open upstream and reach this package as they are: a true circle centred on a grid
+measured here. **A circle drawn as two half-circle strokes of chords is one `.circle`
+(0.13.0, which is why the floor is 0.13.0).** Each half is found a chord short and takes the
+long chord at its end back in; up to 0.12.1 the join of the two asked the step ratio of
+every chord and refused, so the circle was two arcs
+([OCCTSwiftPDF#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)). From 0.13.0
+the join asks first what it asked before, and where that fails asks the ratio of the chords
+the halves were asked it of: a run 0.12.1 joined is still joined, and two arcs of chords
+that meet on one circle, each with a chord taken in at its end, are one circle or one longer
+arc where they were two. One entity stands where two did, so entity counts, later indices
+and the `:FITTED` identities on those strokes change. `readPDF` sets no option for it (there
+is none). `DrawingLoaderPDFHalfCircleTests` holds the two strokes of upstream's own test in
+three orders, and the same two moved ten grid steps apart, which stay two arcs; its circle
+tests fail on 0.12.1. 0.13.0 adds no name this package calls (the rest of it is upstream's
+scoring against a reference drawing, `PDF.compareArcs`, which this package does not call)
+and no source here changed for it but a comment; the floor was raised because
+`from: "0.12.0"` took 0.13.0 on a fresh resolve. Upstream measured it on 16 sheets of one
+writer and one family of drawings (23 circles in place of 46 arcs, and one arc of 180
+degrees in place of two of 89), and nothing was measured here. Keep in mind that the limits
+left are open upstream and reach this package as they are: the limit on the step ratio is
+fragile near a chord of 2.4 grid steps
+([#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)), a true circle centred on a grid
 point or half a step from one is refused up to 4 times in 10 and read as before
 ([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)), a closed circle of 7 to 14
-chords stays unread ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)), a
-circle drawn as two half-circle strokes is not joined
-([#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)), the test's older
+chords stays unread ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)), the test's older
 search, which 0.12.0 does not change, still reads some larger rounded shapes as circles
 (rounded squares of half-side 8 and 10 grid steps at about 30 of 40 placements in upstream's
 study; [#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), a hexagon
@@ -236,7 +253,7 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
 fitting option for these recoveries, so nothing here can turn one of them off for a caller who

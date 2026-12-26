@@ -255,7 +255,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.12.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.13.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -327,12 +327,40 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   ([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)). A closed circle of 7 to
   14 chords stays unread
   ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)). A hexagon rounded to
-  within 0.13 of a grid step of a circle passes for one: the grid cannot tell them apart. A
-  circle drawn as two half-circle strokes is not joined
-  ([#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)), the older search of
+  within 0.13 of a grid step of a circle passes for one: the grid cannot tell them apart. (A
+  circle drawn as two half-circle strokes, which 0.12.0 did not join, is the next point.)
+  The older search of
   the test still reads some larger rounded shapes as circles, as before
   ([#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), and the search over
   open runs is unchanged (#74, above).
+- **A circle drawn as two half-circle strokes of chords is one circle (OCCTSwiftPDF 0.13.0).**
+  A driver's circle drawn as two strokes of line chords on a coarse grid, each a half of it,
+  is one `.circle`, tagged `FITTED`, and one closed circular edge on the shapes path. Up to
+  0.12.1 it was two `.arc`s and two open arc edges: the search finds each half a chord short,
+  takes the long chord at its end back in without asking the step ratio again, and the join
+  of the two then asked the ratio of every chord and refused
+  ([OCCTSwiftPDF#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88), closed). From
+  0.13.0 the join asks first what it asked before, and where that fails asks the ratio of the
+  chords the halves were asked it of. So a run that 0.12.1 joined is still joined, and the
+  change can only let through a join that was refused. **Entity counts change on such a
+  drawing**: `drawing.entities` holds one circle where it held two arcs, every later index
+  moves down by one, and the `:FITTED` identities on those strokes change, so an index or an
+  identity kept from a read on 0.12.1 does not name the same entity. The same holds for any
+  other two arcs of chords that meet on one circle where each took in the chord at its end:
+  they are one longer `.arc` where they were two. Arcs that do not meet on one circle, arcs
+  that took no chord in and arcs with Bezier curves are joined or left exactly as before. No
+  option is set or exposed for it here, and upstream adds none.
+  `DrawingLoaderPDFHalfCircleTests` holds the two strokes of such a circle, 29 chords each on
+  the grid of a 600 dpi driver, in three orders, and the same two moved ten grid steps apart,
+  which must stay two arcs; its circle tests fail on 0.12.1.
+  **Measured by OCCTSwiftPDF, not here:** of the 326 sheets it compares with a DXF 16 change,
+  with 23 circles in place of 46 arcs, and all 23 pair with a circle of the DXF (22 within
+  0.05 mm of its radius); on one of those sheets two arcs of 89 degrees of one circle become
+  one arc of 180 degrees. The other 310 sheets read the same. **Its limits are upstream's.**
+  The join rests on one writer (Acrobat PDFWriter) and one family of sheets, and 21 of the
+  23 circles are the same symbol of 58 chords. The limit on the step ratio is fragile near
+  a chord of 2.4 grid steps
+  ([#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)).
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two
@@ -647,7 +675,7 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0 and 0.12.0 (the floor), and the
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0 and 0.13.0 (the floor), and the
 marking of dashed lines, circles, arcs and ellipses that is now on, are not in this table: what that pass
 adds to a read was not timed.**
 

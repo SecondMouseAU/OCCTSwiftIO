@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.12.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.13.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -80,7 +80,9 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     coarse grid (0.04 to 0.09 mm) is one `.circle` where OCCTSwiftPDF's test of the whole turn
     passes it (0.12.0; until then such a stroke could be two or three arcs, one arc with a
     chord or two left over, or nothing but its chords, and a stroke the test refuses still
-    is). `ShapeLoader` does not read PDF. The
+    is). A circle drawn as two strokes of chords on a coarse grid, each a half of it, is one
+    `.circle` where the halves meet on one circle (0.13.0; two arcs until then). `ShapeLoader`
+    does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

@@ -4,6 +4,73 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
+moves to 0.13.0, which changes what a PDF reads as where a circle is drawn as two strokes of
+chords on a coarse grid, each a half of it, with `Options.recoversPDFDashedLines` on or off.
+
+**A circle drawn as two half-circle strokes of chords is one circle.** Up to OCCTSwiftPDF
+0.12.1 a driver's circle drawn as two strokes of line chords on a coarse grid was two `.arc`s.
+The search finds each half a chord short and takes the long chord at its end back in without
+asking the step ratio again; the join of the two then asked the ratio of every chord and
+refused ([OCCTSwiftPDF#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88), closed).
+v2.16.0 requires OCCTSwiftPDF `from: "0.12.0"`, so a fresh resolve of v2.16.0 already takes
+0.13.0 and reads as below, and its documents list this as an open limit. This raises the floor
+and says what is read.
+
+- **What a caller on v2.16.0 sees differently.** With v2.16.0 resolved to 0.13.0 (a fresh
+  resolve): nothing. With v2.16.0 resolved to OCCTSwiftPDF 0.12.0 or 0.12.1 (a kept
+  `Package.resolved`):
+  - Two strokes of chords that each draw half of one circle, and meet at both ends, are one
+    `.circle`, tagged `FITTED`, where they were two `.arc`s. On the shapes path they are one
+    closed circular edge, where they were two open arc edges.
+  - **Entity counts change on such a drawing.** `drawing.entities` holds one entity where it
+    held two, so every later index moves down by one, `entityLineTypes` and `identities` are
+    one shorter with it, and the `:FITTED` identities on those strokes change. An index or an
+    identity kept from a read on 0.12.1 does not name the same entity on such a page.
+  - The join is not for half circles alone. Any two arcs of chords on a coarse grid that meet
+    on one circle in two strokes, where each took in the chord at its end, are joined as any
+    other two arcs are: one longer `.arc` where they were two.
+  - What is read as before: arcs that do not meet on one circle, arcs that took no chord in
+    at an end, and arcs with Bezier curves. The join asks first what 0.12.1 asked, and only
+    where that fails asks the step ratio of the chords the arcs did not take in, so a run
+    that 0.12.1 joined is still joined and the change can only let through a join it
+    refused. There is no new option, here or upstream.
+- **Measured by OCCTSwiftPDF, not here** (its 0.13.0 release notes; 326 sheets that have a DXF
+  of the same drawing): 16 sheets change, all of one writer, Acrobat PDFWriter, and of one
+  family of drawings. 23 circles replace 46 arcs, and all 23 pair with a circle of the DXF, 22
+  of them within 0.05 mm of its radius. On one of the 16 sheets two arcs of 89 degrees of one
+  circle also become one arc of 180 degrees, which the DXF draws as two arcs laid end to end.
+  Circles go from 55,401 to 55,424 and fits from 261,723 to 261,699; unmatched fits stay at
+  3,736. The other 310 sheets read the same.
+- **Limits, which are OCCTSwiftPDF's, and not fixed or measured here.**
+  - The join rests on one writer and one family of sheets: 21 of the 23 circles are the same
+    symbol of 58 chords.
+  - The limit on the step ratio is fragile near a chord of 2.4 grid steps
+    ([OCCTSwiftPDF#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)).
+  - An arc or circle joined this way can in turn be what a short run of chords is joined to,
+    which upstream did not see on its sheets.
+  - The limits listed under v2.16.0 are otherwise as they were (#94, #90, #89, #76, #74).
+- **The rest of 0.13.0 does not reach this package.** It is upstream's scoring of a read
+  against a reference drawing (`PDF.compareArcs`, which now scores reference arcs laid end to
+  end as one arc, and `PDF.ArcChains`). Nothing here calls it.
+- **Floor: OCCTSwiftPDF 0.13.0** (was 0.12.0). 0.13.0 adds no name this package calls, so this
+  package compiles on 0.12.0; the floor is raised so that the documents and the tests describe
+  one read.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFHalfCircleTests`, three tests
+  (five cases). The strokes are those of OCCTSwiftPDF's own `HalfCircleJoinTests`: two halves
+  of 29 chords each, about a circle of 22.6 grid steps on the grid of a 600 dpi driver
+  (0.042 mm). In each of three orders (upper then lower, lower then upper, and the lower drawn
+  the other way round) they are one `.circle`, tagged `FITTED`, with its radius within half a
+  step and every vertex of both strokes within a step of it, and on the shapes path one closed
+  circular edge. On 0.12.1 these four cases fail, with two arcs and two open arc edges. The
+  same two strokes with the second moved down by ten grid steps (0.42 mm) stay two `.arc`s
+  and two open arc edges, each its own stroke's; that case passes on 0.12.1 too, and is there
+  so that a looser join shows.
+- **No existing expectation moved**: the PDF suites and `SyntheticPairEdgeTests` pass on
+  0.13.0 as they are.
+
 ## v2.16.0 (2026-12-26)
 
 One new warning kind, `DrawingWarning.Kind.tangentsNotUsed`, and the floors move to SwiftDXF
