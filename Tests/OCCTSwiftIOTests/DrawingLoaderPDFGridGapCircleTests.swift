@@ -28,8 +28,12 @@ import Testing
 /// What no test here holds, because it is upstream's to change: a real ring open by half a
 /// grid step or less is read as a circle, one stray position off the grid turns the rule off
 /// for the page, a true circle cut into chords of over 3 grid steps is a polyline, and a
-/// polygon in sides of 3 steps or under is a circle. The documents state them. A page that
-/// shows no grid is asked only to read as OCCTSwiftPDF reads it with the rule off.
+/// polygon in sides of 3 steps or under is a circle. Nor is a page that shows no grid read
+/// here, on which the rule does nothing (OCCTSwiftPDF#144), and no test names upstream's
+/// option, so the file compiles on 0.17.0. The documents state them.
+///
+/// The circles and the polygon are read with `Options.recoversPDFDashedLines` on and off:
+/// the rules are not part of the recovery of dashes.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The two strokes, the
 /// lines that show the page's grid and the rings follow OCCTSwiftPDF's own
@@ -115,29 +119,29 @@ struct DrawingLoaderPDFGridGapCircleTests {
     static let lineCount = 20
 
     /// Strokes of one line each, on whole multiples of `unit` points, as the rest of such a
-    /// sheet is: what shows the page's grid. `offset` moves each off it by its own multiple.
-    static func lines(unit: Double, offset: Double = 0, count: Int = lineCount) -> String {
-        (0..<count).map { index -> String in
-            let x: Double = Double(170 + index * 7) * unit + offset * Double(index + 1)
-            let y: Double = Double(250 + index * 3) * unit + offset * Double(index + 2)
+    /// sheet is: what shows the page's grid.
+    static func lines(unit: Double) -> String {
+        (0..<lineCount).map { index -> String in
+            let x: Double = Double(170 + index * 7) * unit
+            let y: Double = Double(250 + index * 3) * unit
             return String(
                 format: "%.3f %.3f m %.3f %.3f l S", x, y, x + 25 * unit, y + 11 * unit)
         }.joined(separator: "\n")
     }
 
     /// The lines, then the stroke, at the width and with the caps such a driver writes.
-    static func page(
-        _ operators: String, unit: Double, offset: Double = 0, count: Int = lineCount
-    ) -> PDFFixture {
-        PDFFixture(pages: [
-            "0.24 w 1 J 1 j\n" + lines(unit: unit, offset: offset, count: count) + "\n"
-                + operators
-        ])
+    static func page(_ operators: String, unit: Double) -> PDFFixture {
+        PDFFixture(pages: ["0.24 w 1 J 1 j\n" + lines(unit: unit) + "\n" + operators])
     }
 
-    /// The kinds a page of `count` lines and one more entity reads as.
-    static func kinds(_ last: String, count: Int = lineCount) -> [String] {
-        Array(repeating: "LINE", count: count) + [last]
+    /// The kinds a page of the lines and one more entity reads as.
+    static func kinds(_ last: String) -> [String] {
+        Array(repeating: "LINE", count: lineCount) + [last]
+    }
+
+    /// The options of `DrawingLoader` with the recovery of dashes drawn as strokes on or off.
+    static func options(dashes: Bool) -> DrawingLoader.Options {
+        DrawingLoader.Options(recoversPDFDashedLines: dashes)
     }
 
     /// Whether `value` is a whole number of `unit`, to a millionth of a point.
@@ -183,10 +187,12 @@ struct DrawingLoaderPDFGridGapCircleTests {
     /// at 300 to the inch, and a tenth of it at 600.
     static let within = 0.002
 
-    @Test("the driver's circle on a page that shows its grid is one circle", arguments: circles)
-    func circle(stroke: Stroke) throws {
+    @Test(
+        "the driver's circle on a page that shows its grid is one circle",
+        arguments: circles, [true, false])
+    func circle(stroke: Stroke, dashes: Bool) throws {
         let drawing = try DrawingLoaderPDFTests.read(
-            Self.page(stroke.operators, unit: stroke.unit)
+            Self.page(stroke.operators, unit: stroke.unit), options: Self.options(dashes: dashes)
         ).drawing
         // On 0.17.0 the stroke is an arc that lacks the half unit.
         #expect(drawing.entities.map(\.typeName) == Self.kinds("CIRCLE"))
@@ -218,10 +224,12 @@ struct DrawingLoaderPDFGridGapCircleTests {
         return (edges, result.edgeSources.map(\.entityIndex))
     }
 
-    @Test("the shapes path builds one closed circular edge of such a stroke", arguments: circles)
-    func edges(stroke: Stroke) throws {
+    @Test(
+        "the shapes path builds one closed circular edge of such a stroke",
+        arguments: circles, [true, false])
+    func edges(stroke: Stroke, dashes: Bool) throws {
         let drawing = try DrawingLoaderPDFTests.read(
-            Self.page(stroke.operators, unit: stroke.unit)
+            Self.page(stroke.operators, unit: stroke.unit), options: Self.options(dashes: dashes)
         ).drawing
         let (edges, sources) = try Self.edges(of: drawing)
         // An edge for each line and one for the stroke, and no other: on 0.17.0 the one of
@@ -321,8 +329,10 @@ struct DrawingLoaderPDFGridGapCircleTests {
         }
     }
 
-    @Test("a closed stroke of twenty chords of five grid steps is a polygon: straight edges")
-    func polygon() throws {
+    @Test(
+        "a closed stroke of twenty chords of five grid steps is a polygon: straight edges",
+        arguments: [true, false])
+    func polygon(dashes: Bool) throws {
         let vertices = Self.polygon(sides: 20, side: 5)
         try #require(vertices.count == 21 && vertices.first.map { $0 == vertices[20] } == true)
         // Each side is over the three steps upstream allows a driver's chord, after rounding.
@@ -330,7 +340,9 @@ struct DrawingLoaderPDFGridGapCircleTests {
             let length: Double = hypot(Double(b.0 - a.0), Double(b.1 - a.1))
             #expect(length > 4 && length < 6)
         }
-        let drawing = try DrawingLoaderPDFTests.read(Chords.page(vertices)).drawing
+        let drawing = try DrawingLoaderPDFTests.read(
+            Chords.page(vertices), options: Self.options(dashes: dashes)
+        ).drawing
         // On 0.17.0 the stroke is one circle through its corners.
         let types = drawing.entities.map(\.typeName)
         #expect(types == ["POLYLINE", "LINE"])
@@ -349,53 +361,5 @@ struct DrawingLoaderPDFGridGapCircleTests {
         #expect(edges.count == 21)
         #expect(edges.allSatisfy { $0.curveType == .line })
         #expect(sources == Array(repeating: 0, count: 20) + [1])
-    }
-
-    // The tests below name `gridGapCircles`, which OCCTSwiftPDF has from 0.19.0.
-
-    /// What OCCTSwiftPDF reads of `page` with the rule off and the options `DrawingLoader`
-    /// sets: the read a caller that does not want the rule asks OCCTSwiftPDF for.
-    static func ruleOff(_ page: PDFFixture) throws -> DXF.Drawing {
-        let read = try #require(try PDF.read(data: page.data(), maximumPages: 1).pages.first)
-        return read.fittedDrawing(PDF.ArcFitting(dashedLines: .marked, gridGapCircles: false))
-            .drawing
-    }
-
-    /// Pages that show no grid: each line its own few hundredths of a point off any step,
-    /// and fifteen lines only, whose 30 positions and the start of the stroke are one short
-    /// of the 32 the rule asks for.
-    static let gridless: [(name: String, offset: Double, count: Int)] = [
-        ("lines off any grid", 0.0173, lineCount), ("fifteen lines", 0, 15),
-    ]
-
-    @Test(
-        "on a page that shows no grid the stroke reads as OCCTSwiftPDF reads it with the rule off",
-        arguments: 0..<gridless.count)
-    func noGrid(index: Int) throws {
-        let (_, offset, count) = Self.gridless[index]
-        let page = Self.page(
-            Self.coarse.operators, unit: Self.coarse.unit, offset: offset, count: count)
-        let drawing = try DrawingLoaderPDFTests.read(page).drawing
-        let off = try Self.ruleOff(page)
-        // The lines and what the stroke is read as, which is upstream's to say.
-        try #require(drawing.entities.count > count)
-        #expect(
-            drawing.entities.prefix(count).map(\.typeName)
-                == Array(repeating: "LINE", count: count))
-        #expect(String(describing: drawing.entities) == String(describing: off.entities))
-        #expect(drawing.identities == off.identities)
-        #expect(drawing.entityLineTypes == off.entityLineTypes)
-    }
-
-    @Test("on a page that shows its grid the read is not the one with the rule off")
-    func gridded() throws {
-        // The same comparison where the rule acts, so that the one above can fail.
-        for stroke in Self.circles {
-            let page = Self.page(stroke.operators, unit: stroke.unit)
-            let drawing = try DrawingLoaderPDFTests.read(page).drawing
-            let off = try Self.ruleOff(page)
-            try #require(drawing.entities.count == Self.lineCount + 1)
-            #expect(String(describing: drawing.entities) != String(describing: off.entities))
-        }
     }
 }

@@ -117,37 +117,37 @@ and says what is read.
     grid point stay chords ([OCCTSwiftPDF#129](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/129)).
   - A true circle cut into chords at unequal steps on a coarse grid, of under ten grid
     steps of radius, is still refused ([OCCTSwiftPDF#105](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/105), written down upstream and left as it is).
-  - The limits listed under v2.20.0 are otherwise as they were (#125, #118), and those
-    under v2.19.0 but for #108, which is fixed for sides of over 3 grid steps.
+  - The limits listed under v2.20.0 are otherwise as they were (OCCTSwiftPDF#125,
+    OCCTSwiftPDF#118), and those under v2.19.0 but for OCCTSwiftPDF#108, which is fixed for
+    sides of over 3 grid steps.
 - **Floor: OCCTSwiftPDF 0.19.0** (was 0.17.0). 0.19.0 adds no name the library calls, so
   `Sources` compiles on 0.17.0; the floor is raised so that the documents and the tests
-  describe one read. Two of the new tests name `gridGapCircles`, which 0.17.0 does not have.
-- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFGridGapCircleTests`, seven
-  tests (11 cases). The two strokes, the lines that show a page's grid and the rings follow
+  describe one read. No test names `gridGapCircles`, so the tests compile on 0.17.0.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFGridGapCircleTests`, five
+  tests (13 cases). The two strokes, the lines that show a page's grid and the rings follow
   OCCTSwiftPDF's own `GridGapCircleTests`.
   - Upstream's two strokes of the driver, a circle in a box of 13 units of 0.24 point and
-    one in a box of 9 units of 0.12 point, each on a page of twenty lines on that grid:
+    one in a box of 9 units of 0.12 point, each on a page of twenty lines on that grid,
+    read with `Options.recoversPDFDashedLines` on and off:
     each is one `.circle`, tagged `FITTED`, with its centre and its radius within 0.002 mm
     of the middle and the half width of the stroke's box (read: 0.0015 and 0.0008 mm off
     for the first, 0.0008 and 0.0004 for the second), and on the shapes path one closed
     circular edge of that length and an edge for each line, and no other. With OCCTSwiftPDF
-    pinned to 0.17.0 these four cases fail: each stroke is an `.arc` and an open edge.
+    pinned to 0.17.0 these eight cases fail: each stroke is an `.arc` and an open edge.
   - A closed stroke of twenty chords of five grid steps on a grid of 0.24 point is one
     `.polyline` with each corner where the page has it, and twenty straight edges and no
-    circular one. This case fails on 0.17.0, where the stroke is a `.circle`.
+    circular one, with the recovery of dashes on and off. These two cases fail on 0.17.0,
+    where the stroke is a `.circle`.
   - A control asserts that each stroke is one `m` on the grid and four curves that end
     half a unit from it, and that the page holds lines and four splines before any
     recovery. It passes on 0.17.0.
   - A ring of four curves open by one whole unit, and by two, is an `.arc` that lacks what
     the opening subtends and an open circular edge whose ends are that far apart. These
     pass on 0.17.0 too: a ring that is open is an arc on both.
-  - On a page that shows no grid (the same lines each moved off any step, and fifteen
-    lines only, one pen position short of the 32) the stroke reads, entity for entity and
-    identity for identity, as OCCTSwiftPDF reads the page with `gridGapCircles: false`. No
-    kind is asked there, since what such a page reads as is upstream's
-    ([OCCTSwiftPDF#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)). A second test asserts that on the pages that show their grid the two
-    reads differ, so that the comparison can fail. These two tests do not compile on
-    0.17.0, and were taken out for the run on it.
+  - A page that shows no grid is not read by any test: that the rule does nothing there
+    is upstream's limit ([OCCTSwiftPDF#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)), as is the count of 32 positions, and
+    no test names `gridGapCircles`. The whole file compiles on 0.17.0, where ten of its 13
+    cases fail.
   - The driver's circle in chords of about two grid steps, which 0.18.0 must keep, is not
     tested again: `DrawingLoaderPDFClosedChordCircleTests` holds it and passes unchanged.
 - **No existing expectation moved.** The PDF suites pass on 0.19.0 with no test changed.

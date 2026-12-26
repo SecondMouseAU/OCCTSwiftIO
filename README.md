@@ -156,7 +156,9 @@ colour and dash pattern (OCCTSwiftPDF 0.13.0; two `.arc`s until then, and still 
 that do not meet or differ in style; the reference has every condition of the join).
 A whole turn of chords is a `.circle` where each vertex is within half a grid step of its place
 on a circle stepped round by one angle, which is what a driver's rounding leaves (OCCTSwiftPDF
-0.14.0). So a true circle of one closed stroke, cut in equal steps, is no longer refused because
+0.14.0), and, from 0.18.0, its chords are 3 grid steps or under: in longer chords it is a
+polygon and a `.polyline` (below). So a true circle of one closed stroke, cut in equal steps
+of 3 grid steps or under, is no longer refused because
 its centre is on a grid point or half a step from one (up to 4 times in 10 until then), and fewer
 small ovals and rounded squares in coarse chords are read as a `.circle`: upstream's oval of 8 by
 7.6 grid steps in 25 chords at 7 of 40 placements on the grid where it was at 33. The others stay

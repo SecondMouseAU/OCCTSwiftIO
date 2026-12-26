@@ -87,14 +87,15 @@ and no source here changed for it but a comment; the floor was raised because
 `from: "0.12.0"` took 0.13.0 on a fresh resolve. Upstream measured it on 16 sheets of one
 writer and one family of drawings (23 circles in place of 46 arcs, and one arc of 180
 degrees in place of two of 89), and nothing was measured here. **A whole turn of chords is a
-circle where its vertices are those of a circle a driver cut (0.14.0).** The closed stroke above is asked one question where 0.12.0 and 0.13.0 asked
+circle where its vertices are those of a circle a driver cut (0.14.0), and from 0.18.0 only
+in chords of 3 grid steps or under: a turn in longer chords is a polygon, below.** The closed stroke above is asked one question where 0.12.0 and 0.13.0 asked
 three statistics: whether some circle, stepped round by one angle, has a place within half a
 grid step, in x and in y, of each vertex in turn. The statistics take the errors of rounding
 as independent, and round a circle centred on a grid point or half a step from one they
 repeat with the grid's symmetry, so a true circle was refused up to 4 times in 10 and read as
 arcs of its pieces or as its chords
 ([OCCTSwiftPDF#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)); from 0.14.0 it
-is one `.circle` where it was cut in equal steps. A run of chords that the test's older search finds going all the way round
+is one `.circle` where it was cut in equal steps (from 0.18.0, in chords of 3 grid steps or under). A run of chords that the test's older search finds going all the way round
 is asked the same where its circle has 1.41 grid steps or more of circumference to a chord,
 so fewer small closed ovals, and squares or hexagons with rounded corners, are read as a
 `.circle`: upstream's oval of 8 by 7.6 grid steps in 25 chords at 7 of 40 placements where it
@@ -236,21 +237,20 @@ or removed, and the edge that was open is closed. A page that shows no grid read
 before. The rule is upstream's `PDF.ArcFitting.gridGapCircles`, on by default, and `readPDF`
 passes the default: `DrawingLoader.Options` has no switch for it, and a caller that needs
 the read of 0.18.1 calls OCCTSwiftPDF itself with `gridGapCircles: false`.
-`DrawingLoaderPDFGridGapCircleTests` (seven tests, 11 cases) holds upstream's two strokes
+`DrawingLoaderPDFGridGapCircleTests` (five tests, 13 cases) holds upstream's two strokes
 of the driver, a circle in a box of 13 units of 0.24 point and one in a box of 9 units of
-0.12 point, each on a page of twenty lines on that grid: each is one `.circle` within
+0.12 point, each on a page of twenty lines on that grid, read with
+`recoversPDFDashedLines` on and off: each is one `.circle` within
 0.002 mm of the middle and the half width of the stroke's box, and one closed circular
 edge with an edge for each line and no other, where 0.17.0 gives an arc of 355.6 and of
-353.6 degrees and an open edge whose ends are 0.0424 and 0.0212 mm apart (those four cases
+353.6 degrees and an open edge whose ends are 0.0424 and 0.0212 mm apart (those eight cases
 fail on 0.17.0). It also asserts that each stroke is one `m` on the grid and four curves
 that end half a unit from it, and that a ring open by one whole unit, and by two, is an
-`.arc` and an open edge (so on 0.17.0 too). Of a page that shows no grid (the lines moved
-off any step, or one pen position short of the 32) it asks only that the read is, entity
-for entity, the one OCCTSwiftPDF gives with `gridGapCircles: false`, with a second test
-that the two reads differ on the pages that show their grid: what a page with no grid
-reads as is upstream's
-([#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)), and a test that named a
-kind there would hold a limit. Upstream measured the rule on its 326 paired drawings
+`.arc` and an open edge (so on 0.17.0 too). No test reads a page that shows no grid, and
+none names `gridGapCircles`: that the rule does nothing on such a page, and the 32
+positions it asks for, are upstream's limits
+([#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)), and a test of either,
+even by equality with the read with the option off, would turn red on an upstream fix. Upstream measured the rule on its 326 paired drawings
 (18,394 arcs on 82 sheets of the one driver become circles and nothing else changes; of
 the 17,575 that are matched with the reference, 17,573 are on a reference `CIRCLE`) and on
 hand-built rings; nothing was measured here but the cases of the tests and the ten PDFs of
@@ -272,7 +272,8 @@ here) is a polygon and stays its chords
 `.polyline` and a straight edge for each side, where up to 0.17.1 it was one `.circle` and
 one closed circular edge, so the kind, the `:FITTED` identity and the number of edges
 change on such a stroke. The same test file holds a closed stroke of twenty chords of five
-steps of a grid of 0.24 point (a `.circle` of 1.350 mm on 0.17.0, where the case fails);
+steps of a grid of 0.24 point, with the recovery of dashes on and off (a `.circle` of
+1.350 mm on 0.17.0, where the two cases fail);
 the circle in chords of about two steps that 0.18.0 must keep is
 `DrawingLoaderPDFClosedChordCircleTests`'s, thirty chords of 1.97 steps, and is not tested
 twice. A caller that needs the read of 0.17.1 calls OCCTSwiftPDF with

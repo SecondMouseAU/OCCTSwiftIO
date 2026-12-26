@@ -385,13 +385,15 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   this way can in turn be what a short run of chords is joined to, which upstream did not
   see on its sheets.
 - **A whole turn of chords is a circle where its vertices are those of a circle a driver cut
-  (OCCTSwiftPDF 0.14.0).** The closed stroke of the 0.12.0 point above is asked one
+  (OCCTSwiftPDF 0.14.0), and from 0.18.0 only in chords of 3 grid steps or under.** A turn
+  in longer chords passes the question below and is a polygon all the same, a `.polyline`
+  (the item of 0.18.0 further down). The closed stroke of the 0.12.0 point above is asked one
   question in place of the three statistics: whether some circle, stepped round by one angle
   from some first angle, has a place within half a grid step, in x and in y, of each vertex
   in turn. That is what a driver's rounding leaves of a circle it stepped round. It is a
   bound and not a statistic, so it holds wherever the centre is on the grid, and upstream
   tunes no threshold for it. Two things change in what is read.
-  **A true circle cut in equal steps is no longer refused for where its centre falls.** The three statistics
+  **A true circle cut in equal steps is no longer refused for where its centre falls** (from 0.18.0 one in chords of over 3 grid steps is refused for their length). The three statistics
   take the errors of rounding as independent; round a circle centred on a grid point, or
   half a step from one, they repeat with the grid's symmetry, and 0.12.0 and 0.13.0 refused
   such a circle up to 4 times in 10
@@ -602,15 +604,13 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   and nothing else.
   `DrawingLoaderPDFGridGapCircleTests` holds upstream's two strokes of the driver, a circle
   in a box of 13 units of 0.24 point and one in a box of 9 units of 0.12 point, each on a
-  page of twenty lines on that grid: each is one `.circle` whose centre and radius are
-  within 0.002 mm of the middle and the half width of the stroke's box, and one closed
+  page of twenty lines on that grid, read with `recoversPDFDashedLines` on and off: each is
+  one `.circle` whose centre and radius are within 0.002 mm of the middle and the half width of the stroke's box, and one closed
   circular edge, with an edge for each line and no other (on 0.17.0 an `.arc` of 355.6 and
   of 353.6 degrees and an open edge whose ends are 0.0424 and 0.0212 mm apart, where those
-  four cases fail). A ring open by one whole unit, and by two, is an `.arc` and an open
-  edge, on 0.17.0 too. On a page that shows no grid (the lines moved off any step, or one
-  pen position short of the 32) the stroke is asked only to read as OCCTSwiftPDF reads it
-  with `gridGapCircles: false`, entity for entity: what such a page reads as is upstream's
-  ([#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)).
+  eight cases fail). A ring open by one whole unit, and by two, is an `.arc` and an open
+  edge, on 0.17.0 too. No test reads a page that shows no grid, or names the option: what
+  such a page reads as is upstream's ([#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)).
   **Measured by OCCTSwiftPDF, not here.** On the 326 drawings it compares with a DXF,
   18,394 arcs on 82 sheets become circles and nothing else changes; of the 17,575 that are
   matched with the reference, 17,573 are on a reference `CIRCLE`. Hand-built at 40
@@ -639,8 +639,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   one closed circular edge). `DrawingLoader` has no option for it;
   `page.fittedDrawing(PDF.ArcFitting(gridMaximumChord: .infinity))` reads such a turn as a
   circle again, polygons included. `DrawingLoaderPDFGridGapCircleTests` holds a closed
-  stroke of twenty chords of five steps of a grid of 0.24 point: one `.polyline` and twenty
-  straight edges (a `.circle` of 1.350 mm on 0.17.0, where the case fails).
+  stroke of twenty chords of five steps of a grid of 0.24 point, with
+  `recoversPDFDashedLines` on and off: one `.polyline` and twenty straight edges (a
+  `.circle` of 1.350 mm on 0.17.0, where the two cases fail).
   **Its limits are upstream's**, and no test here holds them. A polygon whose sides are 3
   grid steps or under is still a `.circle`: its vertices are those of a circle the driver
   cut (16 sides up to 7.7 grid steps of circumradius, 20 up to 9.6, 24 up to 11.5, 32 up to
