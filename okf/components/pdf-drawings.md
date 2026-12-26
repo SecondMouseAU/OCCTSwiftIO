@@ -47,25 +47,34 @@ finds the arcs of eight chords or more first and a run of seven only in the chor
 them took. `DrawingLoaderPDFLongerArcTests` holds two such strokes, which follow upstream's
 own test, and both of its tests fail on 0.10.0. 0.10.1 adds no name this package calls and no
 source here changed for it; the floor was raised because `from: "0.10.0"` took 0.10.1 on a
-fresh resolve. **A small circle drawn as one closed stroke of chords is one `.circle` (0.12.0,
+fresh resolve. **A circle drawn as one closed stroke of chords is one `.circle` (0.12.0,
 which is why the floor is 0.12.0).** A stroke of chords alone that ends where it starts, on a
 grid of 0.04 to 0.09 mm, is put whole to upstream's calibrated test, and is one circle where
 it has 15 chords or more and three statistics of the whole turn pass; up to 0.11.0 such a
-circle under ten grid steps in radius was two or three arcs, or an arc with a chord or two
-left over ([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)). A
+stroke was two or three arcs, one arc with a chord or two left over, or nothing but its
+chords ([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)). Under
+ten grid steps of radius the search could not read it whole at all, and above that it could
+start at the wrong chord, so it is not small circles alone that change: upstream's new
+circles have 15 to 224 chords and 4.5 to 71 grid steps of radius (0.38 to 6.0 mm). A
 stroke the rule refuses is read as before, and `readPDF` sets no option for it (there is
 none). `DrawingLoaderPDFClosedChordCircleTests` holds two circles of thirty chords and a small
-rounded square that must stay what it was; the strokes follow upstream's own tests, and the
+rounded square whose read is pinned as it was; the strokes follow upstream's own tests, and the
 circle tests fail on 0.11.0. 0.12.0 adds no name this package calls and no source here
 changed for it but a comment; the floor was raised because `from: "0.11.0"` took 0.12.0 on a
 fresh resolve. Upstream measured it on three sheets of one writer and one family of drawings
-(64 circles in place of 69 arcs), and nothing was measured here. Keep in mind that the limits
+(64 new circles, of which 39 replace 69 arcs and 25 had no arc at all), and nothing was
+measured here. Keep in mind that the limits
 left are open upstream and reach this package as they are: a true circle centred on a grid
 point or half a step from one is refused up to 4 times in 10 and read as before
 ([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)), a closed circle of 7 to 14
 chords stays unread ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)), a
 circle drawn as two half-circle strokes is not joined
-([#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)), a quarter circle
+([#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)), the test's older
+search, which 0.12.0 does not change, still reads some larger rounded shapes as circles
+(rounded squares of half-side 8 and 10 grid steps at about 30 of 40 placements in upstream's
+study; [#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), a hexagon
+rounded to within 0.13 of a grid step of a circle passes the new rule, since the grid cannot
+tell it from one, a quarter circle
 of seven chords cut at equal angles and rounded to a grid can be read as the wrong circle
 ([#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)), and the search for arcs of
 eight chords or more can rule out a longer run from a first eight that do not fit

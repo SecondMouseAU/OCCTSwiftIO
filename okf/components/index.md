@@ -76,10 +76,11 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     entity and cuts no spline or ellipse in two (0.9.0). Seven chords that fit a circle are an
     `.arc` (0.10.0; eight until then; from 0.10.1 a run of seven takes no chord a longer arc
     needs), and a run of lines that meets a curve at a repeated
-    point has that vertex once. A small circle drawn as one closed stroke of 15 chords or more
-    on a coarse grid (0.04 to 0.09 mm) is one `.circle` where OCCTSwiftPDF's test of the whole
-    turn passes it (0.12.0; two or three arcs until then, and still so for a stroke the test
-    refuses). `ShapeLoader` does not read PDF. The
+    point has that vertex once. A circle drawn as one closed stroke of 15 chords or more on a
+    coarse grid (0.04 to 0.09 mm) is one `.circle` where OCCTSwiftPDF's test of the whole turn
+    passes it (0.12.0; until then such a stroke could be two or three arcs, one arc with a
+    chord or two left over, or nothing but its chords, and a stroke the test refuses still
+    is). `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

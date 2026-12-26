@@ -4,11 +4,11 @@ import Testing
 
 @testable import OCCTSwiftIO
 
-/// A small circle a PDF draws as one closed stroke of chords on a coarse grid, read through
+/// A circle a PDF draws as one closed stroke of chords on a coarse grid, read through
 /// `DrawingLoader`.
 ///
-/// Up to OCCTSwiftPDF 0.11.0 such a circle under ten grid steps in radius was two or three arcs,
-/// or an arc with a chord or two left over, because the search for arcs cut the stroke before
+/// Up to OCCTSwiftPDF 0.11.0 such a stroke was two or three arcs, an arc with a chord or two
+/// left over, or nothing but its chords, because the search for arcs cut the stroke before
 /// its calibrated test saw the whole of it (OCCTSwiftPDF#80). From 0.12.0 a stroke of chords
 /// alone that ends where it starts, on a grid of 0.04 to 0.09 mm, is put to that test whole: it
 /// is one `CIRCLE` where it has 15 chords or more and three statistics of the whole turn pass,
@@ -177,18 +177,38 @@ struct DrawingLoaderPDFClosedChordCircleTests {
             Entities.distance(DXF.Point(center.x, center.y), expected) < stroke.within * grid)
     }
 
-    @Test("a small square with rounded corners is not a circle", arguments: 0..<placements.count)
+    /// What the stroke of the rounded square is read as at each of the placements, as measured
+    /// on 0.12.0: its chords, but for one placement where eight of them are an arc of 117
+    /// degrees.
+    static let squareReads: [[String]] = placements.indices.map {
+        $0 == 5 ? ["POLYLINE", "ARC", "POLYLINE"] : ["POLYLINE"]
+    }
+
+    /// The most the arcs of a rounded square may sweep together, in degrees: half a turn.
+    static let squareSweep = 180.0
+
+    @Test(
+        "a small square with rounded corners is read as its chords, with an arc at most",
+        arguments: 0..<placements.count)
     func roundedSquare(placement: Int) throws {
         let vertices = Self.roundedSquare(at: Self.placements[placement])
-        // Twenty chords: more than the fifteen the rule asks for, so it is the statistics of
-        // the whole turn that refuse it and not its count.
+        // Twenty chords, which is over the fifteen the rule asks for: its count alone does not
+        // keep the stroke from the rule. What refuses it is not shown here (upstream's
+        // `ClosedChordShapeTests` shows it is how evenly the turn is cut). This test passes on
+        // 0.11.0 too, which had no such rule: it is here so that a looser rule shows.
         #expect(vertices.count == 21)
         let drawing = try DrawingLoaderPDFTests.read(Self.page(vertices)).drawing
         let types = drawing.entities.map(\.typeName)
-        #expect(types.count >= 2 && types.last == "LINE")
-        #expect(!types.contains("CIRCLE"))
+        #expect(types == Self.squareReads[placement] + ["LINE"])
+        // Arcs that together went round the turn would be a circle by another name.
+        var swept = 0.0
+        for case .arc(_, _, let startDeg, let endDeg, _, _) in drawing.entities {
+            swept += Self.sweep(from: startDeg, to: endDeg)
+        }
+        #expect(swept < Self.squareSweep, "the arcs sweep \(swept) degrees")
         // The stroke is still there, as what the read made of it before: each vertex is an
-        // end of an entity or a vertex of a polyline, or lies on an arc, to within a step.
+        // end of an entity or a vertex of a polyline, or lies on an arc within its sweep, to
+        // within a step.
         let grid = Self.step * Entities.mm
         let stroke = drawing.entities.dropLast()
         for vertex in vertices {
@@ -196,26 +216,51 @@ struct DrawingLoaderPDFClosedChordCircleTests {
             let nearest = stroke.map { Self.distance(drawn, to: $0) }.min() ?? .infinity
             #expect(nearest < grid, "a vertex is \(nearest) mm from what was read")
         }
-        // And the shapes path makes no whole circle of it.
+        // And the shapes path makes an arc edge of each arc, none of them closed, and
+        // straight edges of the rest.
         let result = DXFLoader.shapes(of: drawing)
         let shapes = try #require(result.shapes.first).subShapes(ofType: .edge)
-        #expect(shapes.count >= 2)
+        var arcs = 0
         for shape in shapes {
             let edge = try #require(Edge(shape))
-            #expect(!(edge.curveType == .circle && edge.isClosed3D))
+            if edge.curveType == .circle {
+                arcs += 1
+                #expect(!edge.isClosed3D)
+            } else {
+                #expect(edge.curveType == .line)
+            }
         }
+        #expect(arcs == types.filter { $0 == "ARC" }.count)
+        #expect(shapes.count - arcs >= 2)
     }
 
-    /// How far `point` is from a line, a polyline or the circle of an arc; infinite for any
-    /// other entity.
+    /// The sweep of an arc of a drawing, which runs counter-clockwise, in degrees.
+    static func sweep(from startDeg: Double, to endDeg: Double) -> Double {
+        let sweep = (endDeg - startDeg).truncatingRemainder(dividingBy: 360)
+        return sweep <= 0 ? sweep + 360 : sweep
+    }
+
+    /// How far `point` is from a line, a polyline or an arc; infinite for any other entity.
+    ///
+    /// An arc is its sweep and no more of its circle: a point outside the sweep is as far as
+    /// the nearer end of the arc.
     static func distance(_ point: DXF.Point, to entity: DXF.Entity) -> Double {
         switch entity {
         case .line(let a, let b, _, _):
             return Entities.distance(point, toPolyline: [a, b])
         case .polyline(let vertices, _, _, _):
             return Entities.distance(point, toPolyline: vertices.map(\.point))
-        case .arc(let center, let radius, _, _, _, _):
-            return abs(Entities.distance(point, center) - radius)
+        case .arc(let center, let radius, let startDeg, let endDeg, _, _):
+            let angle = atan2(point.y - center.y, point.x - center.x) * 180 / .pi
+            if sweep(from: startDeg, to: angle) <= sweep(from: startDeg, to: endDeg) {
+                return abs(Entities.distance(point, center) - radius)
+            }
+            let ends = [startDeg, endDeg].map { degrees -> DXF.Point in
+                DXF.Point(
+                    center.x + radius * cos(degrees * .pi / 180),
+                    center.y + radius * sin(degrees * .pi / 180))
+            }
+            return ends.map { Entities.distance(point, $0) }.min() ?? .infinity
         default:
             return .infinity
         }

@@ -7,14 +7,17 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 ## Unreleased
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
-moves to 0.12.0, which changes what a PDF reads as where a small circle is drawn as one closed
+moves to 0.12.0, which changes what a PDF reads as where a circle is drawn as one closed
 stroke of chords on a coarse grid, with `Options.recoversPDFDashedLines` on or off.
 
-**A small circle drawn as one closed stroke of chords is one circle.** Up to OCCTSwiftPDF
-0.11.0 such a circle under ten grid steps in radius was two or three arcs, or one arc with a
-chord or two left over, because the search for arcs cut the stroke before upstream's calibrated
-test saw the whole of it
-([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80), closed). v2.15.0
+**A circle drawn as one closed stroke of chords is one circle.** Up to OCCTSwiftPDF 0.11.0
+such a stroke was two or three arcs, one arc with a chord or two left over, or nothing but its
+chords, because the search for arcs cut the stroke before upstream's calibrated test saw the
+whole of it ([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80),
+closed). Under ten grid steps of radius the search could not read it whole at all; above that
+it could start at the wrong chord. So it is not small circles alone that change: the circles
+upstream counts as new have 15 to 224 chords and 4.5 to 71 grid steps of radius (0.38 to
+6.0 mm). v2.15.0
 requires OCCTSwiftPDF `from: "0.11.0"`, so a fresh resolve of v2.15.0 already takes 0.12.0 and
 reads as below, and its documents list this as an open limit. This raises the floor and says
 what is read.
@@ -26,10 +29,11 @@ what is read.
     `FITTED`, where it has 15 chords or more (at the defaults, which this package does not
     change) and three statistics of the whole turn pass, each at the test's existing 1 per
     cent point: harmonics 2 to 4 of the radial residual, the residual sum, and how evenly the
-    turn is cut. So `drawing.entities` holds one circle where it held two or three arcs, or
-    arcs and a polyline of the chords they left, and every later index moves with it.
+    turn is cut. So `drawing.entities` holds one circle where it held two or three arcs,
+    arcs and a polyline of the chords they left, or one polyline of all its chords, and every
+    later index moves with it.
   - On the shapes path such a stroke is one closed circular edge, where it was an arc edge for
-    each arc and a straight edge for each chord left over.
+    each arc and a straight edge for each chord left over, or straight edges alone.
   - A stroke the rule refuses is read exactly as before. There is no new option, here or
     upstream.
   - A read with `minimumLineSegments: 8`, which this package does not offer, changes as the
@@ -38,12 +42,16 @@ what is read.
     1.4 micrometres, because the rule takes them first and counts the closing vertex once.
 - **Measured by OCCTSwiftPDF, not here** (its 0.12.0 release notes; 326 sheets that have a DXF
   of the same drawing): three sheets change, all of one writer, Acrobat PDFWriter, and of one
-  family of drawings, with 64 new circles in place of 69 arcs. 63 of the 64 match a circle of
-  the DXF, with a median radius error of 0.003 mm against 0.026 mm for the arcs they replace,
+  family of drawings, with 64 new circles, of 15 to 224 chords and 4.5 to 71 grid steps of
+  radius (0.38 to 6.0 mm). 39 of them replace 69 arcs and 25 had no arc at all, being read
+  as their chords. 63 of the 64 match a circle of the DXF, with a median radius error of 0.003 mm against 0.026 mm for the arcs they replace,
   and no matched fit is left without a fit on its circle of the DXF. Over all the sheets fits
   go from 261,728 to 261,723, those matched from 250,151 to 250,146, and unmatched ones stay
-  at 3,737. Rounded squares, a sharp square and rounded triangles of 15 chords or more, tried
-  at 40 placements each on the grid, were none of them read as a circle. Upstream did not
+  at 3,737. Of rounded squares, a sharp square and rounded triangles of 15 chords or more,
+  tried at 40 placements each on the grid, the new rule takes none. The test's older search,
+  which 0.12.0 does not change, still reads the larger rounded squares as circles, as 0.11.0
+  did: half-side 8 grid steps at 31 of 40 placements and half-side 10 at 30 of 40
+  ([OCCTSwiftPDF#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)). Upstream did not
   rerun its figures with dash recovery on, which is how this package reads by default, nor
   its line type report.
 - **Cost.** Upstream found the cost of a read unchanged within noise. It was not timed here.
@@ -79,13 +87,14 @@ what is read.
   0.002 mm and under 0.001 mm from 9.4 steps and the centres 0.013 mm and 0.041 mm from the
   stated ones. The shapes path builds one closed circular edge of each, of that centre and
   length, and a line edge of the line beside it. A square of half-side 5 steps with corners of
-  radius 3.5, twenty chords, at eight placements on the grid is no `.circle` and no closed
-  circular edge: it is one polyline at seven placements and a polyline, an arc and a polyline
-  at one, with every vertex within a step of what was read. With OCCTSwiftPDF pinned to 0.11.0
-  the two circle tests fail in all four cases (14 expectations): upstream's stroke is three
+  radius 3.5, twenty chords, at eight placements on the grid has its read pinned: one
+  polyline at seven placements and a polyline, an arc of 117 degrees (held under half a turn) and a polyline
+  at one, with every vertex within a step of what was read (of an arc, within its sweep), as
+  many arc edges as arcs and no closed one. With OCCTSwiftPDF pinned to 0.11.0
+  the two circle tests fail in all four cases (13 expectations): upstream's stroke is three
   arcs, which the shapes path makes three arc edges of, and the one cut at equal angles is
   three arcs and a polyline, three arc edges and four straight ones. The test of the square
-  passes on 0.11.0 too. The existing PDF suites pass on 0.12.0 with no expectation changed,
+  passes on 0.11.0 too, which had no such rule: it is there so that a looser rule shows. The existing PDF suites pass on 0.12.0 with no expectation changed,
   `SyntheticPairEdgeTests` among them, so its floors for the nine pairs of `Fixtures/Pairs`
   are unchanged.
 - **Not measured:** any real drawing through this package (the figures above are upstream's),
