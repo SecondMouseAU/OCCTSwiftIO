@@ -90,8 +90,11 @@ This is the one account of SwiftDWG's limits in this repository. The README, the
 repeat it. The source is SwiftDWG's own README (its Limits section, as of 0.3.0); check it when
 SwiftDWG is upgraded.
 
-`Package.swift` requires SwiftDWG `from: "0.3.0"`, with no minor cap, on purpose (v2.5.0). The floor
-is 0.3.0 because `DrawingLoader` classifies a DWG's skipped records with `DWG.SkippedKind`, which 0.2.x
+`Package.swift` requires SwiftDWG `from: "0.4.0"`, with no minor cap, on purpose (v2.5.0). The floor
+is 0.4.0 because it writes the end tangents and the knot bits of a spline the DWG keeps as fit
+points, which `ShapeLoader` builds the spline with
+([#137](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/137)); on 0.3.0 they do not arrive.
+It was 0.3.0 because `DrawingLoader` classifies a DWG's skipped records with `DWG.SkippedKind`, which 0.2.x
 does not have. `from:` on a 0.x package takes every later 0.y on a fresh resolve (and stops below
 1.0.0), and the `switch` over `DWG.SkippedKind` has no default, so a SwiftDWG minor that adds a case
 stops this package compiling on a fresh resolve until the case is placed: that is a consequence of the
@@ -122,6 +125,11 @@ below 0.3.0 for now" (v2.0.1) is what was known of it before it was released.
   also by sampling. The reader runs in this process, unlike the converter it replaces; a pipeline
   that reads DWGs it does not trust may want to run it out of process.
 - **Splines** that AutoCAD stored as fit points only come back with fit points and no control points.
+  `ShapeLoader` builds an open one with the end tangents and knots the file states
+  ([ShapeLoader](ShapeLoader.md#end-tangents-of-a-fit-point-spline)): SwiftDWG 0.4.0, the floor,
+  writes group 70 with 1024 and the knot bit (a file older than R2013 as chord length), the
+  tangents where they are not zero, and the fit tolerance (group 44, which SwiftDXF does not
+  read).
 - **Leader hook lines** have the vertices the DWG holds, not the extra vertex AutoCAD adds in its DXF.
 - **True colours.** An entity's true colour comes with the palette index AutoCAD chose. A layer's
   does not, so its index is the nearest one in RGB, which AutoCAD picks differently now and then.

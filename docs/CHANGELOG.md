@@ -6,6 +6,71 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
+One new warning kind, `DrawingWarning.Kind.tangentsNotUsed`, and the floors move to SwiftDXF
+0.8.0 and SwiftDWG 0.4.0. The edge of an open fit-point spline that stores an end tangent changes; no other edge
+does.
+
+**A fit-point spline is built with the end tangents the file stores
+([#137](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/137)).** A spline held as fit points
+alone (a DWG of R2013 or later, some DXF files) was OCCT's interpolation through the points,
+and the tangents at its ends (groups 12 and 13) were not read. SwiftDXF 0.8.0 reads them
+(`DXF.Spline.startTangent`, `endTangent`), and an open spline with one or both is now the cubic
+AutoCAD writes for it in control points, where the rule is known.
+
+- **The rule, read from AutoCAD's own DXF.** The curve is a cubic B-spline with one knot at
+  each fit point, the knots are those group 70 states (32 chord length, 128 uniform, with 1024
+  for the fit-point method), and a stored tangent is the derivative of the curve at that end
+  over those knots, with its length. OCCT's interpolation with tangents is not used: it
+  replaces a tangent's length with its own estimate, and on both chord-length samples its
+  curve was further from AutoCAD's than the curve with no tangents (201.9 against 96.3, and
+  90.0 against 85.6). The control points are solved in this package and built with
+  `Curve3D.bspline`.
+- **What is built.** Chord-length knots (bit 32, or no knot bit, which is what a release before
+  R2013 stores), two fit points or more: the cubic, with each tangent as a derivative of
+  length 1. Uniform knots and two fit points: the cubic over 0 to 1, with each tangent as the
+  derivative it is. Two fit points with tangents are a cubic and no longer a line, unless every
+  tangent points along the line. An end with no tangent beside one that has one gets a zero
+  second derivative, which is not established against AutoCAD.
+- **Over chord-length knots a tangent's length is not used**, by decision: both AutoCAD samples
+  store tangents of length 1 there, a derivative over chord-length knots does not change with
+  the drawing's scale, and a block reference or a change of unit multiplies the stored vector.
+  Over uniform knots the length is the curve, so it is used, and `loadContours` now multiplies a
+  spline's tangents by `unitScale` with its points.
+- **Unchanged.** A spline with no stored tangent, a closed spline, and a spline with control
+  points are the edges they were. A tangent along z alone is no tangent.
+- **New: `DrawingWarning.Kind.tangentsNotUsed`.** An open fit-point spline whose stored
+  tangent did not shape its edge is built as before and counted, by layer: square-root knots
+  (bit 64), uniform knots over three fit points or more, bit 256 and more than one knot bit are
+  not built because no AutoCAD output of them was measured, and a curve that cannot be solved
+  or fails its checks (at every fit point within 1e-6, the derivative asked for at each end)
+  falls back the same way. A caller that switches over `Kind` with no default places the case.
+  `loadContours` builds the same edge and has no such count.
+- **Measured against AutoCAD's control points** (greatest distance, drawing units): the
+  two-point uniform spline of ACadSharp's `sample_AC1027` (handle 434) was 2.23 away as a line
+  and is 1e-13; a six-point chord-length spline of libredwg's `example_2000` (handle 16E, about
+  2,443 long) was 96.3 and is 2e-12; a five-point one with an end tangent only and a fit
+  tolerance of 1.0 (handle 894) was 85.6 and is 0.54, where AutoCAD's own curve passes 1.0 from
+  the fit points. The first is a fixture (`Fixtures/DXF/acadsharp/`, MIT); the other two are
+  measurements and not in the repository.
+- **`TS1.dwg`, the drawing of the report, does not change.** Its one fit-point spline stores
+  zero tangents. What AutoCAD does at the ends of such a spline is not known, and it is still
+  OCCT's interpolation. The cases left are in
+  [#166](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/166).
+- **From a DWG: SwiftDWG 0.4.0, the new floor.** It writes, for a spline the DWG keeps as fit
+  points, group 70 with 1024 and the knot bit (a file older than R2013 as chord length, 1064),
+  the tangents where they are not zero, and the fit tolerance (group 44, which SwiftDXF does not
+  read). So a DWG's fit-point spline with a tangent changes as a DXF's does. Handle 434 read
+  from `sample_AC1027.dwg` and from `sample_AC1032.dwg` through `ShapeLoader` is 1.1e-13 from
+  the curve of AutoCAD's DXF of the same drawing (`DWGFitSplineTests`, skipped unless
+  `DWG_CORPUS` names ACadSharp's samples). 0.4.0 also names an anonymous block a file calls only
+  `*D` as `*D1`, `*D2`, and writes DIMSTYLE group 45 when it is not 0.
+- **The DWG fixtures of this repository read the same on 0.4.0 as on 0.3.0**: the five DWGs
+  under `Tests/OCCTSwiftIOTests/Fixtures/DWG` have the same entities, block names, dimension
+  styles, warnings and edges on both. None holds a fit-point spline or a block named `*D`. No
+  test changed for it.
+- **SwiftDXF 0.8.0** also adds `DimensionStyle.Variables.rounding`, `Drawing.lineTypeScale` and
+  `entityLineTypeScales`, which this package does not use. No test changed for it.
+
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
 moves to 0.12.0, which changes what a PDF reads as where a circle is drawn as one closed
 stroke of chords on a coarse grid, with `Options.recoversPDFDashedLines` on or off.

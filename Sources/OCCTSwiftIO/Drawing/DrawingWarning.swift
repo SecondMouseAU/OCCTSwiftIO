@@ -83,6 +83,10 @@ public struct DrawingWarning: Sendable, Equatable, CustomStringConvertible {
         /// as lines and circular arcs fitted to it, by type and layer; ``count`` is entities.
         /// `ShapeLoader` only.
         case fitted
+        /// A spline of fit points stores an end tangent that was not used, so it is in the
+        /// compound as the curve through its fit points alone, by layer; ``count`` is entities.
+        /// `ShapeLoader` only.
+        case tangentsNotUsed
         /// A PDF page has images and vector content together; ``count`` is how many images, which
         /// are not read. The share of the page they cover is in the message.
         case mixedPage
