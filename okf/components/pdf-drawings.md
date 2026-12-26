@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.13.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.14.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
 `dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
@@ -64,7 +64,7 @@ changed for it but a comment; the floor was raised because `from: "0.11.0"` took
 fresh resolve. Upstream measured it on three sheets of one writer and one family of drawings
 (64 new circles, of which 39 replace 69 arcs and 25 had no arc at all), and nothing was
 measured here. **A circle drawn as two half-circle strokes of chords is one `.circle`
-(0.13.0, which is why the floor is 0.13.0).** Each half is found a chord short and takes the
+(0.13.0, which is why the floor was 0.13.0).** Each half is found a chord short and takes the
 long chord at its end back in; up to 0.12.1 the join of the two asked the step ratio of
 every chord and refused, so the circle was two arcs
 ([OCCTSwiftPDF#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)). From 0.13.0
@@ -86,18 +86,61 @@ scoring against a reference drawing, `PDF.compareArcs`, which this package does 
 and no source here changed for it but a comment; the floor was raised because
 `from: "0.12.0"` took 0.13.0 on a fresh resolve. Upstream measured it on 16 sheets of one
 writer and one family of drawings (23 circles in place of 46 arcs, and one arc of 180
-degrees in place of two of 89), and nothing was measured here. Keep in mind that the limits
-left are open upstream and reach this package as they are: the limit on the step ratio is
+degrees in place of two of 89), and nothing was measured here. **A whole turn of chords is a
+circle where its vertices are those of a circle a driver cut (0.14.0, which is why the floor
+is 0.14.0).** The closed stroke above is asked one question where 0.12.0 and 0.13.0 asked
+three statistics: whether some circle, stepped round by one angle, has a place within half a
+grid step, in x and in y, of each vertex in turn. The statistics take the errors of rounding
+as independent, and round a circle centred on a grid point or half a step from one they
+repeat with the grid's symmetry, so a true circle was refused up to 4 times in 10 and read as
+arcs of its pieces or as its chords
+([OCCTSwiftPDF#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)); from 0.14.0 it
+is one `.circle` where it was cut in equal steps. A run of chords that the test's older search finds going all the way round
+is asked the same where its circle has 1.41 grid steps or more of circumference to a chord,
+so fewer small closed ovals, and squares or hexagons with rounded corners, are read as a
+`.circle`: upstream's oval of 8 by 7.6 grid steps in 25 chords at 7 of 40 placements where it
+was at 33, the others being their chords or the arcs the read finds of their pieces
+([OCCTSwiftPDF#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89), which stays
+open). It is not one way: in a probe here that was not kept, one placement of that oval of 40
+tried was a polyline on 0.13.0 and is a `.circle` on 0.14.0. A small circle in such chords
+that was not cut in equal steps, under ten grid steps of radius, is refused with the ovals,
+since the question asks for one angle of step: where 0.13.0 read it as a `.circle`, 0.14.0
+gives its chords or arcs (upstream's README). That is a known cost, reported upstream as
+[OCCTSwiftPDF#105](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/105): in a probe
+here that was not kept, of 480 hand-built true circles of 7 to 9 grid steps of radius in 22
+to 28 chords of unequal steps, 242 were a `.circle` on 0.13.0 and 4 are on 0.14.0. One entity stands where several did, or the reverse, so entity counts, later indices
+and the `:FITTED` identities on those strokes change. `readPDF` sets no option for it (there
+is none). `DrawingLoaderPDFWholeTurnTests` holds three circles cut in equal steps that 0.13.0
+refused (two centred on a grid point, one half a step from one) and an oval of 8 by 7.6 grid
+steps in 25 chords at three placements; of the oval it asserts that no `.circle` is read,
+that every vertex is within a step of what was read and that no edge is closed, and not how
+the stroke is split. Its nine cases fail on 0.13.0. No test holds the oval where it is still
+a `.circle`, nor the circle cut in unequal steps that is one no longer, since a later
+upstream release may change either and the dependency is a `from:` range. The strokes
+follow upstream's own tests. 0.14.0 adds no name this package calls and no source here changed for it but a
+comment; the floor was raised because `from: "0.13.0"` took 0.14.0 on a fresh resolve.
+Upstream measured it on hand-built strokes (true circles refused go from up to 39.75 per cent
+to 0 of 9,600; the oval above is a `CIRCLE` at 7 of 40 placements where it was at 33) and on
+its 326 paired sheets, where one entity differs from 0.13.0; nothing was measured here but
+the cases of the tests. Keep in mind that the limits
+left are open upstream and reach this package as they are: under 1.41 grid steps of
+circumference to a chord the whole-turn question is not asked of a run of the search, so a
+finely cut oval or rounded shape reads as on 0.13.0 (upstream's oval of 8 by 7.6 grid steps
+in 36 chords is a `CIRCLE` at 31 of 40 placements;
+[#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), and in coarser chords it is
+still a `CIRCLE` where its rounded vertices are those of a circle; every figure for ovals and
+rounded squares is from hand-built strokes, since upstream's paired drawings hold no such
+shape; how many real circles that were not cut in equal steps, under ten grid steps of
+radius, the question refuses is not known; the cut in equal steps is read off three sheets of one writer;
+the circles the tolerances find, of ten grid steps of radius and more, are not asked and read
+large ovals as circles ([#102](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/102));
+the limit on the step ratio of the join is
 fragile near a chord of 2.4 grid steps
-([#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)), a true circle centred on a grid
-point or half a step from one is refused up to 4 times in 10 and read as before
-([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)), a closed circle of 7 to 14
-chords stays unread ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)), the test's older
-search, which 0.12.0 does not change, still reads some larger rounded shapes as circles
-(rounded squares of half-side 8 and 10 grid steps at about 30 of 40 placements in upstream's
-study; [#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), a hexagon
-rounded to within 0.13 of a grid step of a circle passes the new rule, since the grid cannot
-tell it from one, a quarter circle
+([#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)), a closed circle of 7 to 14
+chords stays unread ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)), a hexagon
+rounded to within 0.13 of a grid step of a circle passed the rule of 0.12.0, since the grid cannot
+tell it from one (upstream's notes for 0.14.0 do not say whether it still does, and it was
+not tried here), a quarter circle
 of seven chords cut at equal angles and rounded to a grid can be read as the wrong circle
 ([#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)), and the search for arcs of
 eight chords or more can rule out a longer run from a first eight that do not fit
@@ -259,7 +302,7 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0, 0.14.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
 fitting option for these recoveries, so nothing here can turn one of them off for a caller who

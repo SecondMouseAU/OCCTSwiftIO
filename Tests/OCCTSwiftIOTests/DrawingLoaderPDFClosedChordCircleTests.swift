@@ -12,7 +12,11 @@ import Testing
 /// its calibrated test saw the whole of it (OCCTSwiftPDF#80). From 0.12.0 a stroke of chords
 /// alone that ends where it starts, on a grid of 0.04 to 0.09 mm, is put to that test whole: it
 /// is one `CIRCLE` where it has 15 chords or more and three statistics of the whole turn pass,
-/// and a stroke the rule refuses is read as before.
+/// and a stroke the rule refuses is read as before. From 0.14.0 one question stands where the
+/// three statistics did: whether each vertex is within half a grid step, in x and in y, of its
+/// place on a circle stepped round by one angle (OCCTSwiftPDF#94). The strokes here read the
+/// same on 0.12.0, 0.13.0 and 0.14.0; `DrawingLoaderPDFWholeTurnTests` holds the ones that
+/// differ.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes follow
 /// OCCTSwiftPDF's own tests (LGPL-2.1, as this package is): the thirty chords are the `thirty`
@@ -178,8 +182,8 @@ struct DrawingLoaderPDFClosedChordCircleTests {
     }
 
     /// What the stroke of the rounded square is read as at each of the placements, as measured
-    /// on 0.12.0: its chords, but for one placement where eight of them are an arc of 117
-    /// degrees.
+    /// on 0.12.0 and the same on 0.13.0 and 0.14.0: its chords, but for one placement where
+    /// eight of them are an arc of 117 degrees.
     static let squareReads: [[String]] = placements.indices.map {
         $0 == 5 ? ["POLYLINE", "ARC", "POLYLINE"] : ["POLYLINE"]
     }
@@ -193,9 +197,13 @@ struct DrawingLoaderPDFClosedChordCircleTests {
     func roundedSquare(placement: Int) throws {
         let vertices = Self.roundedSquare(at: Self.placements[placement])
         // Twenty chords, which is over the fifteen the rule asks for: its count alone does not
-        // keep the stroke from the rule. What refuses it is not shown here (upstream's
-        // `ClosedChordShapeTests` shows it is how evenly the turn is cut). This test passes on
-        // 0.11.0 too, which had no such rule: it is here so that a looser rule shows.
+        // keep the stroke from the rule. What refuses it is not shown here. Upstream's
+        // `ClosedChordShapeTests` shows that from 0.14.0 it is the question of the cut where
+        // the stroke gets that far, at seven of these eight placements or more: each side is
+        // one long chord between four short ones, and no circle stepped round by one angle
+        // has a place within half a step of each vertex. On 0.12.0 and 0.13.0 it was how
+        // evenly the turn is cut, one of the three statistics. This test passes on 0.11.0
+        // too, which had no such rule: it is here so that a looser rule shows.
         #expect(vertices.count == 21)
         let drawing = try DrawingLoaderPDFTests.read(Self.page(vertices)).drawing
         let types = drawing.entities.map(\.typeName)
