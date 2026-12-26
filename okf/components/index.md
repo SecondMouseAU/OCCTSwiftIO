@@ -85,12 +85,14 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     (0.13.0; two arcs until then, and still so for halves that do not meet or differ in layer,
     colour or dash pattern). A whole turn of chords is a `.circle` where each vertex is within
     half a grid step of its place on a circle stepped round by one angle (0.14.0): a true
-    circle of one closed stroke is no longer refused for a centre on a grid point or half a
-    step from one, and a small oval or rounded square in coarse chords that was a `.circle`
-    stays its chords or the arcs of its pieces. Under 1.41 grid steps of circumference to a
-    chord the question is not asked of such a shape, and it reads as before; in coarser
-    chords an oval is still a `.circle` at some placements on the grid. `ShapeLoader` does
-    not read PDF. The
+    circle of one closed stroke, cut in equal steps, is no longer refused for a centre on a
+    grid point or half a step from one, and fewer small ovals and rounded squares in coarse
+    chords are read as a `.circle` (upstream's oval of 8 by 7.6 grid steps in 25 chords at 7
+    of 40 placements where it was at 33); the others are their chords or the arcs of their
+    pieces. A small circle in such chords that was not cut in equal steps, under ten grid
+    steps of radius, is refused with them, so one that was a `.circle` can stop being one.
+    Under 1.41 grid steps of circumference to a chord the question is not asked of such a
+    shape, and it reads as before. `ShapeLoader` does not read PDF. The
     rules inside the loader are in [pdf-drawings](pdf-drawings.md).
   - `DXFLoader.loadContours(from:options:)`: planar faces with holes from a DXF drawing, as a
     `DXFContourResult` (faces, wires, SwiftDXF warnings and open chains). Needs SwiftDXF 0.3.0 or

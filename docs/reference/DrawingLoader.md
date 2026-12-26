@@ -322,9 +322,12 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   them replace 69 arcs and 25 had no arc at all; 63 of the 64 match a circle of the DXF, with
   a median radius error of 0.003 mm against 0.026 mm for the arcs they replace. Of rounded
   squares, a sharp square and rounded triangles of 15 chords or more, at 40 placements each
-  on the grid, the new rule takes none. The test's older search, which 0.12.0 does not
-  change, still reads the larger rounded squares as circles, as 0.11.0 did: half-side 8 grid
-  steps at 31 of 40 placements and half-side 10 at 30 of 40 (#89, below). **Its limits are upstream's and open there, but for the first.** On 0.12.0 and 0.13.0 a true circle
+  on the grid, the new rule takes none. The test's older search, which 0.12.0 did not
+  change, read the larger rounded squares as circles on 0.12.0, as 0.11.0 did: half-side 8
+  grid steps at 31 of 40 placements and half-side 10 at 30 of 40 (#89, below). Those two
+  figures are upstream's for 0.12.0. For 0.14.0 it gives a square of half-side 8 in 36
+  chords at 0 placements of 40 and in 41 to 44 chords at 30; it does not give half-side 10
+  again, and none of these was measured here. **Its limits are upstream's and open there, but for the first.** On 0.12.0 and 0.13.0 a true circle
   centred on a grid point, or half a step from one, was refused up to 4 times in 10 and read
   as before, and for a centre anywhere 1 to 3 times in 100
   ([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94), closed in 0.14.0: the
@@ -387,7 +390,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   in turn. That is what a driver's rounding leaves of a circle it stepped round. It is a
   bound and not a statistic, so it holds wherever the centre is on the grid, and upstream
   tunes no threshold for it. Two things change in what is read.
-  **A true circle is no longer refused for where its centre falls.** The three statistics
+  **A true circle cut in equal steps is no longer refused for where its centre falls.** The three statistics
   take the errors of rounding as independent; round a circle centred on a grid point, or
   half a step from one, they repeat with the grid's symmetry, and 0.12.0 and 0.13.0 refused
   such a circle up to 4 times in 10
@@ -401,17 +404,32 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   its circle has 1.41 grid steps or more of circumference to a chord
   ([OCCTSwiftPDF#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89), open). A
   closed oval, or a square or hexagon with rounded corners, that lies within the rounding
-  of a circle and that 0.13.0 read as one `.circle` is then its chords (a `.polyline`), or
-  the arcs the read finds of its pieces with polylines between them, and on the shapes path
-  straight edges and open arc edges. **Entity counts change on such a drawing, either
+  of a circle and that 0.13.0 read as one `.circle` is then, at most placements on the grid
+  and not at all, its chords (a `.polyline`), or the arcs the read finds of its pieces with
+  polylines between them, and on the shapes path straight edges and open arc edges.
+  Upstream's oval of 8 by 7.6 grid steps in 25 chords was a `CIRCLE` at 33 of 40 placements
+  and is one at 7. **The change is not one way**: in a probe here that was not kept, one
+  placement of that oval of 40 tried was a polyline on 0.13.0 and is a `.circle` on 0.14.0.
+  **A small circle that was not cut in equal steps can stop being a `.circle`.** The
+  question asks for one angle of step, so it cannot tell such a circle from an oval.
+  Upstream's README says a circle in chords of 1.41 grid steps or more that was not cut in
+  equal steps, where its radius is under ten grid steps, is no longer a `CIRCLE`: where
+  0.13.0 read it as one `.circle`, 0.14.0 gives its chords or the arcs of its pieces. In a
+  probe here that was not kept, of 480 hand-built true circles of 7 to 9 grid steps of radius
+  in 22 to 28 chords, the step varied by 20 to 40 per cent round the turn, 242 were one
+  `.circle` on 0.13.0 and 4 are on 0.14.0.
+  **Entity counts change on such a drawing, either
   way**, with every later index and the `:FITTED` identities on those strokes, so an index
   or an identity kept from a read on 0.13.0 does not name the same entity there. No option
   is set or exposed for it here, and upstream adds none.
-  `DrawingLoaderPDFWholeTurnTests` holds three circles of 20 to 30 chords, two centred on a
-  grid point and one half a step from one, and an oval of 8 by 7.6 grid steps in 25 chords
-  at three placements, which is a polyline of its chords at two and a polyline, an arc of 78
-  degrees and a polyline at the third; these nine cases fail on 0.13.0, where the circles
-  are three arcs or a polyline and the oval is a `.circle`.
+  `DrawingLoaderPDFWholeTurnTests` holds three circles of 20 to 30 chords cut in equal
+  steps, two centred on a grid point and one half a step from one, each one `.circle` and
+  one closed circular edge; an oval of 8 by 7.6 grid steps in 25 chords at three placements;
+  and a true circle of 8 grid steps of radius in 25 chords of unequal steps at three. Of the
+  oval and of the unequal circle it asserts that no `.circle` is read, that every vertex is
+  within a step of what was read, and that the shapes path builds no closed edge, and not
+  how the stroke is split. All twelve cases fail on 0.13.0, where the first circles are
+  three arcs or a polyline and the oval and the unequal circles are each a `.circle`.
   **Measured by OCCTSwiftPDF, not here.** On hand-built circles, refusals go from up to
   39.75 per cent to 0 of 9,600. On hand-built strokes at 40 placements each, read as a
   `CIRCLE`: an oval of 8 by 7.6 grid steps in 25 chords at 7 where it was at 33, an oval of
@@ -425,13 +443,13 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   finer cut on one vertex, so a finely cut oval or rounded shape reads as on 0.13.0: the
   oval of 8 by 7.6 in 36 chords is still a `CIRCLE` at 31 placements of 40, and #89 stays
   open for that. In coarser chords the oval is still a `CIRCLE` where its rounded vertices
-  are those of a circle (the 7 placements of 40 above). The same suite pins both: the oval
-  in 25 chords at a fourth placement and in 36 chords there is one `.circle`, on 0.13.0 and
-  on 0.14.0 alike. Every figure for ovals and rounded squares is from hand-built strokes,
+  are those of a circle (the 7 placements of 40 above); read here, the oval in 25 chords at
+  one further placement, and in 36 chords there, was one `.circle` on 0.13.0 and on 0.14.0
+  alike, which no test holds, since it is a limit and not a promise. Every figure for ovals and rounded squares is from hand-built strokes,
   since upstream's paired drawings hold no such shape. What the question costs a real
   circle that was not cut in equal steps is not known: under ten grid steps of radius, in
-  chords of 1.41 grid steps or more, such a circle stays the arcs of its pieces or its
-  chords. The cut in equal steps is read off three sheets of one writer. The circles the
+  chords of 1.41 grid steps or more, such a circle is refused, and where 0.13.0 read it as a
+  `.circle` that is a circle lost (above); upstream has no count of them. The cut in equal steps is read off three sheets of one writer. The circles the
   tolerances find, of ten grid steps of radius and more, are not asked, and read large
   ovals as circles
   ([#102](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/102)).

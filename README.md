@@ -156,12 +156,14 @@ colour and dash pattern (OCCTSwiftPDF 0.13.0; two `.arc`s until then, and still 
 that do not meet or differ in style; the reference has every condition of the join).
 A whole turn of chords is a `.circle` where each vertex is within half a grid step of its place
 on a circle stepped round by one angle, which is what a driver's rounding leaves (OCCTSwiftPDF
-0.14.0). So a true circle of one closed stroke is no longer refused because its centre is on a
-grid point or half a step from one (up to 4 times in 10 until then), and a small oval or rounded
-square in coarse chords that was read as a `.circle` stays its chords, or the arcs of its pieces.
-The limit is upstream's: under 1.41 grid steps of circumference to a chord that question is not
-asked of such a shape, which reads as before, and in coarser chords an oval is still a `.circle`
-at some placements on the grid.
+0.14.0). So a true circle of one closed stroke, cut in equal steps, is no longer refused because
+its centre is on a grid point or half a step from one (up to 4 times in 10 until then), and fewer
+small ovals and rounded squares in coarse chords are read as a `.circle`: upstream's oval of 8 by
+7.6 grid steps in 25 chords at 7 of 40 placements on the grid where it was at 33. The others stay
+their chords, or the arcs of their pieces. A small circle in such chords that was not cut in
+equal steps (under ten grid steps of radius) is refused with them, so one that was a `.circle`
+can stop being one. The limit is upstream's: under 1.41 grid steps of circumference to a chord
+that question is not asked of such a shape, which reads as before.
 The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid
 stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1.058 mm and skips

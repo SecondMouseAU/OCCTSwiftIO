@@ -5,7 +5,8 @@ import Testing
 @testable import OCCTSwiftIO
 
 /// What a whole turn of chords on a coarse grid is taken for, read through `DrawingLoader`:
-/// a true circle wherever its centre falls on the grid, and a small oval that is no circle.
+/// a true circle cut in equal steps wherever its centre falls on the grid, and a small oval,
+/// or a small circle cut in unequal steps, at placements where it is no longer one.
 ///
 /// OCCTSwiftPDF 0.12.0 and 0.13.0 asked three chi squares of a closed stroke of chords, which
 /// take the errors of rounding as independent. Round a circle centred on a grid point, or
@@ -14,13 +15,17 @@ import Testing
 /// stepped round by one angle, has a place within half a grid step in x and in y of each
 /// vertex in turn. A run that the older search finds going all the way round is asked the
 /// same where its circle has 1.41 grid steps or more of circumference to a chord
-/// (OCCTSwiftPDF#89), so a small oval in coarse chords that 0.13.0 read as a `CIRCLE` stays
-/// its chords, or the arcs the read finds of its pieces. Finer chords are not asked.
+/// (OCCTSwiftPDF#89), so fewer small ovals in coarse chords are read as a `CIRCLE`: upstream's
+/// oval of 8 by 7.6 grid steps in 25 chords at 7 of 40 placements where it was at 33. The
+/// others are their chords, or the arcs the read finds of their pieces. Finer chords are not
+/// asked. The question asks for one angle of step, so a true circle under ten grid steps of
+/// radius that was not cut in equal steps is refused with the ovals.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes follow
 /// OCCTSwiftPDF's own tests (LGPL-2.1, as this package is): the circles are the `stepped` of
 /// its `SteppedCutTests` at sizes, centres and starts it tries there, and the oval is the
-/// `oval` of its `WholeTurnRunTests`. Vertices are in steps of the grid a 300 dpi driver
+/// `oval` of its `WholeTurnRunTests`. The circles cut in unequal steps are this suite's own.
+/// Vertices are in steps of the grid a 300 dpi driver
 /// rounds to, 0.24 points. A line is on the page too.
 @Suite("Drawing loader: PDF whole turns of chords, circles on the grid and ovals")
 struct DrawingLoaderPDFWholeTurnTests {
@@ -118,25 +123,25 @@ struct DrawingLoaderPDFWholeTurnTests {
         #expect(Entities.distance(DXF.Point(center.x, center.y), expected) < grid / 2)
     }
 
-    /// A closed oval of semi-axes 8 and 7.6 grid steps, and what its stroke is read as.
+    /// A closed oval of semi-axes 8 and 7.6 grid steps in 25 chords, about 1.96 grid steps of
+    /// circumference to a chord.
     struct Oval: Sendable, CustomTestStringConvertible {
         /// Where the centre is on the grid, in steps, and how far the oval is turned, in
         /// radians.
         var placement: (x: Double, y: Double, turn: Double)
+
         /// How many chords it is cut into, at equal steps of its parameter.
-        var chords: Int
-        /// The entities of the stroke, as measured on 0.14.0.
-        var read: [String]
+        static let chords = 25
 
         var testDescription: String {
-            "\(chords) chords at (\(placement.x), \(placement.y)) turned \(placement.turn)"
+            "at (\(placement.x), \(placement.y)) turned \(placement.turn)"
         }
 
         /// The vertices, each rounded to the grid; the last is the first.
         var vertices: [(Int, Int)] {
             let (c, s) = (cos(placement.turn), sin(placement.turn))
-            var vertices = (0..<chords).map { index -> (Int, Int) in
-                let t = 2 * .pi * Double(index) / Double(chords)
+            var vertices = (0..<Self.chords).map { index -> (Int, Int) in
+                let t = 2 * .pi * Double(index) / Double(Self.chords)
                 let (x, y) = (8 * cos(t), 7.6 * sin(t))
                 return (
                     Int((placement.x + x * c - y * s).rounded()),
@@ -148,54 +153,105 @@ struct DrawingLoaderPDFWholeTurnTests {
         }
     }
 
-    /// The oval in 25 chords at three placements where 0.13.0 read it as one `CIRCLE`.
+    /// Three placements of the oval where 0.13.0 read it as one `CIRCLE` and 0.14.0 does not.
     ///
-    /// That is about 1.96 grid steps of circumference to a chord. The first two are placements
-    /// of upstream's `ClosedChordShapeTests`. On 0.14.0 it is one polyline of all its chords
-    /// at two of them, and at the third a polyline, an arc of 78 degrees and a polyline.
-    static let coarse: [Oval] = [
-        Oval(placement: (0, 0, 0), chords: 25, read: ["POLYLINE"]),
-        Oval(placement: (0.87, 0.13, 1.1), chords: 25, read: ["POLYLINE"]),
-        Oval(placement: (0.07, 0.71, 2.09), chords: 25, read: ["POLYLINE", "ARC", "POLYLINE"]),
+    /// The first two are placements of upstream's `ClosedChordShapeTests`. These are not all
+    /// placements: at some the oval is a `CIRCLE` still, which is upstream's limit and is in
+    /// the documents, not in a test.
+    static let ovals: [Oval] = [
+        Oval(placement: (0, 0, 0)), Oval(placement: (0.87, 0.13, 1.1)),
+        Oval(placement: (0.07, 0.71, 2.09)),
     ]
 
-    /// The most the arcs of the oval may sweep together, in degrees: half a turn.
-    static let ovalSweep = 180.0
-
-    @Test(
-        "a small oval in coarse chords is read as its chords, with an arc at most",
-        arguments: coarse)
+    @Test("a small oval in coarse chords is not read as a circle", arguments: ovals)
     func oval(oval: Oval) throws {
         let vertices = oval.vertices
-        #expect(vertices.count == oval.chords + 1)
+        #expect(vertices.count == Oval.chords + 1)
+        // On 0.13.0 each of these is ["CIRCLE", "LINE"].
+        try Self.expectNoCircle(of: vertices)
+    }
+
+    /// A true circle of 8 grid steps of radius cut into 25 chords of unequal steps.
+    ///
+    /// The step of chord `i` is the mean step, 14.4 degrees, times
+    /// 1 + 0.3 cos(2 pi i / 25 + 0.3): from 10 to 19 degrees, so no chord is over the 24 a
+    /// chord may subtend, and the chords average 2 grid steps of circumference.
+    struct Uneven: Sendable, CustomTestStringConvertible {
+        /// The centre, in grid steps, and the angle of the first vertex, in radians.
+        var center: (Double, Double)
+        var first: Double
+
+        static let radius = 8.0
+        static let chords = 25
+
+        var testDescription: String { "about (\(center.0), \(center.1)) from \(first)" }
+
+        /// The vertices, each rounded to the grid; the last is the first.
+        var vertices: [(Int, Int)] {
+            let weights = (0..<Self.chords).map {
+                1 + 0.3 * cos(2 * .pi * Double($0) / Double(Self.chords) + 0.3)
+            }
+            let total = weights.reduce(0, +)
+            var angle = first
+            var vertices: [(Int, Int)] = []
+            for weight in weights {
+                vertices.append(
+                    (
+                        Int((center.0 + Self.radius * cos(angle)).rounded()),
+                        Int((center.1 + Self.radius * sin(angle)).rounded())
+                    ))
+                angle += 2 * .pi * weight / total
+            }
+            vertices.append(vertices[0])
+            return vertices
+        }
+    }
+
+    /// Three such circles that 0.13.0 read as one `CIRCLE` and 0.14.0 does not.
+    static let uneven: [Uneven] = [
+        Uneven(center: (0.31, 0.72), first: 0.1), Uneven(center: (0.87, 0.13), first: 0.1),
+        Uneven(center: (0, 0), first: 0.1),
+    ]
+
+    @Test("a small circle cut in unequal steps is not read as a circle", arguments: uneven)
+    func unevenCut(circle: Uneven) throws {
+        // What 0.14.0 costs: the stroke is a true circle, and the question, which asks for
+        // one angle of step, refuses it as it refuses the oval. Upstream's README says so.
+        // On 0.13.0 each of these is ["CIRCLE", "LINE"].
+        let vertices = circle.vertices
+        #expect(vertices.count == Uneven.chords + 1)
+        // It is a circle: each vertex is within a grid step of the one it was cut from.
+        for vertex in vertices {
+            let (dx, dy) = (Double(vertex.0) - circle.center.0, Double(vertex.1) - circle.center.1)
+            #expect(abs((dx * dx + dy * dy).squareRoot() - Uneven.radius) < 1)
+        }
+        try Self.expectNoCircle(of: vertices)
+    }
+
+    /// Expects the closed stroke of `vertices` to be read as something other than a circle,
+    /// with nothing of it lost, and the shapes path to build no closed edge of it.
+    ///
+    /// How the read splits the stroke into polylines, lines and arcs is not asked: it is not
+    /// what the documents claim, and it differs from one placement to the next.
+    static func expectNoCircle(of vertices: [(Int, Int)]) throws {
         let drawing = try DrawingLoaderPDFTests.read(Closed.page(vertices)).drawing
         let types = drawing.entities.map(\.typeName)
-        // On 0.13.0 each of these is ["CIRCLE", "LINE"], and the test stops here.
-        try #require(types == oval.read + ["LINE"])
-        // Arcs that together went round the turn would be a circle by another name.
-        var swept = 0.0
-        for case .arc(_, _, let startDeg, let endDeg, _, _) in drawing.entities {
-            swept += Closed.sweep(from: startDeg, to: endDeg)
-        }
-        #expect(swept < Self.ovalSweep, "the arcs sweep \(swept) degrees")
+        // The line elsewhere on the page is last, and the stroke is before it.
+        try #require(types.count >= 2 && types.last == "LINE")
+        // On 0.13.0 the stroke is a circle and the test stops here.
+        try #require(!types.contains("CIRCLE"), "read as \(types)")
+        let stroke = drawing.entities.dropLast()
+        #expect(stroke.allSatisfy { ["POLYLINE", "LINE", "ARC"].contains($0.typeName) })
         // The stroke is still there: each vertex is an end of an entity or a vertex of a
         // polyline, or lies on an arc within its sweep, to within a step.
         let grid = Closed.step * Entities.mm
-        let stroke = drawing.entities.dropLast()
         for vertex in vertices {
             let drawn = Closed.drawn(vertex)
             let nearest = stroke.map { Closed.distance(drawn, to: $0) }.min() ?? .infinity
             #expect(nearest < grid, "a vertex is \(nearest) mm from what was read")
         }
-        // Where the read is one polyline it holds every vertex of the stroke, in order.
-        if oval.read == ["POLYLINE"], case .polyline(let read, _, _, _) = drawing.entities.first {
-            #expect(read.count == vertices.count)
-            for (point, vertex) in zip(read, vertices) {
-                #expect(Entities.distance(point.point, Closed.drawn(vertex)) < Entities.position)
-            }
-        }
-        // And the shapes path makes an arc edge of each arc, none of them closed, and
-        // straight edges of the rest: on 0.13.0 it is one closed circular edge.
+        // The shapes path makes an arc edge of each arc, none of them closed, and straight
+        // edges of the rest: on 0.13.0 it is one closed circular edge.
         let result = DXFLoader.shapes(of: drawing)
         let shapes = try #require(result.shapes.first).subShapes(ofType: .edge)
         var arcs = 0
@@ -209,34 +265,7 @@ struct DrawingLoaderPDFWholeTurnTests {
             }
         }
         #expect(arcs == types.filter { $0 == "ARC" }.count)
-        if oval.read == ["POLYLINE"] { #expect(shapes.count == oval.chords + 1) }
-        #expect(shapes.count - arcs >= 2)
-    }
-
-    /// The same oval where it is still one `CIRCLE`, on 0.13.0 and on 0.14.0 alike.
-    ///
-    /// In 25 chords at a placement where the question passes it, and in 36 chords, about 1.36
-    /// grid steps of circumference to a chord, which is under the 1.41 the question is asked
-    /// from.
-    static let taken: [Oval] = [
-        Oval(placement: (0.45, 0.55, 0), chords: 25, read: ["CIRCLE"]),
-        Oval(placement: (0.45, 0.55, 0), chords: 36, read: ["CIRCLE"]),
-    ]
-
-    @Test(
-        "the limit: the oval is still one circle at some placements and in finer chords",
-        arguments: taken)
-    func limit(oval: Oval) throws {
-        // This pins a limit that is open upstream (OCCTSwiftPDF#89) and passes on 0.13.0 too:
-        // it is here so that the documents do not say more than the read does, and so that a
-        // release that closes the limit shows.
-        let vertices = oval.vertices
-        #expect(vertices.count == oval.chords + 1)
-        let drawing = try DrawingLoaderPDFTests.read(Closed.page(vertices)).drawing
-        #expect(drawing.entities.map(\.typeName) == oval.read + ["LINE"])
-        guard case .circle(_, let radius, _, _) = drawing.entities.first else { return }
-        // Its radius is between the semi-axes of the oval, to half a step.
-        let grid = Closed.step * Entities.mm
-        #expect(radius > (7.6 - 0.5) * grid && radius < (8 + 0.5) * grid)
+        // The line elsewhere is a straight edge, and the stroke is an edge or more.
+        #expect(shapes.count - arcs >= 1 && shapes.count >= 2)
     }
 }

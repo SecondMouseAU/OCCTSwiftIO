@@ -95,19 +95,26 @@ as independent, and round a circle centred on a grid point or half a step from o
 repeat with the grid's symmetry, so a true circle was refused up to 4 times in 10 and read as
 arcs of its pieces or as its chords
 ([OCCTSwiftPDF#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)); from 0.14.0 it
-is one `.circle`. A run of chords that the test's older search finds going all the way round
+is one `.circle` where it was cut in equal steps. A run of chords that the test's older search finds going all the way round
 is asked the same where its circle has 1.41 grid steps or more of circumference to a chord,
-so a small closed oval, or a square or hexagon with rounded corners, that 0.13.0 read as a
-`.circle` stays its chords or the arcs the read finds of its pieces
+so fewer small closed ovals, and squares or hexagons with rounded corners, are read as a
+`.circle`: upstream's oval of 8 by 7.6 grid steps in 25 chords at 7 of 40 placements where it
+was at 33, the others being their chords or the arcs the read finds of their pieces
 ([OCCTSwiftPDF#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89), which stays
-open). One entity stands where several did, or the reverse, so entity counts, later indices
+open). It is not one way: in a probe here that was not kept, one placement of that oval of 40
+tried was a polyline on 0.13.0 and is a `.circle` on 0.14.0. A small circle in such chords
+that was not cut in equal steps, under ten grid steps of radius, is refused with the ovals,
+since the question asks for one angle of step: where 0.13.0 read it as a `.circle`, 0.14.0
+gives its chords or arcs (upstream's README). One entity stands where several did, or the reverse, so entity counts, later indices
 and the `:FITTED` identities on those strokes change. `readPDF` sets no option for it (there
-is none). `DrawingLoaderPDFWholeTurnTests` holds three circles that 0.13.0 refused (two
-centred on a grid point, one half a step from one) and an oval of 8 by 7.6 grid steps in 25
-chords at three placements whose read is pinned as chords, with an arc of 78 degrees at one;
-those nine cases fail on 0.13.0. Two more cases pin the limit and pass on both: the same oval
-at a fourth placement, and in 36 chords, is one `.circle` still. The strokes follow upstream's
-own tests. 0.14.0 adds no name this package calls and no source here changed for it but a
+is none). `DrawingLoaderPDFWholeTurnTests` holds three circles cut in equal steps that 0.13.0
+refused (two centred on a grid point, one half a step from one), an oval of 8 by 7.6 grid
+steps in 25 chords at three placements, and a true circle of 8 grid steps of radius in 25
+chords of unequal steps at three; of the last two it asserts that no `.circle` is read, that
+every vertex is within a step of what was read and that no edge is closed, and not how the
+stroke is split. Its twelve cases fail on 0.13.0. No test holds the oval where it is still a
+`.circle`, since a later upstream release may close that limit and the dependency is a
+`from:` range. The strokes follow upstream's own tests, but for the unequal circles. 0.14.0 adds no name this package calls and no source here changed for it but a
 comment; the floor was raised because `from: "0.13.0"` took 0.14.0 on a fresh resolve.
 Upstream measured it on hand-built strokes (true circles refused go from up to 39.75 per cent
 to 0 of 9,600; the oval above is a `CIRCLE` at 7 of 40 placements where it was at 33) and on
@@ -120,8 +127,8 @@ in 36 chords is a `CIRCLE` at 31 of 40 placements;
 [#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), and in coarser chords it is
 still a `CIRCLE` where its rounded vertices are those of a circle; every figure for ovals and
 rounded squares is from hand-built strokes, since upstream's paired drawings hold no such
-shape; what the question costs a real circle that was not cut in equal steps, under ten grid
-steps of radius, is not known; the cut in equal steps is read off three sheets of one writer;
+shape; how many real circles that were not cut in equal steps, under ten grid steps of
+radius, the question refuses is not known; the cut in equal steps is read off three sheets of one writer;
 the circles the tolerances find, of ten grid steps of radius and more, are not asked and read
 large ovals as circles ([#102](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/102));
 the limit on the step ratio of the join is

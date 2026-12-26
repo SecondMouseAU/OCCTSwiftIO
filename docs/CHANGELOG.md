@@ -8,9 +8,10 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
 moves to 0.14.0, which changes what a PDF reads as where a whole turn is drawn in chords on a
-coarse grid, with `Options.recoversPDFDashedLines` on or off: a true circle is no longer
-refused for where its centre falls on the grid, and fewer small ovals and rounded squares are
-read as circles.
+coarse grid, with `Options.recoversPDFDashedLines` on or off: a true circle cut in equal steps
+is no longer refused for where its centre falls on the grid, fewer small ovals and rounded
+squares are read as circles, and a small circle that was not cut in equal steps can stop being
+one.
 
 **A closed stroke of chords is a circle where its vertices are those of a circle a driver
 cut.** OCCTSwiftPDF 0.12.0 and 0.13.0 asked three chi squares of a closed stroke of chords,
@@ -26,21 +27,34 @@ what is read.
 
 - **What a caller on v2.17.0 sees differently.** With v2.17.0 resolved to 0.14.0 (a fresh
   resolve): nothing. With v2.17.0 resolved to OCCTSwiftPDF 0.13.0 (a kept `Package.resolved`):
-  - **A true circle of one closed stroke of chords is one `.circle` wherever its centre falls
-    on the grid.** A stroke of 15 chords or more on a grid of 0.04 to 0.09 mm that 0.13.0
-    refused, and read as two or three `.arc`s, arcs with polylines of the chords between
-    them, or one polyline of all its chords, is one `.circle`, tagged `FITTED`, and one
-    closed circular edge on the shapes path. So is a circle stepped by an angle that does not
-    divide the turn, whose last chord is shorter than the others.
-  - **A small oval or rounded square in coarse chords is no longer a `.circle`.** A run of
-    chords that upstream's older search finds going all the way round is asked the same
-    question, where its circle has 1.41 grid steps or more of circumference to a chord
+  - **A true circle of one closed stroke of chords, cut in equal steps, is one `.circle`
+    wherever its centre falls on the grid.** A stroke of 15 chords or more on a grid of 0.04
+    to 0.09 mm that 0.13.0 refused, and read as two or three `.arc`s, arcs with polylines of
+    the chords between them, or one polyline of all its chords, is one `.circle`, tagged
+    `FITTED`, and one closed circular edge on the shapes path. So is a circle stepped by an
+    angle that does not divide the turn, whose last chord is shorter than the others. The
+    claim is for a cut in equal steps and no other (the next point but one).
+  - **Fewer small ovals and rounded squares in coarse chords are read as a `.circle`.** A
+    run of chords that upstream's older search finds going all the way round is asked the
+    same question, where its circle has 1.41 grid steps or more of circumference to a chord
     ([OCCTSwiftPDF#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89), which stays
     open). A closed oval, or a square or hexagon with rounded corners, that is within the
-    rounding of a circle and that 0.13.0 read as one `.circle` stays its chords (a
-    `.polyline`), or the arcs the read finds of its pieces with polylines between them. On
-    the shapes path it is straight edges and open arc edges where it was one closed circular
-    edge.
+    rounding of a circle and that 0.13.0 read as one `.circle` is then, at most placements
+    on the grid and not at all, its chords (a `.polyline`), or the arcs the read finds of
+    its pieces with polylines between them: upstream's oval of 8 by 7.6 grid steps in 25
+    chords was a `CIRCLE` at 33 of 40 placements and is one at 7. Where it is no circle, the
+    shapes path has straight edges and open arc edges where it had one closed circular edge.
+    **The change is not one way.** In a probe here that was not kept, one placement of that
+    oval of 40 tried was a polyline on 0.13.0 and is a `.circle` on 0.14.0.
+  - **A small circle that was not cut in equal steps can stop being a `.circle`.**
+    Upstream's README says a circle in chords of 1.41 grid steps or more that was not cut in
+    equal steps, where its radius is under ten grid steps, is no longer a `CIRCLE`: where
+    0.13.0 read such a stroke as one `.circle`, 0.14.0 gives its chords, or the arcs the
+    read finds of its pieces. The question cannot tell it from an oval, since it asks for
+    one angle of step. In a probe here that was not kept, of 480 hand-built true circles of 7 to 9 grid
+    steps of radius in 22 to 28 chords, the step varied by 20 to 40 per cent round the turn,
+    242 were one `.circle` on 0.13.0 and 4 are on 0.14.0. How often a
+    real drawing holds such a circle is not known (the limits below).
   - **Entity counts change on such a drawing, either way.** One circle stands where arcs and
     polylines stood, or the reverse, so later indices move, `entityLineTypes` and
     `identities` change length with them, and the `:FITTED` identities on those strokes
@@ -70,13 +84,15 @@ what is read.
     chords at 26 (28 on 0.13.0), and a square of half-side 8 with corners of 6 in 41 to 44
     chords at 30 (30 on 0.13.0). #89 stays open for that.
   - **In coarser chords the oval is still a `CIRCLE` at some placements** (7 of 40 for the
-    oval of 8 by 7.6 in 25 chords), where its rounded vertices are those of a circle: the
-    grid cannot tell them apart.
+    oval of 8 by 7.6 in 25 chords, 2 of 40 for the oval of 6 by 5.4 in 20), where its rounded
+    vertices are those of a circle: the grid cannot tell them apart. So fewer such shapes
+    are read as circles, and not none.
   - **Every figure for ovals and rounded squares is from hand-built strokes.** Upstream's
     paired drawings hold no such shape, so no drawing shows what the question does to one.
   - **What the question costs a real circle that was not cut in equal steps is not known.**
-    Such a circle under ten grid steps of radius, in chords of 1.41 grid steps or more, stays
-    the arcs of its pieces or its chords.
+    Such a circle under ten grid steps of radius, in chords of 1.41 grid steps or more, is
+    refused, and where 0.13.0 read it as a `.circle` that is a circle lost (above). Upstream
+    has no count of such circles, on hand-built strokes or on its sheets.
   - The cut in equal steps is read off three sheets of one writer.
   - The circles the tolerances find, of ten grid steps of radius and more, are not asked,
     and read large ovals as circles
@@ -89,8 +105,9 @@ what is read.
   package compiles on 0.13.0; the floor is raised so that the documents and the tests describe
   one read.
 - **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFWholeTurnTests`, four tests
-  (eleven cases), on the grid of a 300 dpi driver (0.085 mm). The strokes follow
-  OCCTSwiftPDF's own `SteppedCutTests` and `WholeTurnRunTests`.
+  (twelve cases), on the grid of a 300 dpi driver (0.085 mm). The strokes follow
+  OCCTSwiftPDF's own `SteppedCutTests` and `WholeTurnRunTests`, but for the circles cut in
+  unequal steps, which are this suite's own.
   - Three circles cut in equal steps and rounded to the grid, each one `.circle`, tagged
     `FITTED`, with its centre and its radius within half a step of the circle that was cut
     and every vertex within a step of it, and on the shapes path one closed circular edge of
@@ -99,15 +116,19 @@ what is read.
     grid in y. With OCCTSwiftPDF pinned to 0.13.0 these six cases fail: the first and the
     third are three `.arc`s and the second is one polyline of its chords.
   - An oval of 8 by 7.6 grid steps in 25 chords (about 1.96 grid steps to a chord) at three
-    placements has its read pinned: one polyline of all 26 vertices at two of them, and a
-    polyline, an arc of 78 degrees and a polyline at the third, with every vertex within a
-    step of what was read (of an arc, within its sweep), arcs that sweep under half a turn
-    together, as many arc edges as arcs and no closed one. With OCCTSwiftPDF pinned to
-    0.13.0 these three cases fail: each is one `.circle`.
-  - Two cases pin the limit and pass on 0.13.0 and on 0.14.0: the same oval in 25 chords at
-    a fourth placement, and in 36 chords (about 1.36 grid steps to a chord, under the 1.41)
-    at that placement, are each one `.circle` still. They are here so that the documents say
-    no more than the read does, and so that a release that closes the limit shows.
+    placements is not read as a circle: its stroke is polylines, lines and arcs with no
+    `.circle` among them, every vertex is within a step of what was read (of an arc, within
+    its sweep), and the shapes path builds as many arc edges as arcs and no closed one. How
+    the read splits the stroke is not asserted. With OCCTSwiftPDF pinned to 0.13.0 these
+    three cases fail: each is one `.circle`.
+  - A true circle of 8 grid steps of radius in 25 chords whose steps run from 10 to 19
+    degrees, at three placements, is asserted the same way: not read as a circle, nothing of
+    it lost, no closed edge. This is what the question costs and not a gain. With
+    OCCTSwiftPDF pinned to 0.13.0 these three cases fail: each is one `.circle`.
+  - No test holds the oval where it is still a `.circle`: that is upstream's limit and a
+    later release may close it. Read here and not kept, the oval in 25 chords at one further
+    placement, and in 36 chords there (about 1.36 grid steps to a chord, under the 1.41),
+    was one `.circle` on 0.13.0 and on 0.14.0.
 - **No existing expectation moved**: the PDF suites and `SyntheticPairEdgeTests` pass on
   0.14.0 as they are. The small rounded square of `DrawingLoaderPDFClosedChordCircleTests`
   reads at each of its eight placements as it did; its comments now say that from 0.14.0
