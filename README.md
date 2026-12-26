@@ -137,7 +137,7 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.11.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.12.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. A point a path repeats (a line to where the pen already is, in a path that
@@ -145,6 +145,10 @@ draws more) is no entity, and does not cut a spline or an ellipse in two (OCCTSw
 Seven chords or more that fit a circle are an `.arc` (OCCTSwiftPDF 0.10.0; eight until then; from
 0.10.1 a run of seven takes no chord that a longer arc needs), and
 where lines meet a curve at a point the path writes twice, their polyline has that vertex once.
+A small circle drawn as one closed stroke of 15 chords or more on a coarse grid (0.04 to 0.09 mm)
+is one `.circle` where OCCTSwiftPDF's test of the whole turn passes it (0.12.0; two or three arcs
+until then, and still so for a stroke the test refuses); a closed circle of 7 to 14 chords is not
+read as a circle.
 The recovery is partial (see the reference). Each stroked entity has a line
 type in `drawing.entityLineTypes`, index for index with `entities`: `Continuous` for a solid
 stroke and, for a dashed one, a name made of its pattern (`PDF_1058_706` draws 1.058 mm and skips

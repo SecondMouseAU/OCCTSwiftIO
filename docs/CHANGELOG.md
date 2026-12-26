@@ -4,6 +4,95 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
+moves to 0.12.0, which changes what a PDF reads as where a small circle is drawn as one closed
+stroke of chords on a coarse grid, with `Options.recoversPDFDashedLines` on or off.
+
+**A small circle drawn as one closed stroke of chords is one circle.** Up to OCCTSwiftPDF
+0.11.0 such a circle under ten grid steps in radius was two or three arcs, or one arc with a
+chord or two left over, because the search for arcs cut the stroke before upstream's calibrated
+test saw the whole of it
+([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80), closed). v2.15.0
+requires OCCTSwiftPDF `from: "0.11.0"`, so a fresh resolve of v2.15.0 already takes 0.12.0 and
+reads as below, and its documents list this as an open limit. This raises the floor and says
+what is read.
+
+- **What a caller on v2.15.0 sees differently.** With v2.15.0 resolved to 0.12.0 (a fresh
+  resolve): nothing. With v2.15.0 resolved to OCCTSwiftPDF 0.11.0 (a kept `Package.resolved`):
+  - A stroke of chords alone that ends where it starts, on a grid of 0.04 to 0.09 mm (a 300
+    dpi driver rounds to 0.085 mm), is put whole to the test. It is one `.circle`, tagged
+    `FITTED`, where it has 15 chords or more (at the defaults, which this package does not
+    change) and three statistics of the whole turn pass, each at the test's existing 1 per
+    cent point: harmonics 2 to 4 of the radial residual, the residual sum, and how evenly the
+    turn is cut. So `drawing.entities` holds one circle where it held two or three arcs, or
+    arcs and a polyline of the chords they left, and every later index moves with it.
+  - On the shapes path such a stroke is one closed circular edge, where it was an arc edge for
+    each arc and a straight edge for each chord left over.
+  - A stroke the rule refuses is read exactly as before. There is no new option, here or
+    upstream.
+  - A read with `minimumLineSegments: 8`, which this package does not offer, changes as the
+    default read does; earlier releases of OCCTSwiftPDF kept it stable.
+  - Upstream counts 11 circles that 0.11.0 already read whole whose radius differs by 0.05 to
+    1.4 micrometres, because the rule takes them first and counts the closing vertex once.
+- **Measured by OCCTSwiftPDF, not here** (its 0.12.0 release notes; 326 sheets that have a DXF
+  of the same drawing): three sheets change, all of one writer, Acrobat PDFWriter, and of one
+  family of drawings, with 64 new circles in place of 69 arcs. 63 of the 64 match a circle of
+  the DXF, with a median radius error of 0.003 mm against 0.026 mm for the arcs they replace,
+  and no matched fit is left without a fit on its circle of the DXF. Over all the sheets fits
+  go from 261,728 to 261,723, those matched from 250,151 to 250,146, and unmatched ones stay
+  at 3,737. Rounded squares, a sharp square and rounded triangles of 15 chords or more, tried
+  at 40 placements each on the grid, were none of them read as a circle. Upstream did not
+  rerun its figures with dash recovery on, which is how this package reads by default, nor
+  its line type report.
+- **Cost.** Upstream found the cost of a read unchanged within noise. It was not timed here.
+- **Limits, which are OCCTSwiftPDF's, open there, and not fixed or measured here.**
+  - **A true circle centred on a grid point, or half a step from one, is refused up to 4
+    times in 10** and read as before
+    ([OCCTSwiftPDF#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)). For a centre
+    anywhere it is 1 to 3 times in 100.
+  - **Closed circles of 7 to 14 chords stay unread**
+    ([OCCTSwiftPDF#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)).
+  - A hexagon rounded to within 0.13 of a grid step of a circle passes for one: the grid
+    cannot tell it from a circle.
+  - A circle drawn as two half-circle strokes is not joined
+    ([OCCTSwiftPDF#88](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/88)).
+  - The test's older search still reads some larger rounded shapes as circles, as before
+    ([OCCTSwiftPDF#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)).
+  - The search over open runs is unchanged: it can still rule out a longer run from a first
+    eight that do not fit
+    ([OCCTSwiftPDF#74](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/74)), and a
+    quarter circle of seven chords can still be read as the wrong circle
+    ([OCCTSwiftPDF#76](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/76)).
+- **Floor: OCCTSwiftPDF 0.12.0** (was 0.11.0). 0.12.0 adds no name this package calls, so this
+  package compiles on 0.11.0; the floor is raised so that the documents and the tests describe
+  one read.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFClosedChordCircleTests`, three
+  tests (twelve cases). The strokes follow OCCTSwiftPDF's own `ClosedChordCircleTests` and
+  `ClosedChordShapeTests`, on the grid of a 300 dpi driver. Two closed strokes of thirty
+  chords about 9.4 grid steps in radius (upstream's, as a driver cut it, and one cut at equal
+  angles from a circle whose centre is on no grid point or half step) are each one `.circle`,
+  tagged `FITTED`, with every vertex within a grid step (0.085 mm) of it, its radius within
+  half a step and its centre within half a step of the circle that was cut (within a step for
+  upstream's stroke, whose circle is known only by its extents); read here, the radii are
+  0.002 mm and under 0.001 mm from 9.4 steps and the centres 0.013 mm and 0.041 mm from the
+  stated ones. The shapes path builds one closed circular edge of each, of that centre and
+  length, and a line edge of the line beside it. A square of half-side 5 steps with corners of
+  radius 3.5, twenty chords, at eight placements on the grid is no `.circle` and no closed
+  circular edge: it is one polyline at seven placements and a polyline, an arc and a polyline
+  at one, with every vertex within a step of what was read. With OCCTSwiftPDF pinned to 0.11.0
+  the two circle tests fail in all four cases (14 expectations): upstream's stroke is three
+  arcs, which the shapes path makes three arc edges of, and the one cut at equal angles is
+  three arcs and a polyline, three arc edges and four straight ones. The test of the square
+  passes on 0.11.0 too. The existing PDF suites pass on 0.12.0 with no expectation changed,
+  `SyntheticPairEdgeTests` among them, so its floors for the nine pairs of `Fixtures/Pairs`
+  are unchanged.
+- **Not measured:** any real drawing through this package (the figures above are upstream's),
+  what 0.12.0 adds to the time of a read, the edge counts and shares of the nine pairs on
+  0.12.0 (the suite's floors hold; the table in `Fixtures/Pairs/README.md` is as measured on
+  0.10.0), and the limits above on pages of this package's own.
+
 ## v2.15.0 (2026-12-25)
 
 Additive: one new result field, `DrawingResult.recoveredDashedStrokes`, and the OCCTSwiftPDF
