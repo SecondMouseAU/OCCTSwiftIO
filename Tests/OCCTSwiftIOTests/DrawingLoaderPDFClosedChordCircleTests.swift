@@ -16,7 +16,8 @@ import Testing
 /// three statistics did: whether each vertex is within half a grid step, in x and in y, of its
 /// place on a circle stepped round by one angle (OCCTSwiftPDF#94). The strokes here read the
 /// same on 0.12.0, 0.13.0 and 0.14.0; `DrawingLoaderPDFWholeTurnTests` holds the ones that
-/// differ.
+/// differ. From 0.15.0 a stroke of 7 to 14 chords is asked too where it carries a driver's
+/// marks (OCCTSwiftPDF#90); `DrawingLoaderPDFFewChordCircleTests` holds those.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes follow
 /// OCCTSwiftPDF's own tests (LGPL-2.1, as this package is): the thirty chords are the `thirty`
