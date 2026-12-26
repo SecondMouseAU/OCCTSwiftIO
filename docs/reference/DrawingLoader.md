@@ -255,7 +255,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.13.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.14.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -302,8 +302,11 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   A stroke of chords alone that ends where it starts, on a grid of 0.04 to 0.09 mm (a 300 dpi
   driver rounds to 0.085 mm), is put whole to OCCTSwiftPDF's calibrated test. It is one
   `.circle`, tagged `FITTED`, and one closed circular edge on the shapes path, where it has 15
-  chords or more and three statistics of the whole turn pass: harmonics 2 to 4 of the radial
-  residual, the residual sum, and how evenly the turn is cut. Up to 0.11.0 such a stroke was
+  chords or more and the whole turn is asked what a circle's would answer. On 0.12.0 and
+  0.13.0 that was three statistics: harmonics 2 to 4 of the radial residual, the residual
+  sum, and how evenly the turn is cut. From 0.14.0 it is one question, whether each vertex is
+  where a circle cut in equal steps would be rounded to (the 0.14.0 point below). Up to
+  0.11.0 such a stroke was
   two or three `.arc`s, one with a chord or two left over, or nothing but its chords (a
   `.polyline`), because the search cut the stroke before the test saw the whole of it
   ([OCCTSwiftPDF#80](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/80)): under ten
@@ -321,18 +324,21 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   squares, a sharp square and rounded triangles of 15 chords or more, at 40 placements each
   on the grid, the new rule takes none. The test's older search, which 0.12.0 does not
   change, still reads the larger rounded squares as circles, as 0.11.0 did: half-side 8 grid
-  steps at 31 of 40 placements and half-side 10 at 30 of 40 (#89, below). **Its limits are upstream's and open there.** A true circle
-  centred on a grid point, or half a step from one, is refused up to 4 times in 10 and read
+  steps at 31 of 40 placements and half-side 10 at 30 of 40 (#89, below). **Its limits are upstream's and open there, but for the first.** On 0.12.0 and 0.13.0 a true circle
+  centred on a grid point, or half a step from one, was refused up to 4 times in 10 and read
   as before, and for a centre anywhere 1 to 3 times in 100
-  ([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94)). A closed circle of 7 to
+  ([#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94), closed in 0.14.0: the
+  point for it below). A closed circle of 7 to
   14 chords stays unread
   ([#90](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/90)). A hexagon rounded to
-  within 0.13 of a grid step of a circle passes for one: the grid cannot tell them apart. (A
+  within 0.13 of a grid step of a circle passed for one on 0.12.0: the grid cannot tell them
+  apart (upstream's notes for 0.14.0 do not say whether it still does, and it was not tried
+  here). (A
   circle drawn as two half-circle strokes, which 0.12.0 did not join, is the next point.)
   The older search of
-  the test still reads some larger rounded shapes as circles, as before
-  ([#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89)), and the search over
-  open runs is unchanged (#74, above).
+  the test still reads some larger rounded shapes as circles
+  ([#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89); fewer from 0.14.0, the
+  point for it below), and the search over open runs is unchanged (#74, above).
 - **A circle drawn as two half-circle strokes of chords is one circle (OCCTSwiftPDF 0.13.0).**
   A driver's circle drawn as two strokes of line chords on a coarse grid, each a half of it,
   is one `.circle`, tagged `FITTED`, and one closed circular edge on the shapes path. Up to
@@ -374,6 +380,61 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   ([#97](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/97)). An arc or circle joined
   this way can in turn be what a short run of chords is joined to, which upstream did not
   see on its sheets.
+- **A whole turn of chords is a circle where its vertices are those of a circle a driver cut
+  (OCCTSwiftPDF 0.14.0).** The closed stroke of the 0.12.0 point above is asked one
+  question in place of the three statistics: whether some circle, stepped round by one angle
+  from some first angle, has a place within half a grid step, in x and in y, of each vertex
+  in turn. That is what a driver's rounding leaves of a circle it stepped round. It is a
+  bound and not a statistic, so it holds wherever the centre is on the grid, and upstream
+  tunes no threshold for it. Two things change in what is read.
+  **A true circle is no longer refused for where its centre falls.** The three statistics
+  take the errors of rounding as independent; round a circle centred on a grid point, or
+  half a step from one, they repeat with the grid's symmetry, and 0.12.0 and 0.13.0 refused
+  such a circle up to 4 times in 10
+  ([OCCTSwiftPDF#94](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/94), closed). It
+  was then two or three `.arc`s, arcs with polylines between them, or one polyline of its
+  chords; it is one `.circle`, tagged `FITTED`, and one closed circular edge on the shapes
+  path. So is a circle stepped by an angle that does not divide the turn, whose last chord
+  is shorter than the others.
+  **Fewer small ovals and rounded squares are read as circles.** A run of chords that
+  upstream's older search finds going all the way round is asked the same question where
+  its circle has 1.41 grid steps or more of circumference to a chord
+  ([OCCTSwiftPDF#89](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/89), open). A
+  closed oval, or a square or hexagon with rounded corners, that lies within the rounding
+  of a circle and that 0.13.0 read as one `.circle` is then its chords (a `.polyline`), or
+  the arcs the read finds of its pieces with polylines between them, and on the shapes path
+  straight edges and open arc edges. **Entity counts change on such a drawing, either
+  way**, with every later index and the `:FITTED` identities on those strokes, so an index
+  or an identity kept from a read on 0.13.0 does not name the same entity there. No option
+  is set or exposed for it here, and upstream adds none.
+  `DrawingLoaderPDFWholeTurnTests` holds three circles of 20 to 30 chords, two centred on a
+  grid point and one half a step from one, and an oval of 8 by 7.6 grid steps in 25 chords
+  at three placements, which is a polyline of its chords at two and a polyline, an arc of 78
+  degrees and a polyline at the third; these nine cases fail on 0.13.0, where the circles
+  are three arcs or a polyline and the oval is a `.circle`.
+  **Measured by OCCTSwiftPDF, not here.** On hand-built circles, refusals go from up to
+  39.75 per cent to 0 of 9,600. On hand-built strokes at 40 placements each, read as a
+  `CIRCLE`: an oval of 8 by 7.6 grid steps in 25 chords at 7 where it was at 33, an oval of
+  6 by 5.4 in 20 chords at 2 where it was at 17, and a rounded square of half-side 8 in 36
+  chords at 0 where it was at 6. Of the 326 sheets it compares with a DXF one entity
+  differs from 0.13.0: an `ARC` of 358.7 degrees, which the DXF does not have, is a `CIRCLE`
+  of all its 557 chords. Upstream found the cost of reading those sheets unchanged; it was
+  not timed here.
+  **Its limits are upstream's.** Under 1.41 grid steps of circumference to a chord the
+  question is not asked of a run of the search, because rounding can put two places of a
+  finer cut on one vertex, so a finely cut oval or rounded shape reads as on 0.13.0: the
+  oval of 8 by 7.6 in 36 chords is still a `CIRCLE` at 31 placements of 40, and #89 stays
+  open for that. In coarser chords the oval is still a `CIRCLE` where its rounded vertices
+  are those of a circle (the 7 placements of 40 above). The same suite pins both: the oval
+  in 25 chords at a fourth placement and in 36 chords there is one `.circle`, on 0.13.0 and
+  on 0.14.0 alike. Every figure for ovals and rounded squares is from hand-built strokes,
+  since upstream's paired drawings hold no such shape. What the question costs a real
+  circle that was not cut in equal steps is not known: under ten grid steps of radius, in
+  chords of 1.41 grid steps or more, such a circle stays the arcs of its pieces or its
+  chords. The cut in equal steps is read off three sheets of one writer. The circles the
+  tolerances find, of ten grid steps of radius and more, are not asked, and read large
+  ovals as circles
+  ([#102](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/102)).
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two
@@ -688,7 +749,7 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0 and 0.13.0 (the floor), and the
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0 and 0.14.0 (the floor), and the
 marking of dashed lines, circles, arcs and ellipses that is now on, are not in this table: what that pass
 adds to a read was not timed.**
 

@@ -87,7 +87,11 @@ extension DrawingLoader {
         // 0.10.1 the arcs of eight chords or more are found first, and a run of seven after.
         // From 0.12.0 a closed stroke of chords on a coarse grid is asked whole whether it is
         // one circle, before that search cuts it; there is no option for it. From 0.13.0 two
-        // strokes of chords that each draw half a circle are joined into one circle.
+        // strokes of chords that each draw half a circle are joined into one circle. From
+        // 0.14.0 a whole turn of chords is a circle where its vertices are those of a circle
+        // stepped round by one angle and rounded to the grid, wherever its centre falls on it;
+        // a run the search finds all the way round is asked that only where its circle has
+        // 1.41 grid steps or more of circumference to a chord.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {
