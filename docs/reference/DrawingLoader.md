@@ -255,7 +255,7 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   for each Bezier curve, except where a run of curves, or of short lines, is recognised as one
   curve. **A PDF has no circle, ellipse or spline**: a circle is drawn as four Bezier curves (or
   as chords), and `DrawingLoader` reads the page with OCCTSwiftPDF's `fittedDrawing()` and its
-  default fitting (0.17.0 or later), which puts in place of the run it fits to within its
+  default fitting (0.19.0 or later), which puts in place of the run it fits to within its
   tolerances a `.circle` or an `.arc`, an `.ellipse` for an ellipse or an elliptical arc, one
   `.spline` for a chain of smooth Bezier curves, and one `.spline` for a flattened curve that no
   conic fits. That entity's identity locator ends in `:FITTED`, so a caller can tell a curve the
@@ -385,13 +385,15 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   this way can in turn be what a short run of chords is joined to, which upstream did not
   see on its sheets.
 - **A whole turn of chords is a circle where its vertices are those of a circle a driver cut
-  (OCCTSwiftPDF 0.14.0).** The closed stroke of the 0.12.0 point above is asked one
+  (OCCTSwiftPDF 0.14.0), and from 0.18.0 only in chords of 3 grid steps or under.** A turn
+  in longer chords passes the question below and is a polygon all the same, a `.polyline`
+  (the item of 0.18.0 further down). The closed stroke of the 0.12.0 point above is asked one
   question in place of the three statistics: whether some circle, stepped round by one angle
   from some first angle, has a place within half a grid step, in x and in y, of each vertex
   in turn. That is what a driver's rounding leaves of a circle it stepped round. It is a
   bound and not a statistic, so it holds wherever the centre is on the grid, and upstream
   tunes no threshold for it. Two things change in what is read.
-  **A true circle cut in equal steps is no longer refused for where its centre falls.** The three statistics
+  **A true circle cut in equal steps is no longer refused for where its centre falls** (from 0.18.0 one in chords of over 3 grid steps is refused for their length). The three statistics
   take the errors of rounding as independent; round a circle centred on a grid point, or
   half a step from one, they repeat with the grid's symmetry, and 0.12.0 and 0.13.0 refused
   such a circle up to 4 times in 10
@@ -493,8 +495,9 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   a rounded square of 2.5 to 4 grid steps of half-side, and hand-built at 40 placements each, an octagon of 2.6 grid
   steps of radius at 40 of 40 and an oval of 4.5 by 4.0 grid steps at 22 of 40, the largest
   such shape being 13.5 grid steps across (1.14 mm at 300 dpi). A regular polygon of 15
-  sides or more on a coarse grid is read as a `.circle` with the mark or without it, as on
-  0.14.0 ([#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)). No test here holds either, since a later upstream release may
+  sides or more on a coarse grid is read as a `.circle` with the mark or without it where
+  its sides are 3 grid steps or under; in longer sides it was one up to 0.17.1 and is a
+  `.polyline` from 0.18.0 ([#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108), below). No test here holds either, since a later upstream release may
   change it. Still unread: circles of 3 to 6 chords on the coarse grid
   ([#107](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/107)) and closed strokes of
   six chords on finer grids
@@ -574,6 +577,81 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   radius read of that symbol is 9.6 per cent under the reference's, as the arcs before it
   were ([#118](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/118), open). No test here
   holds any of these, since a later upstream release may change it.
+- **A circle whose start a printer driver rounded to the page's grid is a circle, not an arc
+  just short of the turn (OCCTSwiftPDF 0.19.0).** Acrobat PDFWriter 3.0J writes the `m` of
+  a stroke as a whole number of device units (0.24 point at 300 to the inch, 0.12 at 600)
+  and draws a circle as four Bezier curves that end on a half unit, so the stroke ends half
+  a unit from where it starts, 0.042 or 0.021 mm. Up to 0.18.1 the closing test (359
+  degrees, and ends within 0.02 mm) read that as an `ARC` of 341 to 359.7 degrees
+  ([#138](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/138)): through `DrawingLoader` an `.arc`, and on the shapes path an open circular
+  edge with that gap where the drawing has a closed circle. From 0.19.0 a fitted arc is one
+  `.circle`, tagged `FITTED`, and one closed circular edge, where the page shows a device
+  grid (the start of every stroked subpath and the end of every `l` is a whole number of
+  one step, with at least 32 such positions), the arc is the whole of its subpath and
+  every segment of it is a curve, its ends are within 0.51 of a step of each other as a
+  distance, and the sweep it lacks is no more than 1.1 times what that gap subtends on its
+  circle, nor than 20 degrees. A page that shows no grid reads as before, and so does a
+  ring open by a grid step or more.
+  **The kind changes, and the edge is closed.** The circle is at the arc's index, with the
+  arc's `:FITTED` identity, centre and radius; no entity is added or removed, and the
+  counts of `.arc` and `.circle` move by as many. On the shapes path the edge at that index
+  is a whole turn and closed, where its ends were half a device unit apart.
+  **There is no option for it here.** The rule is OCCTSwiftPDF's
+  `PDF.ArcFitting.gridGapCircles`, on by default, and `DrawingLoader` takes the default, as
+  it does for every rule that reads a circle. A caller that needs the read of 0.18.1 reads
+  the page with OCCTSwiftPDF itself:
+  `page.fittedDrawing(PDF.ArcFitting(gridGapCircles: false))`, which turns this rule off
+  and nothing else.
+  `DrawingLoaderPDFGridGapCircleTests` holds upstream's two strokes of the driver, a circle
+  in a box of 13 units of 0.24 point and one in a box of 9 units of 0.12 point, each on a
+  page of twenty lines on that grid, read with `recoversPDFDashedLines` on and off: each is
+  one `.circle` whose centre and radius are within 0.002 mm of the middle and the half width of the stroke's box, and one closed
+  circular edge, with an edge for each line and no other (on 0.17.0 an `.arc` of 355.6 and
+  of 353.6 degrees and an open edge whose ends are 0.0424 and 0.0212 mm apart, where those
+  eight cases fail). A ring open by one whole unit, and by two, is an `.arc` and an open
+  edge, on 0.17.0 too. No test reads a page that shows no grid, or names the option: what
+  such a page reads as is upstream's ([#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)).
+  **Measured by OCCTSwiftPDF, not here.** On the 326 drawings it compares with a DXF,
+  18,394 arcs on 82 sheets become circles and nothing else changes; of the 17,575 that are
+  matched with the reference, 17,573 are on a reference `CIRCLE`. Hand-built at 40
+  placements, rings open by 1 to 5 grid steps stay arcs at every radius. It was not timed
+  here.
+  **Its limits are upstream's.** The evidence is one driver and one family of sheets. A
+  real ring open by half a grid step or less, and by 20 degrees or less, on a page with a
+  grid cannot be told from the driver's circle and reads as a `.circle`; upstream found
+  none on its paired drawings. One stray pen position off the grid turns the rule off for
+  that page, or leaves a finer grid, and the page then reads as on 0.18.1. The drawn radius
+  on these sheets is 0.5 to 1.5 device units under the reference's, because the driver
+  dropped the fraction: the file holds the smaller circle, and the circle read is the
+  file's ([#140](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/140)). The rule does not read a circle of one device unit ([#139](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/139)), a
+  possible whole circle on a page with no grid ([#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)), or a circle drawn with something
+  else in its subpath. No test here holds any of these, since a later upstream release may
+  change it.
+- **A whole turn of chords longer than a driver cuts is a polygon (OCCTSwiftPDF 0.18.0).**
+  A driver cuts a circle of any size into chords of about two grid steps, and the sides of
+  a polygon grow with its size. From 0.18.0 a whole turn of chords on a coarse grid whose
+  chord, on its fitted circle, is over `gridMaximumChord` grid steps (3) is no circle
+  ([#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)): a closed stroke is one `.polyline` with no `FITTED` tag, and a straight edge
+  for each side on the shapes path, where up to 0.17.1 it was one `.circle` and one closed
+  circular edge. The kind, the identity and the number of edges change on a drawing with
+  such a stroke. A circle in chords of about two steps reads as before
+  (`DrawingLoaderPDFClosedChordCircleTests`: thirty chords of 1.97 steps, one circle and
+  one closed circular edge). `DrawingLoader` has no option for it;
+  `page.fittedDrawing(PDF.ArcFitting(gridMaximumChord: .infinity))` reads such a turn as a
+  circle again, polygons included. `DrawingLoaderPDFGridGapCircleTests` holds a closed
+  stroke of twenty chords of five steps of a grid of 0.24 point, with
+  `recoversPDFDashedLines` on and off: one `.polyline` and twenty straight edges (a
+  `.circle` of 1.350 mm on 0.17.0, where the two cases fail).
+  **Its limits are upstream's**, and no test here holds them. A polygon whose sides are 3
+  grid steps or under is still a `.circle`: its vertices are those of a circle the driver
+  cut (16 sides up to 7.7 grid steps of circumradius, 20 up to 9.6, 24 up to 11.5, 32 up to
+  15.3). A true circle that a writer cut into equal chords of over 3 grid steps is now a
+  `.polyline`, since nothing in the stroke tells it from its polygon; upstream found none
+  on its paired drawings, which read exactly as on 0.17.1, and no real drawing there has a
+  polygon of 15 sides or more, so the refusal is shown on hand-built strokes only (1,400
+  of 1,400 on a grid of 0.0847 mm and 2,320 of 2,320 on one of 0.0423 mm). On finer grids
+  and at full precision a polygon of 16 sides or more is still a circle by the tolerances
+  ([#130](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/130), [#131](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/131)).
 - **Lines that meet a curve at a point written twice have that vertex once (OCCTSwiftPDF
   0.10.0).** A `lineto` to where the pen already is, between a curve or a recovered entity and
   the run of lines beside it, is no vertex of their `.polyline`, and a run left with two
@@ -888,7 +966,7 @@ can be caught by name. `ShapeLoader` does not read PDF.
 Timed in a release build ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138)). The
 recovery of circles, arcs, ellipses and splines is most of a PDF read, and it costs more since
 OCCTSwiftPDF 0.4.0 typed ellipses and splines: over 590 real PDFs a read uses 2.4 times the
-processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0 and 0.17.0 (the floor), and the
+processor time it used on 0.3.0, and 0.5.0 is the same as 0.4.0. **0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.17.0 and 0.19.0 (the floor), and the
 marking of dashed lines, circles, arcs and ellipses that is now on, are not in this table: what that pass
 adds to a read was not timed.**
 

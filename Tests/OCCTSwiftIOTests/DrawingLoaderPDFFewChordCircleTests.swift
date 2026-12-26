@@ -19,8 +19,9 @@ import Testing
 /// whose first vertex is written once stays its chords, which is what another driver's
 /// circle may be; a polygon, an oval or a rounded square inside that band of chords that
 /// carries the mark can be read as a `CIRCLE`; and a regular polygon of 15 sides or more on
-/// a coarse grid is one with or without it (OCCTSwiftPDF#108). The documents state all
-/// three.
+/// a coarse grid is one with or without it where its sides are 3 grid steps or under (in
+/// longer sides it is a `POLYLINE` from 0.18.0, OCCTSwiftPDF#108, which
+/// `DrawingLoaderPDFGridGapCircleTests` holds). The documents state all three.
 ///
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes follow
 /// OCCTSwiftPDF's own tests (LGPL-2.1, as this package is): `seven`, `ten` and `fourteen` are
