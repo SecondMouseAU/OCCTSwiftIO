@@ -305,8 +305,13 @@ interpolation, as before); square-root knots; the spacing of uniform knots over 
 points or more; the end condition beside a single tangent; and a fit tolerance above zero,
 where AutoCAD's curve passes near the fit points and this one passes through them.
 
-**From a DWG.** SwiftDWG 0.3.0 writes neither the tangents nor the knot bits of a fit-point
-spline, so a DWG's spline is built as before on it. Both are written from SwiftDWG 0.4.0.
+**From a DWG.** SwiftDWG 0.4.0, the floor, writes the tangents and the knot bits of a spline the
+DWG keeps as fit points (a file older than R2013, which stores no parameterisation, as chord
+length), so a DWG's spline is built by the same rules. Read from `sample_AC1027.dwg` and from
+`sample_AC1032.dwg` through `ShapeLoader`, handle 434 is 1.1e-13 from the curve of AutoCAD's DXF
+of the same drawing (`DWGFitSplineTests`, which needs `DWG_CORPUS`; the drawings are about 1 MB
+each and not in this repository). SwiftDWG 0.3.0 wrote neither, so on it a DWG's spline was built
+as before.
 
 ### Faces bounded by an ellipse or a spline
 

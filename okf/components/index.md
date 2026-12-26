@@ -48,7 +48,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     to one, #111; named as a JWW's are but not chosen by SwiftJWW's rules), and the scale they
     imply, with how many values support it and how many do not, is offered in `inferredScales`
     and `inferredScale` and not applied (#72); a JWW ignores it.
-    Needs SwiftDXF 0.8.0 or later, SwiftJWW 2.3.0 or later and SwiftDWG 0.3.0 or later, with no
+    Needs SwiftDXF 0.8.0 or later, SwiftJWW 2.3.0 or later and SwiftDWG 0.4.0 or later, with no
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.

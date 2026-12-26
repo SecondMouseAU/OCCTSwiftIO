@@ -6,8 +6,8 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 ## Unreleased
 
-One new warning kind, `DrawingWarning.Kind.tangentsNotUsed`, and the SwiftDXF floor moves to
-0.8.0. The edge of an open fit-point spline that stores an end tangent changes; no other edge
+One new warning kind, `DrawingWarning.Kind.tangentsNotUsed`, and the floors move to SwiftDXF
+0.8.0 and SwiftDWG 0.4.0. The edge of an open fit-point spline that stores an end tangent changes; no other edge
 does.
 
 **A fit-point spline is built with the end tangents the file stores
@@ -56,8 +56,18 @@ AutoCAD writes for it in control points, where the rule is known.
   zero tangents. What AutoCAD does at the ends of such a spline is not known, and it is still
   OCCT's interpolation. The cases left are in
   [#166](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/166).
-- **A DWG needs SwiftDWG 0.4.0**, which writes the tangents and the knot bits. On 0.3.0, this
-  package's floor, a DWG's fit-point spline arrives with neither and is built as before.
+- **From a DWG: SwiftDWG 0.4.0, the new floor.** It writes, for a spline the DWG keeps as fit
+  points, group 70 with 1024 and the knot bit (a file older than R2013 as chord length, 1064),
+  the tangents where they are not zero, and the fit tolerance (group 44, which SwiftDXF does not
+  read). So a DWG's fit-point spline with a tangent changes as a DXF's does. Handle 434 read
+  from `sample_AC1027.dwg` and from `sample_AC1032.dwg` through `ShapeLoader` is 1.1e-13 from
+  the curve of AutoCAD's DXF of the same drawing (`DWGFitSplineTests`, skipped unless
+  `DWG_CORPUS` names ACadSharp's samples). 0.4.0 also names an anonymous block a file calls only
+  `*D` as `*D1`, `*D2`, and writes DIMSTYLE group 45 when it is not 0.
+- **The DWG fixtures of this repository read the same on 0.4.0 as on 0.3.0**: the five DWGs
+  under `Tests/OCCTSwiftIOTests/Fixtures/DWG` have the same entities, block names, dimension
+  styles, warnings and edges on both. None holds a fit-point spline or a block named `*D`. No
+  test changed for it.
 - **SwiftDXF 0.8.0** also adds `DimensionStyle.Variables.rounding`, `Drawing.lineTypeScale` and
   `entityLineTypeScales`, which this package does not use. No test changed for it.
 
