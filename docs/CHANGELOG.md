@@ -4,6 +4,130 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
+moves to 0.20.0, which changes what a PDF reads as in one case, with
+`Options.recoversPDFDashedLines` on or off. A printer driver's circle in a box of one device
+unit is one `.circle` of half a unit in radius and one closed circular edge, where it was an
+`.arc` and a `.spline`, or one `.spline`, and open edges.
+
+**The driver's smallest circle is a circle, not an arc and a spline.** Acrobat PDFWriter 3.0J
+lays a page out in whole device units (0.24 point at 300 to the inch, 0.12 at 600) and draws
+its smallest circle in a box of one unit: four Bezier curves round a centre on a half unit,
+at a radius of half a unit, 0.0423 or 0.0212 mm. It writes the `m` of the stroke as a whole
+number of units, which on this circle is a whole radius off it: the stroke starts at the
+corner of the box. Up to OCCTSwiftPDF 0.19.0 the stroke as written was no circle within the
+tolerances ([OCCTSwiftPDF#139](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/139), closed): at 300 to the inch an `ARC` of two of the four curves and a `SPLINE` of the
+other two, and at 600 one `SPLINE`. From 0.20.0, on a page that shows a device grid, a
+stroked subpath of four curves and nothing else whose start is no more than 0.51 of a step
+from where its last curve ends is read from where it ends, and is one `CIRCLE` where the
+four curves then go once round and close and the circle's box is a whole number of steps
+across. The rule runs under upstream's `PDF.ArcFitting.gridGapCircles`, **on by default**,
+and `DrawingLoader` takes the default. v2.21.0 requires OCCTSwiftPDF `from: "0.19.0"`, so a
+fresh resolve of v2.21.0 already takes 0.20.0 and reads as below. This raises the floor and
+says what is read.
+
+- **What a caller on v2.21.0 sees differently.** With v2.21.0 resolved to 0.20.0 (a fresh
+  resolve): nothing. With v2.21.0 resolved to OCCTSwiftPDF 0.19.0 (a kept
+  `Package.resolved`), on a page that shows its grid:
+  - **At 300 to the inch, two entities become one.** Measured here on 0.19.0 on upstream's
+    stroke: an `.arc` of 107.8 degrees at a radius of 0.0557 mm, about a centre 0.015 mm
+    from the circle's, and a `.spline`, and on the shapes path an open circular edge and an
+    open B-spline edge, whose ends are 0.090 and 0.085 mm apart. On 0.20.0: one `.circle`
+    of 0.0423 mm about the middle of the box, tagged `FITTED`, and one closed circular
+    edge.
+  - **At 600 to the inch, a spline becomes a circle.** On 0.19.0 the stroke was one
+    `.spline` and one open B-spline edge of 0.124 mm whose ends are 0.0212 mm apart. On
+    0.20.0: one `.circle` of 0.0212 mm and one closed circular edge of 0.133 mm.
+  - **The counts and the indices move at 300 to the inch.** Each such stroke is one entity
+    and one edge fewer, so `entities.count` falls, the counts of `.arc` and `.spline` fall
+    and that of `.circle` rises by as many, and every later entity and edge is at a lower
+    index. The circle has the identity the arc had (`p1:op<n>:0:FITTED`) and the spline's
+    (`...:1:FITTED`) is gone; where the same painted path has more subpaths after the
+    stroke, their piece numbers are one lower (upstream's account, not measured here). At
+    600 to the inch the entity keeps its index and identity, and its kind changes.
+  - **A `.circle` can now be smaller than OCCTSwiftPDF's `minimumRadius`.** The default
+    of that option is 0.05 mm and `DrawingLoader` does not set it; until 0.20.0 no fitted
+    circle or arc of a PDF read here was under it. These are 0.0423 and 0.0212 mm, because
+    for this one rule the least radius is half a step of the page's grid while
+    `minimumRadius` is at its default. A caller that took 0.05 mm as the least radius of a
+    `FITTED` circle must allow for these on a page with a grid.
+  - **There is no new option here.** A caller that needs the read of 0.19.0 reads the page
+    with OCCTSwiftPDF itself, which `import OCCTSwiftIO` brings into scope:
+    `page.fittedDrawing(PDF.ArcFitting(gridGapCircles: false))` turns this rule off, and
+    the rule of 0.19.0 with it (v2.21.0), so the driver's larger circles are arcs just
+    short of the turn again. Upstream says a `minimumRadius` raised over its default is
+    asked of these circles as of any other fit and leaves the stroke as 0.19.0 read it;
+    that was not run here.
+- **OCCT builds a closed, valid edge of a circle of 0.0212 mm, and nothing here drops,
+  merges, fits or warns of it.** This was the open question of the change, and it was
+  measured here on five such circles on each of two pages.
+  - `DXFLoader.shapes(of:)` asks one thing of a `CIRCLE`: a radius over zero. It has no
+    least radius or least length, the equal-points test is for lines and the 1e-7 and 1e-6
+    limits in `DXFLoader+Curves.swift` are for ellipses and splines, and the fit
+    tolerance (a ten-thousandth of the drawing's diagonal) is asked only where an ellipse
+    or a spline falls back to a fit. So the circle goes to `Shape.edgeFromCircle` as read.
+  - Each edge is a circle, closed, with one vertex and parameters from 0 to 2 pi; OCCT's
+    checker calls the edge and the compound valid; its length is 0.13299 mm at 600 to the
+    inch and 0.26598 mm at 300; and the radius by its curvature is 0.021166 and 0.042332
+    mm, 0.0000007 and 0.0000014 mm under half a unit, about the centre the page has to
+    under 0.00001 mm. The circumference is over a million times OCCT's
+    `Precision::Confusion` (1e-7).
+  - No `.degenerate`, `.notBuilt` or `.fitted` warning is raised, and
+    `ShapeLoadResult.edgeSources` gives each edge its own entity.
+  - Two circles three units apart, with two units between them, 0.085 or 0.169 mm,
+    are two edges.
+  - Not held by a test, measured once: `DXFLoader.contourFaces(of:)` at SwiftDXF's default
+    tolerances (0.01 mm to join and to fit) builds a valid face of each circle, of 0.00141
+    and 0.00563 square millimetres, where on 0.19.0 each stroke was an open chain.
+- **Measured by OCCTSwiftPDF, not here** (its 0.20.0 release notes and README). On the 326
+  of upstream's paired drawings, 6,204 strokes on 41 of them become circles, all from the
+  one driver: 1,907 at 300 to the inch and 4,297 at 600. 6,128 of them are on a `CIRCLE` of
+  the paired drawing, and the other 76 are on the one drawing whose pair covers a third of
+  it. The fitted circles go from 74,601 to 80,805 and the arcs from 187,052 to 185,145; no
+  fit is gone and no other fit changes. Small ovals, squares with rounded sides or
+  corners, hexagons, obrounds and C shapes hand-built at 40 placements read as on 0.19.0.
+  Nothing was timed here.
+- **Its limits are upstream's, and no test here holds one.**
+  - **One driver and one family of sheets.**
+  - A real stroke of four quarter curves round a circle of whole grid steps whose `m`
+    stands up to half a step off its end is read as that circle.
+  - Left as 0.19.0 read it: a circle of one unit with anything else in its subpath, or in
+    more or fewer than four curves; four curves in a box of no whole number of steps; a
+    stroke of which an arc is joined with a neighbour's; and every stroke on a page that
+    shows no grid ([OCCTSwiftPDF#144](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/144)).
+  - The radius is the file's, half a unit, where the paired drawing has one to two units:
+    the driver dropped the fraction ([OCCTSwiftPDF#140](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/140)).
+- **Floor: OCCTSwiftPDF 0.20.0** (was 0.19.0). 0.20.0 adds no name the library calls, so
+  `Sources` compiles on 0.19.0; the floor is raised so that the documents and the tests
+  describe one read. No test names an option of upstream's, so the tests compile on
+  0.19.0.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFGridStartCircleTests`,
+  three tests (9 cases). The two strokes follow OCCTSwiftPDF's own `GridStartCircleTests`,
+  and the lines that show a page's grid are `DrawingLoaderPDFGridGapCircleTests`'s.
+  - Two pages, one of twenty lines on a grid of 0.24 point and one on a grid of 0.12
+    point, each with upstream's stroke of that grid and four copies of it moved by whole
+    units, one of them three units from the first. Read with
+    `Options.recoversPDFDashedLines` on and off, each stroke is one `.circle`, tagged
+    `FITTED`, whose radius is within 0.0001 mm of half a unit and whose centre is within
+    0.0001 mm of the middle of its box, and the page has the lines and five circles and no
+    other entity. These four cases fail on 0.19.0.
+  - On the shapes path each page is one valid compound of an edge for each entity, with no
+    warning of the shapes path, and each stroke's edge is a circle, closed, valid, with
+    one vertex, a whole turn of parameters, the length of the circle of half a unit, and
+    that radius and the page's centre by its curvature at three parameters. These four
+    cases fail on 0.19.0.
+  - A control asserts that each stroke is one `m` on the grid at the corner of the box and
+    four curves that each end on the circle of half a unit, the last a whole radius below
+    the start. It passes on 0.19.0.
+  - With OCCTSwiftPDF pinned to 0.19.0 eight of the 9 cases fail: at 300 to the inch the
+    five strokes read as ten entities and ten open edges, and at 600 as five splines and
+    five open B-spline edges.
+  - No test reads a page that shows no grid, a stroke the rule refuses or a read with an
+    option of upstream's off, and none holds a limit of upstream's.
+- **No existing expectation moved.** The suites pass on 0.20.0 with no test changed.
+
 ## v2.21.0 (2026-12-27)
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor

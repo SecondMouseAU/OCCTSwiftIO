@@ -103,6 +103,10 @@ extension DrawingLoader {
         // default). From 0.19.0 a whole circle of curves whose start a driver rounded to the
         // page's grid, so that the stroke ends half a device unit from it, is a circle and
         // not an arc just short of the turn (`gridGapCircles`, on by default and left so).
+        // From 0.20.0 the same driver's circle in a box of one device unit, whose start is a
+        // whole radius off the circle, is a circle of half a unit (0.042 or 0.021 mm, under
+        // `minimumRadius`, which that rule sets aside at its default) and not an arc and a
+        // spline, or one spline, under the same option.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {

@@ -137,7 +137,7 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.19.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.20.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. A point a path repeats (a line to where the pen already is, in a path that
@@ -230,6 +230,22 @@ stray position off the grid turns the rule off for the page; and the radius draw
 sheets is 0.5 to 1.5 device units under the reference's, because the driver dropped the
 fraction, so the file holds the smaller circle
 ([OCCTSwiftPDF#140](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/140)).
+The same driver's smallest circle, in a box of one device unit, is one `.circle` of half a
+unit in radius, 0.042 mm (300 to the inch) or 0.021 mm (600), and one closed circular edge
+(OCCTSwiftPDF 0.20.0, [OCCTSwiftPDF#139](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/139)). The start of
+its stroke, rounded to a whole unit, is a whole radius off the circle, and until 0.20.0 the
+stroke was an `.arc` and a `.spline` at 300 to the inch, or one `.spline` at 600, and open
+edges. On a page that shows a device grid a stroked subpath of four curves and nothing else
+whose start is within 0.51 of a step of its end is read from where it ends. At 300 to the
+inch two entities become one, so the counts fall and later indices move down. **The radius
+is under OCCTSwiftPDF's `minimumRadius` of 0.05 mm**, which that rule sets aside at its
+default: a `FITTED` circle on such a page can be that small. OCCT builds a closed, valid
+edge of it, and the shapes path has no least radius: nothing is dropped, fitted or warned
+of. It runs under the same `gridGapCircles`. Upstream's figures: 6,204 strokes on 41 of its
+326 paired drawings become circles, 6,128 of them on a circle of the paired drawing; one
+driver and one family of sheets; and a stroke with anything else in its subpath, in more or
+fewer than four curves, in a box of no whole number of steps, or on a page that shows no
+grid is left as it was.
 A whole turn of chords on a coarse grid in chords of over 3 grid steps is a polygon and stays
 its chords, a `.polyline` and straight edges, where until OCCTSwiftPDF 0.18.0 it was a
 `.circle` ([OCCTSwiftPDF#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)): a driver cuts a circle of any size into chords of about two steps, and
