@@ -52,7 +52,7 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     minor cap on purpose (v2.5.0; each stays below its next major): a SwiftDXF or SwiftDWG minor
     that adds an enum case stops this package compiling on a fresh resolve until the case is
     placed, because the switches have no default.
-    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.20.0 or
+    A PDF (#83) is read by [OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (0.22.0 or
     later), one page at a time (`Options.pdfPage`, else the first page that is not empty; `source.page`
     and `source.pageCount`), in millimetres on the sheet and not at full size (a `scaleNotStated`
     warning, and `recoversDimensions` does nothing to it). A scanned page throws
@@ -131,7 +131,14 @@ Public products/targets from `Package.swift` (there are two), plus the key API s
     closed circular edge, where it was an `.arc` and a `.spline`, or one `.spline`, and
     open edges (0.20.0, OCCTSwiftPDF#139, under the same option): at 300 to the inch two
     entities become one, so counts and later indices move. The shapes path has no least
-    radius, and OCCT builds a closed, valid edge of it. A whole turn of chords on a
+    radius, and OCCT builds a closed, valid edge of it. A circle drawn as two half
+    strokes that meet exactly, one with a `c` piece of one grid step at each end, is one
+    `.circle` and one closed circular edge on such a page, where it was a `.spline` of
+    0.021 mm and an `.arc` a step short of the turn, and two open edges (0.22.0,
+    OCCTSwiftPDF#148, upstream's `bridgedCircles`, on by default; no option here): two
+    entities become one, so counts, later indices and piece numbers move. From 0.22.0 the
+    grid of a page whose y the file's three decimals split into two remainders a
+    thousandth apart is found too (OCCTSwiftPDF#147, no option). A whole turn of chords on a
     coarse grid in chords of over 3 grid steps is a polygon, a `.polyline` and straight edges,
     where it was a `.circle` (0.18.0, OCCTSwiftPDF#108); a polygon in sides of 3 steps or
     under is still a `.circle`, and a true circle cut into longer chords is now a
