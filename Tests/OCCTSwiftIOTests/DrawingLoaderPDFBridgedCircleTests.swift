@@ -30,7 +30,7 @@ import Testing
 /// Each page is `PDFFixture`'s and carries no third party drawing. The strokes of the rings
 /// and of the lines that show each page's grid follow OCCTSwiftPDF's own `BridgedCircleTests`
 /// and `PageGridOffsetTests` (LGPL-2.1, as this package is); one ring is moved down by
-/// 10,000 steps, and four lines above the top of the fixture's page are left out.
+/// 10,000 steps, and two lines that run above the top of the fixture's page are left out.
 @Suite("Drawing loader: PDF circles drawn as two half strokes that meet")
 struct DrawingLoaderPDFBridgedCircleTests {
     typealias Entities = DrawingLoaderPDFEntityTests

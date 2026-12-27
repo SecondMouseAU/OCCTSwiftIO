@@ -7,8 +7,9 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 ## Unreleased
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
-moves to 0.22.0, which changes what a PDF reads as in one case, with
-`Options.recoversPDFDashedLines` on or off. A circle that the file draws as two half strokes
+moves to 0.22.0, which changes what a PDF reads as in one case on the pages upstream measured,
+with `Options.recoversPDFDashedLines` on or off (on a page it did not measure the grid 0.22.0
+finds can change one more; the grid item below). A circle that the file draws as two half strokes
 that meet exactly is one `.circle` and one closed circular edge, where it was a `.spline`
 of 0.021 mm and an `.arc` a grid step short of the turn, and two open edges.
 
@@ -52,7 +53,8 @@ read.
     same painted path are numbered one lower for each ring before them: on the page with
     two rings in one pair of paths the second arc was `:3:FITTED` and its circle is
     `:1:FITTED`.
-  - **There is no new option here.** A caller that needs the read of 0.20.0 reads the page
+  - **There is no new option here.** A caller that needs the read of 0.20.0 of these rings
+    (the grid item below is behind no option, and this does not undo it) reads the page
     with OCCTSwiftPDF itself, which `import OCCTSwiftIO` brings into scope:
     `bridgedCircles = false` on a `PDF.ArcFitting` given to `page.fittedDrawing(_:)` turns
     the rule off and nothing else (upstream's account; not run here).
@@ -74,8 +76,8 @@ read.
     along y it is a `.circle` on both. No writer upstream measured draws that stroke on
     that grid. `PDF.ArcFitting(gridGapCircles: false)`, through OCCTSwiftPDF, gives the
     older read of such strokes.
-- **Measured by OCCTSwiftPDF, not here** (its 0.22.0 release notes and README). On the 326
-  of upstream's paired drawings 19 fits on 7 of Distiller's sheets change, of 0.55 to 1.33
+- **Measured by OCCTSwiftPDF, not here** (its 0.22.0 release notes and README). On
+  upstream's 326 paired drawings 19 fits on 7 of Distiller's sheets change, of 0.55 to 1.33
   mm in radius: the fitted circles go from 80,805 to 80,824 and the arcs from 185,145 to
   185,126. Each of the 19 was read by coordinates against the paired drawing, which has
   two arcs of 180 degrees about one centre there, a whole circle in two halves, with a
@@ -85,10 +87,12 @@ read.
   - **One family of sheets, and in effect one writer.**
   - A real flat of one grid step (0.021, 0.042 or 0.085 mm on grids of 0.06, 0.12 and 0.24
     point) drawn as a `c` curve between the arc's two ends is read as part of the circle.
-  - Left as 0.20.0 read it: a ring whose piece is two steps or more, bends off the line
+  - Not taken by this rule: a ring whose piece is two steps or more, bends off the line
     of its ends or is a straight segment; a notch or a spur of several pieces between the
-    ends; a ring that is open in the file; one so small that a step is over 20 degrees of
-    it; and every ring on a page that shows no grid.
+    ends; a ring whose strokes do not meet in the file; one so small that a step is over 20
+    degrees of it; and every ring on a page that shows no grid. Upstream reports each read
+    as on 0.20.0 on every page it measured. On a page that gains a grid, a stroke that the
+    two older grid rules take is read by them all the same (the grid item above).
   - Known upstream and not changed by 0.22.0: a short flat drawn with a line inside a
     stroke of curves is taken into a `CIRCLE` by arc recovery itself ([OCCTSwiftPDF#153](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/153)).
 - **Floor: OCCTSwiftPDF 0.22.0** (was 0.20.0). 0.22.0 adds no name the library calls, so

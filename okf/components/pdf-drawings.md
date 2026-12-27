@@ -326,7 +326,8 @@ one lower for each ring, the circle has the piece number the spline had
 (`p1:op<n>:0:FITTED`, where the arc was `:1:FITTED`), and later pieces of the same painted
 path are numbered one lower. The rule is upstream's `PDF.ArcFitting.bridgedCircles`, on by
 default and not set here; `bridgedCircles = false`, through OCCTSwiftPDF, gives the read of
-0.20.0 (upstream's account, not run here). **From 0.22.0 the grid of a Distiller page is
+0.20.0 of these rings on every page upstream measured (its account, not run here), and does
+not undo the grid that follows. **From 0.22.0 the grid of a Distiller page is
 found, behind no option**
 ([#147](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/147)): its grid is half a
 thousandth of a point off along y, so a file of three decimals has two remainders of the
@@ -349,8 +350,10 @@ changes); nothing was measured here but the cases of the tests and the one strok
 Its limits: one family of sheets and in effect one writer; a real flat of one grid step
 drawn as a `c` curve between the arc's ends is read as part of the circle; a ring whose
 piece is two steps or more, bends off the line of its ends or is a straight segment, a
-notch or a spur of several pieces, a ring open in the file, one so small that a step is
-over 20 degrees of it, and every ring on a page that shows no grid are left as they were;
+notch or a spur of several pieces, a ring whose strokes do not meet in the file, one so
+small that a step is over 20 degrees of it, and every ring on a page that shows no grid are
+not taken by this rule (read as on 0.20.0 on every page upstream measured; on a page that
+gains a grid the two older grid rules still read what they take, as above);
 and a short flat drawn with a line inside a stroke of curves is taken into a circle by arc
 recovery itself, as before
 ([#153](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/153)). **A whole turn of

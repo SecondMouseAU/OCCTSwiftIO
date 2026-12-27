@@ -703,7 +703,8 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   **There is no option for it here.** The rule is upstream's
   `PDF.ArcFitting.bridgedCircles`, on by default; `bridgedCircles = false` on the
   `PDF.ArcFitting` given to `page.fittedDrawing(_:)`, through OCCTSwiftPDF, turns it off
-  and nothing else (upstream's account, not run here).
+  and nothing else, which gives the read of 0.20.0 of these rings on every page upstream
+  measured (its account, not run here). It does not undo the grid of the next item.
   `DrawingLoaderPDFBridgedCircleTests` holds four of upstream's rings on four pages of
   lines on a grid of 0.06 point, read with `recoversPDFDashedLines` on and off: each is
   one `.circle` with its radius and its centre within 0.01 mm of the half width and the
@@ -717,9 +718,12 @@ size**: a part drawn at 1:50 comes in at one fiftieth. No scale is read from a P
   **Its limits are upstream's.** The evidence is one family of sheets and in effect one
   writer. A real flat of one grid step (0.021, 0.042 or 0.085 mm) drawn as a `c` curve
   between the arc's two ends is read as part of the circle. A ring whose piece is two
-  steps or more, bends off the line of its ends or is a straight segment is left as it
-  was, as are a notch or a spur of several pieces, a ring open in the file, one so small
-  that a step is over 20 degrees of it, and every ring on a page that shows no grid. A
+  steps or more, bends off the line of its ends or is a straight segment is not taken by
+  this rule, nor are a notch or a spur of several pieces, a ring whose strokes do not meet
+  in the file, one so small that a step is over 20 degrees of it, and every ring on a page
+  that shows no grid: upstream reports each read as on 0.20.0 on every page it measured,
+  and on a page that gains a grid the two older grid rules still read what they take (the
+  next item). A
   short flat drawn with a line inside a stroke of curves is taken into a circle by arc
   recovery itself, as before ([#153](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/153)). No test here holds any of these, since a later upstream release may change it.
 - **The device grid of a Distiller page is found (OCCTSwiftPDF 0.22.0, no option).** The

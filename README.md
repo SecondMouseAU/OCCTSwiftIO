@@ -261,8 +261,8 @@ a page it did not measure the two grid rules above can now read a `.circle` wher
 read an `.arc` or a spline. Upstream's figures: 19 fits on 7 of its 326 paired drawings
 become circles, each on a circle the paired drawing has in two halves; one family of
 sheets; a real flat of one grid step drawn as a curve between the arc's ends is read as
-part of the circle; and a ring with a longer, bent or straight piece, a notch, an opening
-in the file, or on a page that shows no grid is left as it was.
+part of the circle; and a ring with a longer, bent or straight piece, a notch, strokes that
+do not meet in the file, or on a page that shows no grid is not taken by this rule.
 A whole turn of chords on a coarse grid in chords of over 3 grid steps is a polygon and stays
 its chords, a `.polyline` and straight edges, where until OCCTSwiftPDF 0.18.0 it was a
 `.circle` ([OCCTSwiftPDF#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)): a driver cuts a circle of any size into chords of about two steps, and
