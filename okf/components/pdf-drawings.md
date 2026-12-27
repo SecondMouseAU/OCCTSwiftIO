@@ -14,7 +14,7 @@ A PDF is one page, at the size of the sheet, and a scan is refused
 `docs/reference/DrawingLoader.md`.
 
 `DrawingLoader+PDF.swift` reads it with
-[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.20.0"`; `@_exported`, so
+[OCCTSwiftPDF](https://github.com/SecondMouseAU/OCCTSwiftPDF) (`from: "0.22.0"`; `@_exported`, so
 `PDF.Error` can be named) and `page.fittedDrawing(_:).drawing` with its default fitting but for
 `dashedLines` (below), which types
 what it recognises: a circle or arc drawn as Bezier curves or short lines is a `.circle` or an
@@ -260,7 +260,7 @@ paired drawings; one stray pen position off the grid turns the rule off for that
 leaves a finer grid; the drawn radius on these sheets is 0.5 to 1.5 device units under the
 reference's, because the driver dropped the fraction, so the file holds the smaller circle
 ([#140](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/140)). **The driver's circle
-of one device unit is a circle (0.20.0, which is why the floor is 0.20.0).** The driver's
+of one device unit is a circle (0.20.0).** The driver's
 smallest circle is four Bezier curves in a box of one unit, at a radius of half a unit,
 0.0423 mm at 300 to the inch and 0.0212 mm at 600, and the `m` it rounds to a whole unit is
 a whole radius off the circle, at the corner of the box. Up to 0.19.0 the stroke as written
@@ -306,7 +306,57 @@ to half a step off its end is read as that circle; a circle of one unit with any
 in its subpath, in more or fewer than four curves, or in a box of no whole number of steps
 is left as it was, as is a stroke of which an arc is joined with a neighbour's and every
 stroke on a page that shows no grid; and the radius is the file's, half a unit, where the
-paired drawing has one to two units. **A whole turn of
+paired drawing has one to two units. **A circle in two half strokes that meet is a circle
+(0.22.0, which is why the floor is 0.22.0).** Acrobat Distiller lays a page out on steps of
+0.06 point and draws some circles as two strokes of half a turn each that meet exactly, one
+of them with a `c` one step long at each end whose control points lie on the line of its
+ends. Up to 0.21.0 the two strokes were joined into one arc that took in one of the two
+pieces and not the other
+([#148](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/148)). Measured here on 0.20.0
+on upstream's four rings, of 0.55 to 1.33 mm in radius: a `.spline` of the one piece,
+0.0212 mm from end to end, then an `.arc` of 357.8 to 359.1 degrees whose ends are 0.0211 to
+0.0213 mm apart, and on the shapes path an edge of the piece (a straight edge of 0.0212 mm;
+a B-spline edge 0.0387 mm long where the piece has a control point past its end) and an
+open circular edge. From 0.22.0, on a page that shows a device grid, an arc of curves whose
+subpaths close one ring in the file, short of the turn by a single straight `c` piece of at
+most one grid step that joins its two ends, is one `.circle` with the centre and the radius
+the arc had, and one closed circular edge with one vertex. Two entities become one: the
+counts of `.arc` and `.spline` fall by one each, later entities and edges are at an index
+one lower for each ring, the circle has the piece number the spline had
+(`p1:op<n>:0:FITTED`, where the arc was `:1:FITTED`), and later pieces of the same painted
+path are numbered one lower. The rule is upstream's `PDF.ArcFitting.bridgedCircles`, on by
+default and not set here; `bridgedCircles = false`, through OCCTSwiftPDF, gives the read of
+0.20.0 of these rings on every page upstream measured (its account, not run here), and does
+not undo the grid that follows. **From 0.22.0 the grid of a Distiller page is
+found, behind no option**
+([#147](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/147)): its grid is half a
+thousandth of a point off along y, so a file of three decimals has two remainders of the
+step there, a thousandth apart, and up to 0.21.0 such a page showed no grid. Upstream
+reports that no entity, fit or identity changed by that alone on the 2,426 pages it
+measured. On a page it did not measure the two rules above, which ask for a grid, can now
+read a `.circle`: measured once here on a hand-built page with such a grid, a stroke of
+four curves that ends half a step from its start is an `.arc` of 353.6 degrees on 0.20.0
+and a `.circle` on 0.22.0 (no test holds it; `gridGapCircles: false` gives the older read).
+`DrawingLoaderPDFBridgedCircleTests` (three tests, 17 cases) holds four of upstream's rings
+on four pages, two of them with a grid of that kind, read with `recoversPDFDashedLines` on
+and off: each ring is one `.circle` with its radius and its centre within 0.01 mm of the
+half width and the middle of its box, and one closed, valid circular edge, in a valid
+compound with an edge for each entity and no warning of the shapes path (those sixteen
+cases fail on 0.20.0), and a control of the strokes passes on both. No test reads a ring
+the rule refuses or a page with no grid, and none names an option of upstream's. Upstream
+measured the rule on its 326 paired drawings (19 fits on 7 of Distiller's sheets become
+circles, each on a circle the paired drawing has as two arcs of 180 degrees; no other fit
+changes); nothing was measured here but the cases of the tests and the one stroke above.
+Its limits: one family of sheets and in effect one writer; a real flat of one grid step
+drawn as a `c` curve between the arc's ends is read as part of the circle; a ring whose
+piece is two steps or more, bends off the line of its ends or is a straight segment, a
+notch or a spur of several pieces, a ring whose strokes do not meet in the file, one so
+small that a step is over 20 degrees of it, and every ring on a page that shows no grid are
+not taken by this rule (read as on 0.20.0 on every page upstream measured; on a page that
+gains a grid the two older grid rules still read what they take, as above);
+and a short flat drawn with a line inside a stroke of curves is taken into a circle by arc
+recovery itself, as before
+([#153](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/153)). **A whole turn of
 chords longer than a driver cuts is a polygon (0.18.0).** A driver cuts a circle of any
 size into chords of about two grid steps, and the sides of a polygon grow with its size.
 From 0.18.0 a whole turn of chords on a coarse grid whose chord, on its fitted circle, is
@@ -331,7 +381,8 @@ upstream's has a polygon of 15 sides or more, so the refusal is shown on hand-bu
 strokes only. 0.17.1 and 0.18.1 changed only upstream's scoring, which this package does
 not call. 0.19.0 adds no name the library calls and no source here changed for it but a
 comment; the floor was raised because `from: "0.17.0"` took 0.19.0 on a fresh resolve. The
-same holds for 0.20.0, which `from: "0.19.0"` took. No
+same holds for 0.20.0, which `from: "0.19.0"` took, and for 0.22.0, which
+`from: "0.20.0"` took; 0.21.0 changed only upstream's scoring. No
 test holds a limit of upstream's. Keep in
 mind that the limits
 left are open upstream and reach this package as they are: under 1.41 grid steps of
@@ -513,7 +564,7 @@ and the suite allows no whole circle beyond a DXF's (`extraCircles` is 0 for eve
 
 **The recovery is most of a read, and it is OCCTSwiftPDF's.** In a release build a read over 590
 real PDFs uses 2.4 times the processor time on OCCTSwiftPDF 0.4.0 and 0.5.0 that it used on 0.3.0
-(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.17.0, 0.19.0, 0.20.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
+(61 s against 26 s; 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.10.1, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.17.0, 0.19.0, 0.20.0, 0.22.0 and the marking of dashed lines, circles, arcs and ellipses were not timed), and the step that types ellipses and splines is where the difference is
 ([#138](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/138); the files, the method and the
 profile are in `docs/reference/DrawingLoader.md`, "What a read costs"). `DrawingLoader` passes no
 fitting option for these recoveries, so nothing here can turn one of them off for a caller who

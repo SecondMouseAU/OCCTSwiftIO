@@ -4,6 +4,131 @@ Most recent first. Pre-1.0: free to break; deprecations documented here. SemVer-
 
 > Note: v1.1.0–v1.4.1 (MeshIO / 3MF / glTF / JWW) shipped as tagged GitHub releases without entries here; this log resumes at v1.5.0.
 
+## Unreleased
+
+No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor
+moves to 0.22.0, which changes what a PDF reads as in one case on the pages upstream measured,
+with `Options.recoversPDFDashedLines` on or off (on a page it did not measure the grid 0.22.0
+finds can change one more; the grid item below). A circle that the file draws as two half strokes
+that meet exactly is one `.circle` and one closed circular edge, where it was a `.spline`
+of 0.021 mm and an `.arc` a grid step short of the turn, and two open edges.
+
+**A circle in two half strokes is a circle, not an arc and a spline.** Acrobat Distiller
+lays a page out on steps of 0.06 point (1200 to the inch) and draws some circles as two
+strokes of half a turn each. The two meet exactly, so the file has a closed ring, and one
+of them starts and ends with a `c` one step long whose control points lie on the line of
+its ends: a piece of the circle too short for the grid to bend. Up to OCCTSwiftPDF 0.21.0
+the reader joined the two strokes into one arc that took in one of the two pieces and not
+the other, so the arc stopped a step short of the turn and the closing test read an `ARC`,
+with the piece left over as a `SPLINE` one step long
+([OCCTSwiftPDF#148](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/148), closed). From 0.22.0, on a page that shows a device grid, an arc of curves whose
+subpaths close one ring in the file, short of the turn by a single straight `c` piece of
+at most one grid step that joins the arc's two ends, is one `CIRCLE`. The rule is
+upstream's `PDF.ArcFitting.bridgedCircles`, **on by default**, and `DrawingLoader` takes
+the default. 0.22.0 also finds the device grid of Distiller's pages, which the grid rules
+ask of a page ([OCCTSwiftPDF#147](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/147), closed; below). 0.21.0 changed upstream's scoring only, which this
+package does not call. v2.22.0 requires OCCTSwiftPDF `from: "0.20.0"`, so a fresh resolve
+of v2.22.0 already takes 0.22.0 and reads as below. This raises the floor and says what is
+read.
+
+- **What a caller on v2.22.0 sees differently.** With v2.22.0 resolved to 0.22.0 (a fresh
+  resolve): nothing. With v2.22.0 resolved to OCCTSwiftPDF 0.20.0 or 0.21.0 (a kept
+  `Package.resolved`), on a page that shows its grid:
+  - **Two entities become one, and two edges become one closed edge.** Measured here on
+    0.20.0 on upstream's four rings, of 0.55 to 1.33 mm in radius: each is a `.spline` of
+    the one piece, 0.0212 mm from end to end, and then an `.arc`, tagged `FITTED`, of
+    357.8 to 359.1 degrees whose ends are 0.0211 to 0.0213 mm apart. On the shapes path
+    the spline is an edge of its own (a straight edge of 0.0212 mm on three of the rings; a
+    B-spline edge 0.0387 mm long on the one whose piece has a control point past its end)
+    and the arc an open circular edge with that gap. On 0.22.0: one `.circle`, tagged
+    `FITTED`, with the centre and the radius the arc had, and one closed circular edge
+    with one vertex.
+  - **The counts and the indices move.** Each such ring is one entity and one edge fewer,
+    so `entities.count` falls, the counts of `.arc` and `.spline` fall by one each and
+    that of `.circle` rises by one, and every later entity and edge is at an index one
+    lower for each ring before it. The circle is at the index the spline had.
+  - **The identities move.** The piece came before the arc in its painted path on each
+    ring measured, so the circle has the piece number the spline had
+    (`p1:op<n>:0:FITTED`, where the arc was `p1:op<n>:1:FITTED`), and later pieces of the
+    same painted path are numbered one lower for each ring before them: on the page with
+    two rings in one pair of paths the second arc was `:3:FITTED` and its circle is
+    `:1:FITTED`.
+  - **There is no new option here.** A caller that needs the read of 0.20.0 of these rings
+    (the grid item below is behind no option, and this does not undo it) reads the page
+    with OCCTSwiftPDF itself, which `import OCCTSwiftIO` brings into scope:
+    `bridgedCircles = false` on a `PDF.ArcFitting` given to `page.fittedDrawing(_:)` turns
+    the rule off and nothing else (upstream's account; not run here).
+- **The grid of a Distiller page is found (OCCTSwiftPDF 0.22.0, no option).** Distiller's
+  grid is half a thousandth of a point off along y, so a file that keeps three decimals
+  writes y with two remainders of the step, a thousandth apart, and up to 0.21.0 such a
+  page showed no grid, which turned off every rule that asks for one. From 0.22.0 the
+  step is that of one axis alone where every coordinate along the other has one of two
+  remainders a thousandth apart.
+  - Upstream reports that no entity, fit or identity changed by this alone on the 2,426
+    pages it measured, so on those pages a caller sees it only through the rings above:
+    two of the four pages of the new tests have such a grid, and their rings are circles
+    because the grid is found and because the ring is read.
+  - What it can change on a page upstream did not measure is what the two older grid
+    rules read (v2.21.0 and v2.22.0). Measured once here and held by no test, on a
+    hand-built page with such a grid: a stroke of four curves that ends half a step from
+    its start is an `.arc` of 353.6 degrees and an open edge with a gap of 0.0106 mm on
+    0.20.0, and a `.circle` and a closed edge on 0.22.0; on a page with one remainder
+    along y it is a `.circle` on both. No writer upstream measured draws that stroke on
+    that grid. `PDF.ArcFitting(gridGapCircles: false)`, through OCCTSwiftPDF, gives the
+    older read of such strokes.
+- **Measured by OCCTSwiftPDF, not here** (its 0.22.0 release notes and README). On
+  upstream's 326 paired drawings 19 fits on 7 of Distiller's sheets change, of 0.55 to 1.33
+  mm in radius: the fitted circles go from 80,805 to 80,824 and the arcs from 185,145 to
+  185,126. Each of the 19 was read by coordinates against the paired drawing, which has
+  two arcs of 180 degrees about one centre there, a whole circle in two halves, with a
+  radius within 1.5 per cent of the fit's. No other fit changes. The grid is found on all
+  173 of Distiller's paired sheets, where it was found on 52. Nothing was timed here.
+- **Its limits are upstream's, and no test here holds one.**
+  - **One family of sheets, and in effect one writer.**
+  - A real flat of one grid step (0.021, 0.042 or 0.085 mm on grids of 0.06, 0.12 and 0.24
+    point) drawn as a `c` curve between the arc's two ends is read as part of the circle.
+  - Not taken by this rule: a ring whose piece is two steps or more, bends off the line
+    of its ends or is a straight segment; a notch or a spur of several pieces between the
+    ends; a ring whose strokes do not meet in the file; one so small that a step is over 20
+    degrees of it; and every ring on a page that shows no grid. Upstream reports each read
+    as on 0.20.0 on every page it measured. On a page that gains a grid, a stroke that the
+    two older grid rules take is read by them all the same (the grid item above).
+  - Known upstream and not changed by 0.22.0: a short flat drawn with a line inside a
+    stroke of curves is taken into a `CIRCLE` by arc recovery itself ([OCCTSwiftPDF#153](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/153)).
+- **Floor: OCCTSwiftPDF 0.22.0** (was 0.20.0). 0.22.0 adds no name the library calls, so
+  `Sources` compiles on 0.20.0; the floor is raised so that the documents and the tests
+  describe one read. No test names an option of upstream's, so the tests compile on
+  0.20.0.
+- **Tests:** one new suite on hand-made pages, `DrawingLoaderPDFBridgedCircleTests`,
+  three tests (17 cases). The strokes of the rings and the lines that show each page's
+  grid follow OCCTSwiftPDF's own `BridgedCircleTests` and `PageGridOffsetTests`.
+  - Four pages on a grid of 0.06 point. Two have 24 lines whose y has two remainders a
+    thousandth apart: one with two rings about one centre, the right halves of both in
+    one path and the left halves in another, and one with one ring in two strokes. Two
+    have 20 lines with one remainder along y: one with a ring whose pieces have a control
+    point a step past an end, and one whose pieces run along y. Read with
+    `Options.recoversPDFDashedLines` on and off, the page has its lines and one `.circle`
+    for each ring and no other entity, each circle tagged `FITTED`, with its radius
+    within 0.01 mm of the half width of the ring's box and its centre within 0.01 mm of
+    the middle (under half a grid step; measured, the centres are 0.0018 to 0.0043 mm
+    from the middle and the radii 0.0000 to 0.0013 mm from the half width, because the
+    curves are the writer's and the circle is fitted to all of them). These eight cases
+    fail on 0.20.0.
+  - On the shapes path each page is one valid compound of an edge for each entity, each
+    of its own entity, with no warning of the shapes path, and each ring's edge is a
+    circle, closed, valid, with one vertex and a whole turn of parameters, whose radius
+    by its curvature is the one its length gives and is within 0.01 mm of the ring's, as
+    is its centre. These eight cases fail on 0.20.0.
+  - A control asserts that each ring is two subpaths of curves that each start where the
+    other ends, as written, that the longer one starts and ends with a curve one step
+    from end to end along one axis, and that the lines of each page have one remainder
+    along y or two a thousandth apart. It passes on 0.20.0.
+  - With OCCTSwiftPDF pinned to 0.20.0 sixteen of the 17 cases fail: each ring reads as a
+    spline and an arc, and two open edges.
+  - No test reads a page that shows no grid, a ring the rule refuses or a read with an
+    option of upstream's off, and none holds a limit of upstream's.
+- **No existing expectation moved.** The suites pass on 0.22.0 with no test changed.
+
 ## v2.22.0 (2026-12-27)
 
 No change to what `Sources` does (one comment), and no change to the API. The OCCTSwiftPDF floor

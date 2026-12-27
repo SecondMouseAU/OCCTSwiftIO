@@ -137,7 +137,7 @@ result.source.page, result.source.pageCount
 
 A PDF drawing comes in **at the size of the sheet**, in millimetres on the paper: no scale is read
 or inferred, and a `scaleNotStated` warning says so. A PDF has no circle, ellipse or spline: each
-is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.20.0 or later) gives back as a
+is Bezier curves or chords, which OCCTSwiftPDF's recovery (0.22.0 or later) gives back as a
 `.circle`, an `.arc`, an `.ellipse` or one `.spline` for a smooth run, tagged `FITTED` in its
 identity, where it recognises one; any other curve is a `.spline` for each Bezier curve, and
 chords stay lines. A point a path repeats (a line to where the pen already is, in a path that
@@ -246,6 +246,23 @@ of. It runs under the same `gridGapCircles`. Upstream's figures: 6,204 strokes o
 driver and one family of sheets; and a stroke with anything else in its subpath, in more or
 fewer than four curves, in a box of no whole number of steps, or on a page that shows no
 grid is left as it was.
+A circle that Acrobat Distiller draws as two half strokes that meet exactly, one of them
+with a `c` piece of one grid step (0.06 point, 0.021 mm) at each end, is one `.circle` and
+one closed circular edge on a page that shows a device grid (OCCTSwiftPDF 0.22.0,
+[OCCTSwiftPDF#148](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/148)). Until 0.22.0 it was a `.spline` of the one piece and an `.arc` of 357.8 to 359.1
+degrees, and on the shapes path an edge of one step and an open circular edge whose ends
+are 0.021 mm apart. Two entities become one closed edge, so the counts fall, later
+indices move down by one for each such ring, and the circle has the piece number the
+spline had (`p1:op<n>:0:FITTED`). The rule is upstream's `bridgedCircles`, on by default;
+there is no option here. From 0.22.0 the grid of a Distiller page is found too, where the
+file's three decimals leave y two remainders of the step a thousandth apart
+([OCCTSwiftPDF#147](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/147)): upstream reports no entity changed by that alone on any page it measured, and on
+a page it did not measure the two grid rules above can now read a `.circle` where they
+read an `.arc` or a spline. Upstream's figures: 19 fits on 7 of its 326 paired drawings
+become circles, each on a circle the paired drawing has in two halves; one family of
+sheets; a real flat of one grid step drawn as a curve between the arc's ends is read as
+part of the circle; and a ring with a longer, bent or straight piece, a notch, strokes that
+do not meet in the file, or on a page that shows no grid is not taken by this rule.
 A whole turn of chords on a coarse grid in chords of over 3 grid steps is a polygon and stays
 its chords, a `.polyline` and straight edges, where until OCCTSwiftPDF 0.18.0 it was a
 `.circle` ([OCCTSwiftPDF#108](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/108)): a driver cuts a circle of any size into chords of about two steps, and

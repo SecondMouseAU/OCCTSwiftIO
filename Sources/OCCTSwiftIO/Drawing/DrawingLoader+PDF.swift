@@ -106,7 +106,11 @@ extension DrawingLoader {
         // From 0.20.0 the same driver's circle in a box of one device unit, whose start is a
         // whole radius off the circle, is a circle of half a unit (0.042 or 0.021 mm, under
         // `minimumRadius`, which that rule sets aside at its default) and not an arc and a
-        // spline, or one spline, under the same option.
+        // spline, or one spline, under the same option. From 0.22.0 a circle drawn as two half
+        // strokes that meet exactly, one with a `c` piece of one grid step at each end, is a
+        // circle and not a spline of one step and an arc a step short of the turn
+        // (`bridgedCircles`, on by default and left so), and the grid of a page whose y the
+        // file's three decimals split into two remainders a thousandth apart is found.
         let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: dashedLines))
         var drawing = fitted.drawing
         guard !isScan(page, drawing: drawing) else {
