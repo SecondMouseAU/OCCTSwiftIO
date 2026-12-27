@@ -235,7 +235,7 @@ unit in radius, 0.042 mm (300 to the inch) or 0.021 mm (600), and one closed cir
 (OCCTSwiftPDF 0.20.0, [OCCTSwiftPDF#139](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/139)). The start of
 its stroke, rounded to a whole unit, is a whole radius off the circle, and until 0.20.0 the
 stroke was an `.arc` and a `.spline` at 300 to the inch, or one `.spline` at 600, and open
-edges. On a page that shows a device grid a stroked path of four curves and nothing else
+edges. On a page that shows a device grid a stroked subpath of four curves and nothing else
 whose start is within 0.51 of a step of its end is read from where it ends. At 300 to the
 inch two entities become one, so the counts fall and later indices move down. **The radius
 is under OCCTSwiftPDF's `minimumRadius` of 0.05 mm**, which that rule sets aside at its
@@ -243,7 +243,7 @@ default: a `FITTED` circle on such a page can be that small. OCCT builds a close
 edge of it, and the shapes path has no least radius: nothing is dropped, fitted or warned
 of. It runs under the same `gridGapCircles`. Upstream's figures: 6,204 strokes on 41 of its
 326 paired drawings become circles, 6,128 of them on a circle of the paired drawing; one
-driver and one family of sheets; and a stroke with anything else in its path, in more or
+driver and one family of sheets; and a stroke with anything else in its subpath, in more or
 fewer than four curves, in a box of no whole number of steps, or on a page that shows no
 grid is left as it was.
 A whole turn of chords on a coarse grid in chords of over 3 grid steps is a polygon and stays
